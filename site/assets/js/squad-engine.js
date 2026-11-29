@@ -102,7 +102,7 @@ function score(c,mode,opts,target){
  return c.quality*strength*priority+pop-cost*Math.log1p(relative)-(saver?1.15:.65)*excess-(saver?.18:.72)*shortage-gap*.12-(saver?1.5:.3)*Math.log1p(Math.max(0,relative-1));
 }
 function unique(xs){const seen=new Set();return xs.filter(c=>{const k=c.id+":"+c.grade;if(seen.has(k))return false;seen.add(k);return true})}
-function poolFor(rows,pos,opts,keys,mode,lock,ban,target){
+function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
  const all=[];
  const grades=lock?((opts.grades.includes(lock.grade)||lock.manual===true)&&Number.isInteger(lock.grade)&&lock.grade>=1&&lock.grade<=13?[lock.grade]:[]):opts.grades;
  for(const row of rows||[]){
@@ -116,7 +116,7 @@ function poolFor(rows,pos,opts,keys,mode,lock,ban,target){
  let top=-Infinity;
  for(const c of all)if(c.price<=target.budget*2.5&&c.pay<=target.pay+5)top=Math.max(top,c.ovr);
  if(!Number.isFinite(top))for(const c of all)top=Math.max(top,c.ovr);
- const eligible=all.filter(c=>c.ovr>=top-12||c.matched?.length>0&&opts.traitMode!=="stats");
+ const eligible=wide?all.slice():all.filter(c=>c.ovr>=top-12||c.matched?.length>0&&opts.traitMode!=="stats");
  all.length=0;for(const c of eligible)all.push(c);
  const byScore=(a,b)=>score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id;
  all.sort(byScore);
@@ -127,9 +127,16 @@ function poolFor(rows,pos,opts,keys,mode,lock,ban,target){
  const wage=[...all].sort((a,b)=>a.pay-b.pay||b.quality-a.quality).slice(0,32);
  const lowWage=new Map();for(const c of all)if(!lowWage.has(c.pay))lowWage.set(c.pay,c);
  const bestByPlayer=new Map();for(const c of all)if(!bestByPlayer.has(c.pid))bestByPlayer.set(c.pid,c);
+ if(wide){
+ const budgetByPlayer=new Map(),payByPlayer=new Map();
+ for(const c of all){if(!budgetByPlayer.has(c.pid)||c.price<budgetByPlayer.get(c.pid).price)budgetByPlayer.set(c.pid,c);if(!payByPlayer.has(c.pid)||c.pay<payByPlayer.get(c.pid).pay)payByPlayer.set(c.pid,c)}
+ const cheapest=[...budgetByPlayer.values()].sort((a,b)=>a.price-b.price||b.quality-a.quality).slice(0,70);
+ const lowPay=[...payByPlayer.values()].sort((a,b)=>a.pay-b.pay||b.quality-a.quality).slice(0,50);
+ return unique([...all.slice(0,90),...[...bestByPlayer.values()].slice(0,110),...diverse,...cheapest,...lowPay,...lowWage.values()]);
+ }
  return unique([...all.slice(0,70),...[...bestByPlayer.values()].slice(0,70),...diverse,...cheap,...wage,...lowWage.values()]);
 }
-function solve(catalog,manifest,opts,mode="balanced",locks={},bans={}){
+function solve(catalog,manifest,opts,mode="balanced",locks={},bans={},wide=false){
  const positions=FORMATIONS[opts.formation];
  if(!positions||!safe(opts.budget)||!safe(opts.salary)||!Array.isArray(opts.grades)||!opts.grades.length||opts.grades.some(g=>!Number.isInteger(g)||g<1||g>13))return {ok:false,reason:"입력 조건을 확인해 주세요."};
  const keys=manifest.stats||[],allocation=targets(opts);
@@ -137,8 +144,8 @@ function solve(catalog,manifest,opts,mode="balanced",locks={},bans={}){
  const slots=positions.map((p,i)=>{
    const lock=locks[i],ban=bans[i],k=p;
    let pool;
-   if(lock||ban)pool=poolFor(catalog[p],p,opts,keys,mode,lock,ban,allocation[p]);
-   else{if(!poolCache.has(k))poolCache.set(k,poolFor(catalog[p],p,opts,keys,mode,null,null,allocation[p]));pool=poolCache.get(k)}
+   if(lock||ban)pool=poolFor(catalog[p],p,opts,keys,mode,lock,ban,allocation[p],wide);
+   else{if(!poolCache.has(k))poolCache.set(k,poolFor(catalog[p],p,opts,keys,mode,null,null,allocation[p],wide));pool=poolCache.get(k)}
    return {p,i,pool};
  }).sort((a,b)=>a.pool.length-b.pool.length||a.i-b.i);
  const empty=slots.find(s=>!s.pool.length);if(empty)return {ok:false,reason:empty.p+" 포지션에 조건을 충족하는 카드가 없습니다."};
@@ -147,7 +154,7 @@ function solve(catalog,manifest,opts,mode="balanced",locks={},bans={}){
  if(minP[0]>opts.budget||minW[0]>opts.salary)return {ok:false,reason:"최소 후보 비용 또는 급여가 제한을 초과합니다."};
  const finalists=[];
  // Separate resource penalties explore different trade-offs rather than claiming global optimality.
- for(const [bpPenalty,wagePenalty] of [[0,-5],[3,-2],[6,4],[2,8],[0,-10]]){
+ for(const [bpPenalty,wagePenalty] of (wide?[[8,4],[20,2],[30,0],[8,12],[2,-5]]:[[0,-5],[3,-2],[6,4],[2,8],[0,-10]])){
    let beam=[{price:0,pay:0,total:0,used:[],players:[]}];
    for(let j=0;j<11&&beam.length;j++){
      const slot=slots[j],next=[];
@@ -161,7 +168,7 @@ function solve(catalog,manifest,opts,mode="balanced",locks={},bans={}){
      next.sort((a,b)=>b.rank-a.rank||a.price-b.price);
      // Keep alternatives at different salary totals; don't let a single salary path crowd them out.
      const byPay=new Map(),kept=[];
-     for(const state of next){const n=byPay.get(state.pay)||0;if(n>=5)continue;byPay.set(state.pay,n+1);kept.push(state);if(kept.length>=64)break}
+     for(const state of next){const bucket=wide?state.pay+":"+Math.floor(state.price/(Math.max(1,opts.budget)/20)):state.pay;const n=byPay.get(bucket)||0;if(n>=5)continue;byPay.set(bucket,n+1);kept.push(state);if(kept.length>=(wide?120:64))break}
      beam=kept;
    }
    for(const s of beam)if(s.players.length===11){const field=s.players.filter(p=>p.pos!=="GK");const sorted=field.map(p=>p.ovr).sort((a,b)=>a-b);const median=(sorted[4]+sorted[5])/2;if(s.players.some(p=>!locks[p.slot]&&p.ovr<median-18))continue;finalists.push(s)}
@@ -220,5 +227,20 @@ function validate(result,opts,locks={}){
  const ps=result.players;
  return ps.every((p,i)=>p.pos===FORMATIONS[opts.formation][i]&&safe(p.price)&&safe(p.pay)&&(opts.grades.includes(p.grade)||(locks[i]?.manual===true&&locks[i].id===p.id&&locks[i].grade===p.grade))&&(!opts.team||p.teams.includes(opts.team)))&&new Set(ps.map(p=>p.pid)).size===11&&ps.reduce((s,p)=>s+p.price,0)===result.price&&ps.reduce((s,p)=>s+p.pay,0)===result.pay&&result.price<=opts.budget&&result.pay<=opts.salary;
 }
-return {FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade};
+
+// A feasible lineup from another mode is a safe seed when heuristic search misses a mode.
+// Re-evaluate it against this mode's own score; only use validated, non-weaker one-slot substitutions.
+function refineSeed(catalog,manifest,opts,mode,seed,locks={},bans={}){
+ const allocation=targets(opts),players=seed.players.map(p=>({...p})),value=p=>score(p,mode,opts,allocation[p.pos]);
+ let changed=false;
+ for(let i=0;i<players.length;i++){
+  if(locks[i])continue;
+  const old=players[i],found=alternatives(catalog[old.pos],manifest,opts,mode,players,i,"",false);
+  const best=found.find(p=>p.pid!==old.pid&&!p.weakAlternative&&(!bans[i]||p.pid!==bans[i].id%1000000)&&value(p)>value(old)+.01);
+  if(best){players[i]=best;changed=true}
+ }
+ const r={ok:true,players,price:players.reduce((n,p)=>n+p.price,0),pay:players.reduce((n,p)=>n+p.pay,0),score:players.reduce((n,p)=>n+value(p),0)/11,mode,targets:allocation,sharedFallback:!changed};
+ return validate(r,opts,locks)?r:null;
+}
+return {FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade,refineSeed};
 });

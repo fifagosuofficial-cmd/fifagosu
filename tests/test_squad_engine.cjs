@@ -176,3 +176,9 @@ test('explicitly fixed manual grade may differ from AI recommendation range',()=
  assert.ok(E.validate(r,o,locks));assert.equal(E.validate(r,o),false);
  assert.equal(E.solve(cat,manifest,o,'balanced',{0:{id,grade:1}}).ok,false);
 });
+
+test('expanded search and seed refinement preserve exact budget, wage, team and grade constraints',()=>{
+ const cat=fixture(),r=E.solve(cat,manifest,opts,'balanced',{}, {},true);assert.ok(r.ok);assert.ok(E.validate(r,opts));
+ const refined=E.refineSeed(cat,manifest,opts,'value',r);assert.ok(refined?.ok);assert.ok(E.validate(refined,opts));
+ assert.equal(E.solve(cat,manifest,{...opts,budget:1},'value',{}, {},true).ok,false);
+});

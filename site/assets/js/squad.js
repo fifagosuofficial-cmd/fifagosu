@@ -84,16 +84,24 @@ function applyOpts(o){
  $("sqBudget").value=String(o.budget);budgetHint();$("sqSalary").value=String(o.salary);selectedTeam=o.team?manifest.teams.find(t=>t.id===o.team)||null:null;$("sqTeam").value=selectedTeam?.name||"";$("sqFormation").value=o.formation;$("sqStyle").value=o.style;for(const k of ["ST","W","CAM","CM","CDM","CB","FB"])$("sqRole"+k).value=o.roles?.[k]||"balanced";$("sqTraitMode").value=o.traitMode||"prefer";
  const min=Math.min(...o.grades),max=Math.max(...o.grades);$("sqGrades").value=max===13&&[5,8,11].includes(min)&&o.grades.length===14-min?({5:"silver",8:"gold",11:"platinum"})[min]:"custom";$("sqGradeMin").value=String(min);$("sqGradeMax").value=String(max);gradeHint();
 }
+function loading(show,t=null,detail=""){
+ const el=$("sqLoading");el.hidden=!show;if(!show)return;
+ $("sqLoadingTitle").textContent=t?.replace?"대체 선수를 찾고 있습니다":"스쿼드를 추천하고 있습니다";
+ $("sqLoadingText").textContent=detail||"선수 후보 데이터를 불러오는 중…";
+ $("sqLoadingProgress").max=t?.modes.length||3;$("sqLoadingProgress").value=0;
+}
 function request(opts,modes,ls,bs={},replace=false){
  closeTeamList();
  if(!manifest||!validOpts(opts)){status("입력 조건을 확인해 주세요.",true);return}
  if(task||slotBusy)return;closePicker();
- if(!worker){try{worker=new Worker("/assets/js/squad-worker.js?v="+encodeURIComponent(ver));worker.onmessage=receive;worker.onerror=()=>{if(task)window.FGMetric?.('squad_generate','error',Date.now()-task.started);task=null;worker.terminate();worker=null;busy(false);status("추천 작업이 중단됐습니다. 다시 시도해 주세요.",true)}}catch(e){status("브라우저가 추천 작업을 지원하지 않습니다.",true);return}}
- const id=++requestId;task={id,opts,modes,replace,started:Date.now()};busy(true);status("실제 선수 후보를 탐색하고 예산·급여를 검증하고 있습니다…");
+ if(!worker){try{worker=new Worker("/assets/js/squad-worker.js?v="+encodeURIComponent(ver));worker.onmessage=receive;worker.onerror=()=>{if(task)window.FGMetric?.('squad_generate','error',Date.now()-task.started);task=null;loading(false);worker.terminate();worker=null;busy(false);status("추천 작업이 중단됐습니다. 다시 시도해 주세요.",true)}}catch(e){status("브라우저가 추천 작업을 지원하지 않습니다.",true);return}}
+ const id=++requestId;task={id,opts,modes,replace,started:Date.now()};busy(true);loading(true,task);if(!replace)$("sqOutput").hidden=true;status("추천 작업 진행 중…");if(!replace)requestAnimationFrame(()=>{$("sqLoading").scrollIntoView({block:"center",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})});
  worker.postMessage({id,opts,modes,locks:ls,bans:bs});
 }
 function receive(e){
- const t=task;if(!t||e.data.id!==t.id)return;task=null;busy(false);
+ const t=task;if(!t||e.data.id!==t.id)return;
+ if(e.data.progress){const p=e.data.progress;$("sqLoadingText").textContent=(p.retry?"후보 확대 재탐색 · ":"추천 중 · ")+(MODES[p.mode]||"선수 데이터")+" ("+p.index+"/"+p.total+")";$("sqLoadingProgress").value=p.done??0;return}
+ task=null;loading(false);busy(false);
  if(e.data.error){window.FGMetric?.('squad_generate','error',Date.now()-t.started);status(e.data.error,true);return}
  const next=e.data.results;window.FGMetric?.('squad_generate',Object.values(next||{}).some(r=>r.ok)?'ok':'empty',Date.now()-t.started);
  if(t.replace){
@@ -101,11 +109,11 @@ function receive(e){
    results={...results,[t.modes[0]]:r};
  }else{results=next;currentOpts=t.opts;active=results.balanced?.ok?"balanced":Object.keys(results).find(k=>results[k].ok)||Object.keys(results)[0]}
  const failures=Object.entries(next).filter(([k,r])=>!r.ok).map(([k,r])=>MODES[k]+": "+r.reason);
- status(failures.length?failures.join(" / "):"추천 완료 · 예산 및 급여 조건 검증 통과",!!failures.length);render();
+ const shared=Object.values(next).some(r=>r.sharedFallback);status(failures.length?failures.join(" / "):shared?"추천 완료 · 조건 내 동일 조합이 포함되어 있습니다.":"추천 완료 · 예산 및 급여 조건 검증 통과",!!failures.length);render();if(!t.replace)$("sqOutput").scrollIntoView({block:"start",behavior:"instant"});
 }
 function render(){
  $("sqOutput").hidden=false;
- $("sqModes").innerHTML=Object.entries(results).map(([k,r])=>'<button type="button" data-mode="'+k+'" aria-pressed="'+(active===k)+'">'+MODES[k]+(r.ok?"":" · 조합 없음")+"</button>").join("");
+ $("sqModes").innerHTML=Object.entries(results).map(([k,r])=>'<button type="button" data-mode="'+k+'" aria-pressed="'+(active===k)+'">'+MODES[k]+(r.ok?(r.sharedFallback?" · 공통 조합":""):" · 조합 없음")+"</button>").join("");
  const r=results[active];
  if(!r?.ok){$("sqSummary").textContent=r?.reason||"추천 결과 없음";$("sqPitch").innerHTML="";$("sqStatMatrix").innerHTML="";$("sqColorList").innerHTML="";$("sqBonusNote").textContent="";$("sqSave").disabled=$("sqShare").disabled=$("sqBoardShare").disabled=$("sqCloudSave").disabled=true;return}
  $("sqSave").disabled=$("sqShare").disabled=false;
@@ -291,6 +299,6 @@ fetch("/assets/squad-data/manifest.json?v="+encodeURIComponent(ver)).then(r=>{if
 }).catch(e=>{busy(false);status(e.message,true)});
 
 function budgetHint(){const el=$("sqBudget"),raw=el.value.replace(/[^0-9]/g,"");el.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,",");let n=Number(raw);const parts=[];if(Number.isSafeInteger(n)){for(const [u,k] of [[1e12,"조"],[1e8,"억"],[1e4,"만"],[1000,"천"],[100,"백"],[10,"십"],[1,""]]){const q=Math.floor(n/u);if(q)parts.push(q.toLocaleString("ko-KR")+k);n%=u}}$("sqBudgetText").textContent=raw?(parts.join(" ")||"0")+" BP":""}
-$("sqImage").addEventListener("click",async()=>{try{const r=results[active];if(!r?.ok||r.players.some(p=>!p))return;const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");const rows=Array.from($("sqPitch").querySelectorAll(".sq-line"));canvas.width=1200;canvas.height=220+rows.length*190;ctx.fillStyle="#175b46";ctx.fillRect(0,0,canvas.width,canvas.height);const txt=(s,x,y,size=24,color="#fff",weight=600)=>{ctx.font=weight+" "+size+"px sans-serif";ctx.fillStyle=color;ctx.fillText(String(s),x,y)};const logo=new Image();logo.src="/site/brand/fifagosu-logo-480.png";try{await logo.decode();ctx.drawImage(logo,40,25,240,68)}catch{txt("피파고수",40,65,40)}txt("AI 스쿼드 · "+currentOpts.formation,40,125,34);txt(money(r.price)+"  |  급여 "+r.pay+"/"+currentOpts.salary,40,165,26);let index=0;for(let ri=0;ri<rows.length;ri++){const count=rows[ri].querySelectorAll(".sq-player").length,w=Math.min(270,Math.floor(1120/count)-10);for(let i=0;i<count;i++){const p=r.players[index++],x=600+(i-(count-1)/2)*(w+10)-w/2,y=190+ri*190;ctx.fillStyle="#f1faf5";ctx.fillRect(x,y,w,174);txt(p.pos+" · "+p.ovr+"  |  "+p.pay,x+10,y+24,18,"#12674f");ctx.font="700 20px sans-serif";let line="",yy=y+50;for(const ch of p.name){if(ctx.measureText(line+ch).width>w-20&&line){txt(line,x+10,yy,20,"#16372e",700);yy+=22;line=""}line+=ch}txt(line,x+10,yy,20,"#16372e",700);txt(p.season+" · "+p.grade+"강",x+10,y+98,17,"#16372e");txt(p.foot?.l&&p.foot?.r?"왼 "+p.foot.l+" / 오 "+p.foot.r:"주발 미확인",x+10,y+120,16,"#16372e");ctx.save();ctx.beginPath();ctx.rect(x+8,y+125,w-16,23);ctx.clip();txt((p.matched||[]).join(" · ")||"신특 미확인",x+10,y+143,16,"#12674f");ctx.restore();txt(money(p.price),x+10,y+165,16,"#16372e")}}txt("FIFAGOSU.COM",40,canvas.height-12,20);canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fifagosu-squad.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)},"image/png")}catch(e){status("이미지 저장 실패: "+e.message,true)}});
+$("sqImage").addEventListener("click",async()=>{try{const r=results[active];if(!r?.ok||r.players.some(p=>!p))return;const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");const rows=Array.from($("sqPitch").querySelectorAll(".sq-line"));canvas.width=1200;canvas.height=220+rows.length*190;ctx.fillStyle="#175b46";ctx.fillRect(0,0,canvas.width,canvas.height);const txt=(s,x,y,size=24,color="#fff",weight=600)=>{ctx.font=weight+" "+size+"px sans-serif";ctx.fillStyle=color;ctx.fillText(String(s),x,y)};const logo=new Image();logo.src="/site/brand/logo-v2-dark.svg";try{await logo.decode();ctx.drawImage(logo,40,18,240,240*119/364)}catch{txt("피파고수",40,65,40)}txt("AI 스쿼드 · "+currentOpts.formation,40,125,34);txt(money(r.price)+"  |  급여 "+r.pay+"/"+currentOpts.salary,40,165,26);let index=0;for(let ri=0;ri<rows.length;ri++){const count=rows[ri].querySelectorAll(".sq-player").length,w=Math.min(270,Math.floor(1120/count)-10);for(let i=0;i<count;i++){const p=r.players[index++],x=600+(i-(count-1)/2)*(w+10)-w/2,y=190+ri*190;ctx.fillStyle="#f1faf5";ctx.fillRect(x,y,w,174);txt(p.pos+" · "+p.ovr+"  |  "+p.pay,x+10,y+24,18,"#12674f");ctx.font="700 20px sans-serif";let line="",yy=y+50;for(const ch of p.name){if(ctx.measureText(line+ch).width>w-20&&line){txt(line,x+10,yy,20,"#16372e",700);yy+=22;line=""}line+=ch}txt(line,x+10,yy,20,"#16372e",700);txt(p.season+" · "+p.grade+"강",x+10,y+98,17,"#16372e");txt(p.foot?.l&&p.foot?.r?"왼 "+p.foot.l+" / 오 "+p.foot.r:"주발 미확인",x+10,y+120,16,"#16372e");ctx.save();ctx.beginPath();ctx.rect(x+8,y+125,w-16,23);ctx.clip();txt((p.matched||[]).join(" · ")||"신특 미확인",x+10,y+143,16,"#12674f");ctx.restore();txt(money(p.price),x+10,y+165,16,"#16372e")}}txt("FIFAGOSU.COM",40,canvas.height-12,20);canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fifagosu-squad.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)},"image/png")}catch(e){status("이미지 저장 실패: "+e.message,true)}});
 
 })();

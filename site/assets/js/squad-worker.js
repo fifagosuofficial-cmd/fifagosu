@@ -15,7 +15,20 @@ self.onmessage=async e=>{
    if(!positions)throw Error("포메이션 오류");
    const catalog=Object.fromEntries(await Promise.all([...new Set(positions)].map(async p=>[p,await load(p)])));
    const results={};
-   for(const mode of modes){const r=FGSquad.solve(catalog,manifest,opts,mode,locks,bans);if(r.ok&&!FGSquad.validate(r,opts,locks))throw Error("추천 검증 실패");results[mode]=r}
+   for(const [i,mode] of modes.entries()){
+     self.postMessage({id,progress:{mode,index:i+1,total:modes.length,done:i}});
+     let r=FGSquad.solve(catalog,manifest,opts,mode,locks,bans);
+     if(!r.ok){self.postMessage({id,progress:{mode,index:i+1,total:modes.length,done:i,retry:true}});r=FGSquad.solve(catalog,manifest,opts,mode,locks,bans,true)}
+     if(r.ok&&!FGSquad.validate(r,opts,locks))throw Error("추천 검증 실패");results[mode]=r;
+   }
+   if(modes.length>1){
+     const seeds=Object.values(results).filter(r=>r.ok);
+     if(seeds.length)for(const [i,mode] of modes.entries())if(!results[mode].ok){
+       self.postMessage({id,progress:{mode,index:i+1,total:modes.length,done:modes.length-1,retry:true}});
+       const options=seeds.map(s=>FGSquad.refineSeed(catalog,manifest,opts,mode,s,locks,bans)).filter(Boolean).sort((a,b)=>b.score-a.score);
+       if(options.length)results[mode]=options[0];
+     }
+   }
    self.postMessage({id,results});
  }catch(err){self.postMessage({id,error:err.message||String(err)})}
 };

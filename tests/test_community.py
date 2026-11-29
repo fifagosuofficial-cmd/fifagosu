@@ -325,3 +325,16 @@ def test_daily_report_uses_actual_dates_and_values():
     m["fgIndex"]["points"].pop()
     assert build.market_report(m,{})["index"] is None
     assert not build.market_report(None,{})["ready"]
+
+def test_admin_social_feedback_is_inside_feedback_menu():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    template = (root / "site/templates/community.html").read_text(encoding="utf-8")
+    js = (root / "site/assets/js/community.js").read_text(encoding="utf-8")
+    social = (root / "site/assets/js/social.js").read_text(encoding="utf-8")
+    assert 'id="fgAdminSocial"' not in template
+    assert 'fgAdminSocial' not in social
+    assert 'else if(adminTab==="feedback")h+=adminFeedbackView()' in js
+    assert 'new:"미확인",review:"검토 중",done:"반영 완료",chat:"채팅 신고"' in js
+    assert 'buckets[x.status].push' in js
+    assert 'await post("admin/contact"' in js

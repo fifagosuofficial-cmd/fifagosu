@@ -56,6 +56,39 @@
 header.top{position:relative;top:auto;backdrop-filter:none;background:var(--surface);border-bottom:0;padding:0;margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px))) 16px calc(-1 * max(16px,env(safe-area-inset-left,0px)))}
 header.top>.row{max-width:1240px!important;min-height:82px;padding:12px 16px;align-items:center;gap:24px}.top .logo{flex:none}.top .logo img{width:180px!important;height:auto!important;max-height:none!important}.fg-portal-search{flex:0 1 440px;min-width:0;margin-right:auto}.fg-portal-search>a,.fg-portal-search .ask{display:flex;align-items:center;gap:0;width:100%;margin:0;background:var(--surface);border:1px solid #155c37;border-radius:2px;text-decoration:none;color:var(--muted);font-size:13px;padding:0;box-shadow:none}.fg-portal-search>a{padding:10px 12px;justify-content:space-between}.fg-portal-search .ask input{border:0;background:transparent;flex:1;min-width:0;width:100%;padding:10px 12px;border-radius:0}.fg-portal-search .ask .go{background:#155c37;color:white;border-radius:0;padding:10px 18px;font-size:13px;flex:none}.top .fg-account-group{gap:8px;margin-left:auto}.top .fg-account-icon{width:auto;height:auto;border:0;border-radius:0;background:transparent;gap:5px;margin:0;color:var(--fg);font-size:12px;white-space:nowrap}.top .fg-account-icon svg{width:19px;height:19px}.top .fg-welcome{background:transparent;border:0;padding:0;box-shadow:none}.top .fg-install-top{border-radius:2px;font-size:10px}.top .fg-nav-shell,.page-wide .top .fg-nav-shell{display:block!important;max-width:none!important;background:#155c37;padding:0!important}.top .fg-nav-shell nav.menu,.top .fg-nav-shell.fg-has-member nav.menu{max-width:1240px!important;width:100%;margin:0 auto!important;padding:0 16px!important;display:flex!important;gap:0;align-items:stretch;justify-content:space-between;overflow-x:auto;scrollbar-width:none}.top .fg-nav-shell nav.menu>a{display:flex!important;flex:1 0 auto;align-items:center;justify-content:center;gap:4px;height:44px;min-height:44px;padding:0 14px!important;border:0!important;border-radius:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important;animation:none!important;font-weight:600;font-size:14px!important;white-space:nowrap}.top .fg-nav-shell nav.menu>a:hover,.top .fg-nav-shell nav.menu>a[aria-current]{background:#ffffff22!important;color:#fff!important}.top .fg-nav-shell nav.menu>a[aria-current]{box-shadow:inset 0 -3px 0 #fff!important}.top .fg-nav-shell .fg-diag-bubble,.top .fg-nav-shell .fg-fun-copy small,.top .fg-nav-shell .fg-diag-icon,.top .fg-nav-shell .fg-fun-icon{display:none!important}.top .fg-nav-shell .nav-sim-label{font-size:inherit!important}.top .fg-nav-shell .nav-sim-label:after{display:none!important}.top .fg-nav-shell nav.menu>a.nav-diag-feature>span:not(.fg-diag-bubble){grid-column:auto;grid-row:auto}.top .fg-nav-shell nav.menu a.nav-fun .fg-fun-copy{display:inline!important}.top .fg-nav-shell nav.menu a.nav-fun .fg-fun-copy>span{font-size:inherit!important}.top .fg-nav-shell nav.menu>a.nav-fun{font-weight:600!important}
 @media(max-width:760px){header.top{margin-bottom:10px}header.top>.row{min-height:0;padding:10px 12px;display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:8px}.top .logo img{width:132px!important}.fg-portal-search{grid-row:2;grid-column:1/-1;width:100%;margin:0}.top .fg-account-group{grid-row:1;grid-column:2;width:auto!important;max-width:55vw;margin:0;gap:5px}.top .fg-account-text{display:none}.top .fg-welcome{max-width:36vw;overflow:hidden}.top .fg-welcome-xp{display:none}.top .fg-nav-shell nav.menu,.top .fg-nav-shell.fg-has-member nav.menu{justify-content:flex-start;padding:0 4px!important;overflow-x:auto;flex-wrap:nowrap}.top .fg-nav-shell nav.menu>a{flex:0 0 auto;min-height:40px;height:40px;padding:0 11px!important;font-size:12px!important}.top .fg-nav-shell .nav-sim-label{font-size:12px!important}.top .fg-nav-shell .nav-sim-label:after{display:none!important}}
+
+/* Featured destinations: restrained sports-portal accents, identical on mobile. */
+.top .fg-nav-shell nav.menu>a.nav-diag-feature{--fg-menu-accent:#78F321}
+.top .fg-nav-shell nav.menu>a.nav-fun{--fg-menu-accent:#FFE16A}
+.top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun){
+  position:relative;display:flex!important;gap:5px;color:var(--fg-menu-accent)!important;
+  font-weight:700!important;transform:none!important;animation:none!important;
+  transition:background-color .18s ease;
+}
+.top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current]){
+  color:var(--fg-menu-accent)!important;background:#ffffff18!important;
+}
+.top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun)::after{
+  content:"";position:absolute;left:50%;bottom:0;width:46%;height:3px;
+  background:var(--fg-menu-accent);border-radius:2px 2px 0 0;
+  transform:translateX(-50%);transition:width .2s ease;pointer-events:none;
+}
+.top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current])::after{width:calc(100% - 12px)}
+.top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun)[aria-current]{
+  background:#ffffff26!important;box-shadow:inset 0 -3px 0 #ffffff55!important;
+}
+.top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun):focus-visible{outline:2px solid var(--fg-menu-accent);outline-offset:-3px}
+.top .fg-nav-shell nav.menu>a.nav-diag-feature .fg-diag-icon,
+.top .fg-nav-shell nav.menu>a.nav-fun .fg-fun-icon{display:block!important;flex:0 0 auto;width:17px;height:17px}
+@media(max-width:760px){
+  .top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun){gap:4px}
+  .top .fg-nav-shell nav.menu>a.nav-diag-feature .fg-diag-icon,
+  .top .fg-nav-shell nav.menu>a.nav-fun .fg-fun-icon{width:14px;height:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  .top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun),
+  .top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun)::after{transition:none!important}
+}
 </style>
 </head><body data-view="{{ view or '' }}"{% if (view or '') in ('home','sim','trade','diag','cards','calc','guide','squad','board','mypage','admin') or (active is defined and active in ('news','press','patch','sim')) %} class="page-wide"{% endif %}>
 <header class="top">

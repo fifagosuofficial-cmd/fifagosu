@@ -191,13 +191,11 @@
       <button type="button" data-em="top" aria-selected="false">회수율 TOP</button>
     </div>
     <form class="eff-budget-search" id="effBudgetForm" aria-label="강화 예산 검색">
-      <div class="eb-heading"><label for="effMoney">내 강화 예산</label></div>
-      <div class="eb-input"><input id="effMoney" type="text" inputmode="decimal" autocomplete="off" placeholder="예: 1000" maxlength="20" aria-describedby="effBudgetHint"><span>억 BP</span><button type="submit" class="go">검색</button></div>
-      <div class="eb-quick" id="effQuick" role="group" aria-label="빠른 예산 선택"><button type="button" data-b="100">100억</button><button type="button" data-b="1000">1천억</button><button type="button" data-b="10000">1조</button><button type="button" data-b="100000">10조</button><button type="button" data-b="" aria-pressed="true">전체</button></div>
+      <div class="eb-input"><label for="effMoney">내 강화 예산</label><input id="effMoney" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 3,000,000" maxlength="21" aria-describedby="effBudgetHint"><span>BP</span><button type="submit" class="go">검색</button></div>
       <p class="eb-hint" id="effBudgetHint" aria-live="polite">예산 제한 없음</p>
+      <div class="eff-steps" id="effSteps" role="group" aria-label="강화 단계"></div>
     </form>
     <div class="eff-opts">
-      <div class="eff-steps" id="effSteps" role="group" aria-label="강화 단계"></div>
       <label class="eff-chk"><input type="checkbox" id="effMat" checked> 재료비 포함 <small>(검증된 재료비)</small></label>
       <label class="eff-chk">실패하면<select id="effFail"><option value="keep">단계 유지</option><option value="down">1단계 하락 (5강 이상)</option></select></label>
     </div>

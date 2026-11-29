@@ -48,16 +48,14 @@ $('effSort').addEventListener('click',e=>{const b=e.target.closest('[data-order]
 ['effMat','effFail'].forEach(id=>$(id).addEventListener('change',effRender));
 function applyEffBudget(){
   const input=$('effMoney'),budget=parseEffBudget(input.value);
-  if(budget===null){input.setAttribute('aria-invalid','true');$('effBudgetHint').textContent='0보다 큰 예산을 억 BP 단위로 입력해 주세요.';return}
+  if(budget===null){input.setAttribute('aria-invalid','true');$('effBudgetHint').textContent='0보다 큰 정수 BP 금액을 입력해 주세요.';return}
   input.removeAttribute('aria-invalid');effBudget=budget;
-  $('effQuick').querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',parseEffBudget(b.dataset.b)===budget));
   formatEffInput();updateEffBudgetHint();effRender();
 }
-function updateEffBudgetHint(){$('effBudgetHint').textContent=Number.isFinite(effBudget)?won(effBudget)+' BP 이하 · '+($('effMat').checked?'선수 구매비 + 재료비':'선수 구매비')+' 기준':'예산 제한 없음'}
-function formatEffInput(){const el=$('effMoney'),raw=el.value.replace(/,/g,'');if(!/^\d*(?:\.\d{0,8})?$/.test(raw))return;const [whole,frac]=raw.split('.');el.value=whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(frac===undefined?'':'.'+frac);const p=parseEffBudget(el.value);$('effBudgetHint').textContent=p===null?'금액을 확인해 주세요.':Number.isFinite(p)?won(p)+' BP · '+($('effMat').checked?'구매비 + 재료비':'구매비')+' 기준':'예산 제한 없음'}
+function updateEffBudgetHint(){$('effBudgetHint').textContent=Number.isFinite(effBudget)?formatEffBP(effBudget)+' BP 이하 · '+($('effMat').checked?'선수 구매비 + 재료비':'선수 구매비')+' 기준':'예산 제한 없음'}
+function formatEffInput(){const el=$('effMoney'),raw=el.value.replace(/,/g,'');if(!/^\d*$/.test(raw)){el.setAttribute('aria-invalid','true');$('effBudgetHint').textContent='정수 BP 금액을 입력해 주세요.';return}const before=el.value.slice(0,el.selectionStart??el.value.length).replace(/,/g,'').length;el.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,',');if(document.activeElement===el){let i=0,n=0;while(i<el.value.length&&n<before){if(el.value[i]!==',')n++;i++}el.setSelectionRange(i,i)}const p=parseEffBudget(el.value);if(p===null)el.setAttribute('aria-invalid','true');else el.removeAttribute('aria-invalid');$('effBudgetHint').textContent=p===null?'금액을 확인해 주세요.':Number.isFinite(p)?formatEffBP(p)+' BP · '+($('effMat').checked?'구매비 + 재료비':'구매비')+' 기준':'예산 제한 없음'}
 $('effMoney').addEventListener('input',formatEffInput);
 $('effBudgetForm').addEventListener('submit',e=>{e.preventDefault();applyEffBudget()});
-$('effQuick').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;$('effMoney').value=b.dataset.b;applyEffBudget()});
 $('effMat').addEventListener('change',updateEffBudgetHint);
 onFee.push(()=>{if(effReady)effRender()});
 function effInit(){
@@ -91,10 +89,11 @@ function effWithMaterial(row,plan){
 function parseEffBudget(raw){
   const s=String(raw??"").trim().replace(/,/g,"");
   if(!s)return Infinity;
-  if(!/^\d+(?:\.\d{1,8})?$/.test(s))return null;
-  const v=Math.round(Number(s)*1e8);
+  if(!/^\d+$/.test(s))return null;
+  const v=Number(s);
   return Number.isSafeInteger(v)&&v>0?v:null;
 }
+function formatEffBP(n){if(!Number.isSafeInteger(n)||n<0)return '—';const parts=[];for(const [unit,label] of [[1e12,'조'],[1e8,'억'],[1e4,'만'],[1,'']]){const q=Math.floor(n/unit);if(q)parts.push(q.toLocaleString('ko-KR')+label);n%=unit}return parts.join(' ')||'0'}
 function effWithinBudget(rows,budget){return rows.filter(r=>r.inv<=budget)}
 // Fixed scales keep a score comparable across budgets and newly verified quotes.
 function effLifeScore(r){

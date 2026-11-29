@@ -1672,3 +1672,9 @@ body{background:var(--bg);font-size:14px}.page-wide>.wrap,body[data-view="market
 @media(prefers-reduced-motion:reduce){.fg-load-spinner{animation:none;border-color:#14866a}}
 
 .fg-market-loading{display:flex!important;align-items:center;justify-content:center;gap:10px;min-height:90px;font-size:14px!important;font-weight:700}.fg-market-loading:before{content:"";width:26px;height:26px;border:3px solid #14866a26;border-top-color:#14866a;border-radius:50%;animation:fg-eff-spin .8s linear infinite}@media(prefers-reduced-motion:reduce){.fg-market-loading:before{animation:none}}
+
+/* Raw BP search; put enhancement stage controls where the old presets were. */
+.eff-budget-search{grid-template-columns:minmax(310px,390px) minmax(0,1fr);grid-template-areas:"input stages" "hint stages";gap:3px 14px;align-items:center;padding:8px 10px}
+.eff-budget-search .eb-heading{display:none}.eff-budget-search .eb-input{grid-area:input}.eff-budget-search .eb-input>label{font:700 12px var(--f-body);white-space:nowrap}.eff-budget-search .eb-hint{grid-area:hint;font-size:11px;margin:0}.eff-budget-search .eff-steps{grid-area:stages;justify-content:flex-end;align-content:center;gap:4px;min-width:0}.eff-budget-search .eff-steps button{padding:4px 6px;white-space:nowrap}
+@media(max-width:1050px){.eff-budget-search{grid-template-columns:minmax(0,1fr);grid-template-areas:"input" "hint" "stages";gap:5px}.eff-budget-search .eb-input{max-width:430px}.eff-budget-search .eff-steps{justify-content:flex-start}}
+@media(max-width:760px){.eff-budget-search .eff-steps{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px}.eff-budget-search .eff-steps button{font-size:11px;padding:4px 1px}.eff-budget-search .eb-input>label{font-size:11px}.eff-budget-search .eb-input{max-width:none}.eff-budget-search .eb-input input{font-size:16px}}

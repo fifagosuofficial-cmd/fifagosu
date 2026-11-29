@@ -72,7 +72,7 @@ $('trOpenOnly').addEventListener('change',()=>{F.open=$('trOpenOnly').checked;re
 $('trMore').onclick=()=>load(true);
 function reload(){ITEMS=[];load(false)}
 async function load(more){
-  if(loading)return;loading=true;$('trMore').hidden=true;if(!more)$('trList').innerHTML='<p class="sim-note">불러오는 중…</p>';
+  if(loading)return;loading=true;$('trMore').hidden=true;if(!more)$('trList').innerHTML='<div class="fg-result-loading" role="status"><span class="fg-load-spinner" aria-hidden="true"></span><strong>선수 거래소 조회 중</strong></div>';
   const u=new URLSearchParams();if(F.kind)u.set('kind',F.kind);if(F.q)u.set('q',F.q);if(F.open)u.set('open','1');if(more&&ITEMS.length)u.set('before',ITEMS[ITEMS.length-1].id);
   try{const r=await fetch(API+'?'+u);const j=await r.json().catch(()=>({}));
     if(!r.ok){if(j.code==='no_db'){$('trList').innerHTML=`<div class="tr-empty"><b>선수 거래소 오픈 준비 중이에요</b><p class="sim-note">${H(j.message)}</p></div>`;$('trWriteBtn').disabled=true;loading=false;return}throw new Error(j.message||('오류 '+r.status))}

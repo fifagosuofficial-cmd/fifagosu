@@ -191,22 +191,23 @@
       <button type="button" data-em="top" aria-selected="false">회수율 TOP</button>
     </div>
     <form class="eff-budget-search" id="effBudgetForm" aria-label="강화 예산 검색">
-      <div class="eb-heading"><label for="effMoney">내 강화 예산</label><small>총 투자금 상한 · 두 순위 공통</small></div>
+      <div class="eb-heading"><label for="effMoney">내 강화 예산</label></div>
       <div class="eb-input"><input id="effMoney" type="text" inputmode="decimal" autocomplete="off" placeholder="예: 1000" maxlength="20" aria-describedby="effBudgetHint"><span>억 BP</span><button type="submit" class="go">검색</button></div>
       <div class="eb-quick" id="effQuick" role="group" aria-label="빠른 예산 선택"><button type="button" data-b="100">100억</button><button type="button" data-b="1000">1천억</button><button type="button" data-b="10000">1조</button><button type="button" data-b="100000">10조</button><button type="button" data-b="" aria-pressed="true">전체</button></div>
       <p class="eb-hint" id="effBudgetHint" aria-live="polite">예산 제한 없음</p>
     </form>
     <div class="eff-opts">
       <div class="eff-steps" id="effSteps" role="group" aria-label="강화 단계"></div>
-      <label class="eff-chk"><input type="checkbox" id="effMat" checked> 재료비 포함 <small>(공식 확인 / 자체 예상 / 참고 추정)</small></label>
+      <label class="eff-chk"><input type="checkbox" id="effMat" checked> 재료비 포함 <small>(검증된 재료비)</small></label>
       <label class="eff-chk">실패하면<select id="effFail"><option value="keep">단계 유지</option><option value="down">1단계 하락 (5강 이상)</option></select></label>
     </div>
     <div class="eff-sortbar" id="effSort"><span>정렬 기준</span><div role="group" aria-label="인생강화 정렬 기준"><button type="button" data-order="score" aria-pressed="true">종합지수 높은 순</button><button type="button" data-order="profit" aria-pressed="false">순이익 높은 순</button></div></div>
     <details class="eff-score-help" id="effScoreHelp"><summary>종합지수 산정 기준 <span>ⓘ</span></summary><p>피파고수 자체 지표(100점): 성공 수익률 50점 + 성공 확률 30점 + 성공 순이익 20점. 수익률과 순이익은 로그 방식으로 환산하며 각각 1,000%와 1,000억 BP에서 만점입니다. 성공 순이익이 양수인 카드만 평가합니다. 높은 점수가 실제 이익을 보장하지 않으며, 성공 확률과 회수율도 확인하세요.</p></details>
+    <div id="effLoading" class="fg-result-loading eff-result-loading" role="status" aria-live="polite" hidden><span class="fg-load-spinner" aria-hidden="true"></span><strong>강화효율 계산 중</strong><span id="effLoadingText" class="fg-load-detail">시세를 확인하는 중…</span><progress id="effLoadingProgress" aria-label="공식 재료비 조회 진행 상황"></progress><small id="effLoadingCount"></small></div>
     <div class="eff-cols" id="effOut"></div>
     <div class="eff-lookup-footer">
       <details class="eff-lookup-details"><summary>재료비 계산 기준</summary><p class="sim-note" id="effInfo">시세를 불러오는 중…</p></details>
-      <div class="eff-actions" id="effActions" hidden><span id="effProgress" role="status" aria-live="polite"></span><div><button type="button" class="ghost" id="effMore">공식 조회</button><button type="button" class="ghost" id="effRetry" hidden>다시 조회</button></div></div>
+      <div class="eff-actions" id="effActions" hidden><span id="effProgress" role="status" aria-live="polite"></span><div><button type="button" class="ghost" id="effMore">추가 공식 조회</button><button type="button" class="ghost" id="effRetry" hidden>다시 조회</button></div></div>
     </div>
     <aside class="slot" data-ad-slot="sim-1" aria-label="광고"></aside>
     <p class="sim-note">회수율 = (성공 확률 × 한 단계 위 시세 × (1 − 수수료) + 실패 확률 × 실패 후 시세 × (1 − 수수료)) ÷ (지금 시세 + 재료비). 사서 강화하고 바로 판다고 가정했어요. 1.00이 넘으면 평균적으로 남는 강화예요. 성공 확률은 넥슨 공지 풀 게이지(5칸) 기준이고, 시세는 하루 1번 수집한 값이라 실제와 다를 수 있어요.</p>

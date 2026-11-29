@@ -3,6 +3,7 @@
 (function(){
 const $=id=>document.getElementById(id);
 if(!$('v-sim'))return;
+const fgLoading=(title,detail="")=>`<div class="fg-result-loading" role="status"><span class="fg-load-spinner" aria-hidden="true"></span><strong>${title}</strong><span class="fg-load-detail">${detail}</span></div>`;
 const H=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const won=v=>{v=Math.round(+v||0);if(!v)return '0';const neg=v<0;v=Math.abs(v);const jo=Math.floor(v/1e12),eok=Math.floor(v%1e12/1e8),man=Math.floor(v%1e8/1e4);const p=[];if(jo)p.push(jo.toLocaleString()+'조');if(eok)p.push(eok.toLocaleString()+'억');if(man&&!jo)p.push(man.toLocaleString()+'만');return (neg?'−':'')+(p.join(' ')||v.toLocaleString())};
 const sgn=v=>(v>0?'+':v<0?'':'')+won(v);
@@ -50,9 +51,11 @@ function applyEffBudget(){
   if(budget===null){input.setAttribute('aria-invalid','true');$('effBudgetHint').textContent='0보다 큰 예산을 억 BP 단위로 입력해 주세요.';return}
   input.removeAttribute('aria-invalid');effBudget=budget;
   $('effQuick').querySelectorAll('[data-b]').forEach(b=>b.setAttribute('aria-pressed',parseEffBudget(b.dataset.b)===budget));
-  updateEffBudgetHint();effRender();
+  formatEffInput();updateEffBudgetHint();effRender();
 }
 function updateEffBudgetHint(){$('effBudgetHint').textContent=Number.isFinite(effBudget)?won(effBudget)+' BP 이하 · '+($('effMat').checked?'선수 구매비 + 재료비':'선수 구매비')+' 기준':'예산 제한 없음'}
+function formatEffInput(){const el=$('effMoney'),raw=el.value.replace(/,/g,'');if(!/^\d*(?:\.\d{0,8})?$/.test(raw))return;const [whole,frac]=raw.split('.');el.value=whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(frac===undefined?'':'.'+frac);const p=parseEffBudget(el.value);$('effBudgetHint').textContent=p===null?'금액을 확인해 주세요.':Number.isFinite(p)?won(p)+' BP · '+($('effMat').checked?'구매비 + 재료비':'구매비')+' 기준':'예산 제한 없음'}
+$('effMoney').addEventListener('input',formatEffInput);
 $('effBudgetForm').addEventListener('submit',e=>{e.preventDefault();applyEffBudget()});
 $('effQuick').addEventListener('click',e=>{const b=e.target.closest('[data-b]');if(!b)return;$('effMoney').value=b.dataset.b;applyEffBudget()});
 $('effMat').addEventListener('change',updateEffBudgetHint);
@@ -60,7 +63,7 @@ onFee.push(()=>{if(effReady)effRender()});
 function effInit(){
   if(effReady){effRender();return}
   if(effInitP)return effInitP;
-  $('effInfo').textContent='시세를 불러오는 중…';
+  $('effInfo').textContent='시세를 불러오는 중…';$('effLoading').hidden=false;$('effLoadingText').textContent='전체 강화 시세를 불러오는 중…';$('effLoadingProgress').removeAttribute('value');
   void loadCachedPlans();void loadMaterialData();
   effInitP=loadPool().then(()=>{refreshMaterialEngines();effReady=true;effRender()}).finally(()=>{effInitP=null});
   return effInitP;
@@ -106,7 +109,7 @@ function effCandidateOrder(rows,mode,order='score'){
   return rows.filter(r=>r.win>0).map(r=>({...r,lifeScore:effLifeScore(r)})).sort((a,b)=>(order==='profit'?b.win-a.win||b.lifeScore-a.lifeScore:b.lifeScore-a.lifeScore||b.win-a.win)||a.id-b.id||a.g-b.g);
 }
 let effCtx=null,effTimer=null,effWork=Promise.resolve(),effLastHTML='';
-const EFF_BATCH=2,EFF_PARALLEL=1;
+const EFF_BATCH=8,EFF_PARALLEL=1,EFF_TARGET=30;
 const effMissingQuote=code=>["no_quotes","no_full_combo","not_verified"].includes(code);
 const effLookupBlocked=code=>["request_limit","upstream_cooldown"].includes(code)||/(?:_http_(?:403|429|5\d\d)|_timeout|_network)$/.test(code||"")||["network","cache_init","cache_read","cache_write","request_budget"].includes(code);
 function effActive(ctx){return effCtx===ctx&&$('effMat').checked&&!$('simEff').hidden&&!$('v-sim').hidden}
@@ -116,14 +119,15 @@ function effMaterialRows(ctx){
 function effStart(ctx,retry=false){
   if(!effActive(ctx)||ctx.running)return;
   if(retry){clearTimeout(ctx.resume);ctx.resume=null;for(const k of ctx.retry)ctx.attempted.delete(k);ctx.retry.clear();ctx.issue=''}
-  const metricStart=Date.now();ctx.running=true;ctx.done=0;ctx.issue='';effPaint(ctx);
+  const metricStart=Date.now();ctx.running=true;ctx.done=0;ctx.total=0;ctx.issue='';effPaint(ctx);
   effWork=effWork.catch(()=>{}).then(async()=>{
     await Promise.all([loadCachedPlans(),loadMaterialData()]);
     if(!effActive(ctx))return;
     const next=[];
     for(const r of ctx.candidates){const k=planKey(r.id,r.g);if(officialPlans.has(k)||ctx.attempted.has(k)||knownUnavailable(k)||localPlan(r.id,r.ovr,r.g)?.estimated===false)continue;next.push(r);if(next.length>=EFF_BATCH)break}
+    ctx.total=next.length;effPaint(ctx);
     for(let i=0;i<next.length&&effActive(ctx);i+=EFF_PARALLEL){
-      if(ctx.issue)break;
+      if(ctx.issue||effCandidateOrder(effMaterialRows(ctx),effMode,effSort).length>=EFF_TARGET)break;
       const delay=Math.max(0,officialNext-Date.now(),officialCooldown-Date.now());if(delay>10000){ctx.issue='공식 조회 제한 · '+Math.ceil(delay/1000)+'초 후 다시 조회 가능';break}if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
       if(!effActive(ctx))break;
       await Promise.all(next.slice(i,i+EFF_PARALLEL).map(async r=>{
@@ -158,7 +162,7 @@ function effRow(r,i,kind){
 function effRender(){
   if(!effReady)return;
   clearTimeout(effTimer);
-  if(!POOL){$('effInfo').textContent='강화별 시세 풀이 아직 없어요.';$('effOut').innerHTML='';effLastHTML='';$('effActions').hidden=true;return}
+  if(!POOL){$('effInfo').textContent='강화별 시세 풀이 아직 없어요.';$('effOut').innerHTML='';effLastHTML='';$('effActions').hidden=true;$('effLoading').hidden=true;$('effOut').innerHTML='<p class="sim-note">강화별 시세 풀이 아직 없어요.</p>';return}
   const mat=$('effMat').checked;
   if(!mat){effCtx=null;effPaint(null,effRows());return}
   const key=[effMode,effStep,$('effFail').value,feeRate(),effBudget,effMode==='win'?effSort:'return'].join(':');
@@ -167,21 +171,27 @@ function effRender(){
     effCtx={key,budget:effBudget,candidates,byKey:new Map(candidates.map(r=>[planKey(r.id,r.g),r])),attempted:new Set(),retry:new Set(),running:false,done:0,issue:'',started:false};
   }
   const ctx=effCtx;effPaint(ctx);
-  if(effActive(ctx)&&!ctx.started){ctx.started=true;ctx.loading=true;effPaint(ctx);const started=Date.now();void Promise.all([loadCachedPlans(),loadMaterialData()]).then(()=>{if(effActive(ctx)){ctx.loading=false;effPaint(ctx);if(!effMaterialRows(ctx).length)effStart(ctx);window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',Date.now()-started)}}).catch(()=>{if(effActive(ctx)){ctx.loading=false;effPaint(ctx);window.FGMetric?.('boost_rank','error',Date.now()-started)}});}
+  if(effActive(ctx)&&!ctx.started){ctx.started=true;ctx.loading=true;effPaint(ctx);const started=Date.now();void Promise.all([loadCachedPlans(),loadMaterialData()]).then(()=>{if(effActive(ctx)){ctx.loading=false;effPaint(ctx);if(effCandidateOrder(effMaterialRows(ctx),effMode,effSort).length<EFF_TARGET&&ctx.candidates.length)effStart(ctx);window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',Date.now()-started)}}).catch(()=>{if(effActive(ctx)){ctx.loading=false;effPaint(ctx);window.FGMetric?.('boost_rank','error',Date.now()-started)}});}
 }
 function effPaint(ctx,baseRows){
   $('effScoreHelp').hidden=$('effSort').hidden=effMode!=='win';
   const rows=ctx?effMaterialRows(ctx):effWithinBudget(baseRows,effBudget);
   const fee=(feeRate()*100).toFixed(1).replace(/\.0$/,'');
   const empty=ctx?(ctx.candidates.length===0?'예산과 강화 단계에 맞는 후보가 없어요.':ctx.running?'공식 재료비를 조회하고 있어요…':ctx.issue?'공식 조회 대기 · 확인된 결과는 유지됩니다.':'예산·조건에 맞는 확인된 재료비 조합이 아직 없어요. 추가 조회를 눌러 주세요.'):'조건에 맞는 카드가 없어요.';
-  const win=effMode==='win',preview=!!ctx&&!rows.length&&ctx.candidates.length>0,top=effCandidateOrder(preview?ctx.candidates:rows,effMode,effSort).slice(0,30),title=win?'인생강화 TOP':'회수율 TOP 30';
-  const html='<div class="eff-col"><h3>'+title+' <small>'+(win?(effSort==='profit'?'순이익 높은 순':'종합지수 높은 순'):'투자금 대비 회수 비율 순')+(preview?' · 재료비 미포함 임시 목록':ctx?' · 검증된 재료비 기준':'')+'</small></h3>'+(preview?'<p class="sim-note">재료비 확인된 후보 없음 · 아래는 재료비를 제외한 참고 순위입니다. 공식 조회 버튼으로 확인할 수 있습니다.</p>':'')+(top.map((r,i)=>effRow(r,i,win?'win':undefined)).join('')||'<p class="sim-note">'+empty+'</p>')+'</div>';
+  const win=effMode==='win',top=effCandidateOrder(rows,effMode,effSort).slice(0,30),title=win?'인생강화 TOP':'회수율 TOP 30';
+  const pending=ctx?ctx.candidates.filter(r=>{const k=planKey(r.id,r.g);return !officialPlans.has(k)&&localPlan(r.id,r.ovr,r.g)?.estimated!==false&&!knownUnavailable(k)}).slice(0,Math.max(0,EFF_TARGET-top.length)):[];
+  const html='<div class="eff-col"><h3>'+title+' <small>'+(win?(effSort==='profit'?'순이익 높은 순':'종합지수 높은 순'):'투자금 대비 회수 비율 순')+(ctx?' · 검증 완료 '+top.length+'건':'')+'</small></h3>'+(top.map((r,i)=>effRow(r,i,win?'win':undefined)).join('')||'<p class="sim-note">'+empty+'</p>')+'</div>'+
+  (pending.length?'<section class="eff-pending"><h3>추가 강화 후보 <small>재료비 미확인 · 순위 제외</small></h3><p class="sim-note">선수 구매비 기준으로 예산에 맞는 후보입니다. 재료비 확인 후에만 총 투자금·성공 순이익·회수율을 확정합니다.</p><div class="eff-pending-list">'+pending.map(r=>'<button type="button" data-pick="'+r.id+'" data-g="'+r.g+'">'+bigImg(r.id)+'<span>'+bigBadge(Math.floor(r.id/1e6))+' <b>'+H(r.name)+'</b><small>'+r.g+' → '+(r.g+1)+'강 · 구매비 '+won(r.buy)+' BP</small></span><em>재료비 확인 필요</em></button>').join('')+'</div></section>':'');
   if(html!==effLastHTML){$('effOut').className='eff-cols';$('effOut').innerHTML=html;effLastHTML=html}
-  $('effActions').hidden=!ctx;
+  $('effActions').hidden=!ctx;$('effLoading').hidden=!(ctx&&(ctx.running||ctx.loading));
   if(ctx){
     const remaining=ctx.candidates.some(r=>{const k=planKey(r.id,r.g);return !officialPlans.has(k)&&!ctx.attempted.has(k)&&!knownUnavailable(k)&&localPlan(r.id,r.ovr,r.g)?.estimated!==false});
     $('effInfo').textContent='재료비 포함 · 공식 확인 또는 검증 규칙 기반 수집 시세 · 표시 '+rows.length.toLocaleString()+' / 후보 '+ctx.candidates.length.toLocaleString()+'건 · 수수료 '+fee+'% · 자체 예상 '+rows.filter(r=>r.plan?.estimated).length.toLocaleString()+'건 · 수집일 '+(materialPrices?.date||'미상')+' · 전체 시장 순위 아님'+(Number.isFinite(effBudget)?' · 예산 '+won(effBudget)+' 이하':'');
-    $('effProgress').classList.toggle('is-loading',!!(ctx.running||ctx.loading));$('effProgress').textContent=ctx.loading?'재료비 캐시 확인 중…':ctx.running?'공식 확인 중 ('+ctx.done+'/'+EFF_BATCH+')':ctx.issue?ctx.issue:rows.length?'재료비 '+rows.length.toLocaleString()+'건 · 참고 추정 '+rows.filter(r=>r.plan?.reference).length.toLocaleString()+'건':materialPrices?'확인된 재료비 없음 · 공식 조회 가능':'재료 시세 데이터 미확인';
+    const message=ctx.loading?'저장된 재료비와 시세 확인 중…':ctx.running?'공식 재료비 확인 중 ('+ctx.done+'/'+(ctx.total||EFF_BATCH)+')':ctx.issue?ctx.issue:rows.length?'검증 완료 '+top.length+'건'+(remaining?' · 추가 조회 가능':''):materialPrices?'확인된 재료비 없음 · 공식 조회 가능':'재료 시세 데이터 미확인';
+    $('effProgress').textContent=ctx.running||ctx.loading?'':message;
+    $('effLoadingText').textContent=message;$('effLoadingCount').textContent='검증 완료 '+top.length+' / 최대 '+EFF_TARGET+'개';
+    if(ctx.loading||!ctx.total)$('effLoadingProgress').removeAttribute('value');else{$('effLoadingProgress').max=ctx.total;$('effLoadingProgress').value=ctx.done}
+    $('effMore').textContent='추가 공식 조회';
     $('effMore').disabled=ctx.running||!remaining;
     $('effRetry').hidden=!ctx.retry.size;$('effRetry').disabled=ctx.running;
   }else $('effInfo').textContent='시세 풀 '+POOL.length.toLocaleString()+'장 · 판매 수수료 '+fee+'% · 재료비 제외 · 줄을 누르면 강화 시뮬로 이어서 해 볼 수 있어요.';
@@ -257,7 +267,7 @@ function matShow(){
  const v=matPer(),plan=autoMat()?selectedPlan(cur):null,key=SEL?planKey(SEL.c.id,cur):"";
  $('smEMat').disabled=autoMat()||preparing;
  $('smEMatV').textContent=autoMat()?(plan?.local?'수집 시세 · 검증 규칙':'공식 월평균 거래가 (실시간 매물 아님)'):v?korBP(v)+' BP / 장':'재료비 입력 필요';
- $('smEMatCombo').innerHTML=!autoMat()?"수동 재료비 사용 중":plan?'<div style="width:100%"><b>'+korBP(plan.cost)+' BP · '+plan.cards.length+'장 · 100%</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+plan.cards.map(c=>'<span style="border:1px solid rgba(128,128,128,.25);border-radius:6px;padding:4px 7px">OVR '+c.ovr+' · '+korBP(c.price)+' BP</span>').join('')+'</div></div>':cur>=MAX?"최대 강화":!SEL?"선수를 선택하세요":officialPending.has(key)?"재료비 조회 중…":officialErrors.has(key)?'<span>'+H(officialErrors.get(key))+'</span><button type="button" id="smEBoostRetry" style="font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer" title="'+H(officialErrors.get(key))+'">다시 조회</button>':"재료비 조회 대기";
+ $('smEMatCombo').innerHTML=!autoMat()?"수동 재료비 사용 중":plan?'<div style="width:100%"><b>'+korBP(plan.cost)+' BP · '+plan.cards.length+'장 · 100%</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">'+plan.cards.map(c=>'<span style="border:1px solid rgba(128,128,128,.25);border-radius:6px;padding:4px 7px">OVR '+c.ovr+' · '+korBP(c.price)+' BP</span>').join('')+'</div></div>':cur>=MAX?"최대 강화":!SEL?"선수를 선택하세요":officialPending.has(key)?fgLoading("재료비 조회 중","공식 풀게이지 조합 확인"):officialErrors.has(key)?'<span>'+H(officialErrors.get(key))+'</span><button type="button" id="smEBoostRetry" style="font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer" title="'+H(officialErrors.get(key))+'">다시 조회</button>':"재료비 조회 대기";
  if($('smEBoostRetry'))$('smEBoostRetry').onclick=()=>{void loadOfficial(cur)};
  const hint=$('smELocalHint'),controls=$('smELocalControls');if(hint&&controls){const base=baseOvr(),target=Number($('smELocalGauge').value)||100,local=SEL&&cur<MAX?(verifiedEngine?.hasRule(base,cur,GRADE_BONUS[cur])?localPlan(SEL.c.id,base,cur,target):null):null;let best=null,ev=null;
  if(SEL?.l?.price&&cur<MAX){const buy=priceAt(cur),up=priceAt(cur+1),fv=priceAt($('smEFail').value==='down'&&cur>=5?cur-1:cur);if(buy&&up&&fv){const gain=SUCC[cur]/100*(up-fv)*(1-feeRate());best=localBest(SEL.c.id,base,cur,gain);if(best)ev=fv*(1-feeRate())-buy+gain*best.gauge/100-best.cost}}
@@ -393,6 +403,7 @@ const getParts=pid=>PARTS[pid]||(PARTS[pid]=getJSON(PAPI+'/shop?pid='+pid).then(
 const fcOf=pr=>{const m=String(pr||'').match(/([\d,]+)\s*FC/g);if(!m)return 0;return +m[m.length-1].replace(/[^\d]/g,'')};
 let shelfP=null;
 function loadShelf(){
+  if(!$('smPShelf').children.length)$('smPShelf').innerHTML=fgLoading('상점 상품 조회 중','상품 목록과 확률표를 불러오는 중…');
   if(shelfP)return shelfP;
   loadPool();
   shelfP=(async()=>{
@@ -569,11 +580,11 @@ async function cashRun(){
   if(cashRows){cashRender();return}
   if(cashBusy)return;cashBusy=true;const metricStart=Date.now();
   try{
-    $('cashSrc').textContent='상점·확률표 불러오는 중…';
+    $('cashSrc').textContent='상점·확률표 불러오는 중…';$('cashOut').innerHTML=fgLoading('현질 효율 계산 중','상점·확률표를 불러오는 중…');
     await Promise.all([loadShelf(),loadPool()]);
     const rows=[];let i=0;
     for(const s of SHOP){
-      i++;$('cashSrc').textContent=`계산 중… ${i}/${SHOP.length}`;
+      i++;$('cashSrc').textContent=`계산 중… ${i}/${SHOP.length}`;const msg=$('cashOut').querySelector('.fg-load-detail');if(msg)msg.textContent=`상품 기대 BP 계산 중 (${i}/${SHOP.length})`;
       const fc=fcOf(s.price);const row={s,fc,bp:0,pv:0,miss:0,skip:[],ok:false};
       try{
         const it=findItem(s.name);
@@ -584,7 +595,7 @@ async function cashRun(){
       rows.push(row);
     }
     cashRows=rows;cashRender();window.FGMetric?.('cash_calc',rows.some(r=>r.ok)?'ok':'empty',Date.now()-metricStart);
-  }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-metricStart);$('cashSrc').textContent='불러오지 못했어요: '+e.message}
+  }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-metricStart);$('cashSrc').textContent='불러오지 못했어요: '+e.message;$('cashOut').innerHTML='<p class="sim-note">현질 효율 조회 실패 · 다시 시도해 주세요.</p>'}
   cashBusy=false;
 }
 function cashRender(){

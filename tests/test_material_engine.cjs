@@ -89,7 +89,7 @@ test("ranking cards preserve full names, odds and all monetary metrics",()=>{
 test("shared budget uses total investment and supports both rankings",()=>{
  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8");
  const ctx={};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("function effWithMaterial("),s.indexOf("let effCtx=")),ctx);
- assert.equal(ctx.parseEffBudget(""),Infinity);assert.equal(ctx.parseEffBudget("1,000"),1e11);assert.equal(ctx.parseEffBudget("0.5"),5e7);assert.equal(ctx.parseEffBudget("-1"),null);assert.equal(ctx.parseEffBudget("0"),null);assert.equal(ctx.parseEffBudget("abc"),null);
+ assert.equal(ctx.parseEffBudget(""),Infinity);assert.equal(ctx.parseEffBudget("1,000"),1e11);assert.equal(ctx.parseEffBudget("1,000,000"),1e14);assert.equal(ctx.parseEffBudget("0.5"),5e7);assert.equal(ctx.parseEffBudget("-1"),null);assert.equal(ctx.parseEffBudget("0"),null);assert.equal(ctx.parseEffBudget("abc"),null);
  const r={id:1,g:1,buy:80,inv:80,ret:170,netUp:240,rr:2.125,win:160};
  const a=ctx.effWithMaterial(r,{official:true,gauge:100,cost:30}),b=ctx.effWithMaterial({...r,id:2},{official:true,gauge:100,cost:20});
  for(const mode of ["win","top"])assert.deepEqual(Array.from(ctx.effCandidateOrder(ctx.effWithinBudget([a,b],100),mode),x=>x.id),[2]);
@@ -119,7 +119,7 @@ test("life ranking sort respects budget before selecting the top thirty",()=>{
  assert.deepEqual(Array.from(ctx.effCandidateOrder(eligible,"win","profit"),r=>r.id),[4,2,3]);
  assert.ok(ctx.effCandidateOrder(eligible,"win","score").every(r=>r.inv<=100e8));
  assert.equal(ctx.effCandidateOrder(rows,"top","profit")[0].id,3);
- assert.ok(s.includes("effCandidateOrder(effRows(),effMode,effSort)"));assert.ok(s.includes("effCandidateOrder(preview?ctx.candidates:rows,effMode,effSort).slice(0,30)"));assert.ok(s.includes("재료비 미포함 임시 목록"));
+ assert.ok(s.includes("effCandidateOrder(effRows(),effMode,effSort)"));assert.ok(s.includes("effCandidateOrder(rows,effMode,effSort).slice(0,30)"));assert.ok(s.includes("재료비 미확인 · 순위 제외"));assert.ok(s.includes("EFF_BATCH=8,EFF_PARALLEL=1"));assert.match(h,/id="effLoading"/);
  assert.ok(h.includes('data-order="score" aria-pressed="true"'));assert.ok(h.includes('data-order="profit" aria-pressed="false"'));
 });
 

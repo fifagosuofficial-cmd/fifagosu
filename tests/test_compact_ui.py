@@ -229,3 +229,16 @@ def test_market_detail_removes_repeated_explanation_and_retains_help():
     assert market.count('<h2 data-market-title>') == 2
     assert 'data-market-fallback' in market and 'notice.hidden=false' in js
     assert "root.querySelectorAll('[data-market-title]')" in js
+
+
+def test_portal_home_uses_editorial_layout_and_live_board():
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    base = (ROOT / "site/templates/base.html").read_text("utf-8")
+    css = (ROOT / "site/assets/css/main.css").read_text("utf-8")
+    js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
+    home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
+    assert home.index('portal-news') < home.index('data-fg-index') < home.index('data-market-dashboard') < home.index('portal-board-grid')
+    assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
+    assert 'fg-portal-search' in base and 'background:#155c37' in base
+    assert 'max-width:1240px' in css and '.portal-lead{display:grid' in css
+    assert '/api/community/posts?category=' in js

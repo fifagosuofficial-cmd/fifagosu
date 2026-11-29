@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% import "_news.html" as N with context %}
 {% import "_market.html" as M with context %}
+{% block header_search %}<form class="ask mk-ask" id="hForm" autocomplete="off">
+      <input id="hNick" placeholder="구단주 닉네임 검색" aria-label="구단주 닉네임">
+      <button class="go" type="submit">검색</button>
+    </form>{% endblock %}
 {% block nav %}
   <nav class="menu" aria-label="메뉴" id="menu">
     <a href="/" data-view="home"{% if view=='home' %} aria-current="page"{% endif %}>홈</a>
@@ -19,15 +23,12 @@
 
 <!-- ================= 홈 ================= -->
 <main id="v-home" class="wrap home2 home3"{% if view!='home' %} hidden{% endif %}>
-  <header class="mk-head">
-    <div class="mk-title">
-      <h1>오늘의 <em>FC온라인</em> 시장</h1>
-    </div>
-    <form class="ask mk-ask" id="hForm" autocomplete="off">
-      <input id="hNick" placeholder="구단주 닉네임으로 전적 진단" aria-label="구단주 닉네임">
-      <button class="go" type="submit">진단</button>
-    </form>
-  </header>
+  <div class="portal-heading"><h1>FC온라인 <span>뉴스 · 이적시장 · 커뮤니티</span></h1><span>FIFAGOSU</span></div>
+  <div class="portal-lead">
+  <section class="portal-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle">오늘의 축구 소식<a href="{{ root }}press/">더보기 +</a></h2>
+  {% if news and news.world %}{% set lead=news.world[0] %}<article class="portal-story"><span class="portal-kicker">해외축구 · {{ lead.source }}</span><a href="{{ root }}news/{{ lead.id }}">{{ lead.title }}</a><time datetime="{{ lead.date }}">{{ N.date_md(lead.date) }}</time></article><ol class="portal-headlines">{% for x in news.world[1:5] %}<li><a href="{{ root }}news/{{ x.id }}">{{ x.title }}</a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}
+  <h2>FC온라인 공지<a href="{{ root }}news/#notice">전체 +</a></h2><ol class="portal-headlines">{% if news %}{% for x in news.official[:5] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="portal-news-label">{{ x.label }}</span>{{ x.title }}</a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}{% endif %}</ol></section>
+  <aside class="portal-sidebar"><section class="portal-login"><h2>피파고수 회원</h2><p data-portal-member>로그인하고 나만의 스쿼드와 즐겨찾기를 관리하세요.</p><a class="portal-login-button" href="/mypage/" data-portal-login>로그인 / 회원가입</a><div class="portal-account-links"><a href="/mypage/">마이페이지</a><a href="/board/">게시판</a></div></section>
 {% if market %}
   {% set fg = market.fgIndex %}
   <section class="fg-index" data-fg-index aria-label="피파고수 종합지수">
@@ -37,6 +38,10 @@
     <div class="fgix-bottom"><button type="button" data-fgix-reset>확대 초기화</button><span data-fgix-status>실제 시세 수집일 기준</span><details><summary aria-label="지수 산정 기준">ⓘ</summary><p>전체 카드·강화의 상승·하락 수를 비교해 지수를 누적합니다. 시작값 1,000, 직전 수집 대비 등락 우세도 × 0.1%를 반영합니다. 보합 제외 · 실제 BP 가격 수익률이 아닌 피파고수 자체 지수입니다.</p></details></div>
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
+{% endif %}
+  </aside></div>
+{% if market %}
+  <div class="portal-section-heading"><h2>이적시장 시세 동향</h2><a href="{{ root }}market/">전체 시세 +</a></div>
   <section class="market-dashboard" data-market-dashboard data-home="true" data-limit="10" aria-label="이적시장 시세 동향">
   {% for d in [1] %}{% set P = market.periods[d|string] %}{% set ix = P.index %}
   <div class="mk-period-panel" data-mdp="{{ d }}" data-default-sort="{{ P.defaultSort }}" data-fallback="{{ 'true' if P.fallback else 'false' }}"{% if not loop.first %} hidden{% endif %}>
@@ -77,29 +82,9 @@
   {% endif %}
 {% endif %}
   <aside class="slot" data-ad-slot="home-1" aria-label="광고"></aside>
-{% if news %}
-  <div class="mk-news">
-    <section aria-labelledby="clH">
-      <h2 id="clH" class="h2-sec">FC온라인 공지<a class="h2-more" href="{{ root }}news/#notice">전체 →</a></h2>
-      <ol class="cl">{% for x in news.official[:6] %}{{ N.official_item(x) }}{% endfor %}</ol>
-    </section>
-    <section aria-labelledby="nwH">
-      <h2 id="nwH" class="h2-sec">해외축구 뉴스<a class="h2-more" href="{{ root }}press/#world">더 보기 →</a></h2>
-      <ol class="nw">{% for x in news.world[:6] %}{{ N.press_item(x, loop.index) }}{% endfor %}</ol>
-    </section>
-    {% if news.events %}<aside class="mk-ev">{{ N.events_box(news.events[:4], news.events|length) }}</aside>{% endif %}
-  </div>
-{% else %}
-  <section>
-    <h2>바로 시작하기</h2>
-    <div class="quick">
-      <button type="button" data-go="diag"><b>내 전적 진단</b><span>최근 30·50·100경기로 약점 찾기</span></button>
-      <button type="button" data-go="cards"><b>전체 카드 검색</b><span>모든 시즌 카드와 공식 시즌 배지</span></button>
-      <button type="button" data-go="sim"><b>강화·현질 효율</b><span>강화 효율, 강화·팩 시뮬레이션, 현질 효율</span></button>
-      <button type="button" data-go="guide"><b>게임 가이드</b><span>등급·감독모드·강화·팀컬러</span></button>
-    </div>
-  </section>
-{% endif %}
+  <div class="portal-section-heading"><h2>피파고수 커뮤니티</h2><a href="/board/">게시판 전체 +</a></div>
+  <div class="portal-board-grid"><section class="portal-list"><h2>인기글<a href="/board/?category=popular">더보기 +</a></h2><ul data-portal-posts="popular" aria-live="polite"><li class="portal-empty">인기글을 불러오는 중입니다.</li></ul></section><section class="portal-list"><h2>최신 게시글<a href="/board/">더보기 +</a></h2><ul data-portal-posts="all" aria-live="polite"><li class="portal-empty">최신글을 불러오는 중입니다.</li></ul></section></div>
+  {% if news and news.events %}<div class="portal-events">{{ N.events_box(news.events[:4], news.events|length) }}</div>{% endif %}
 
 </main>
 

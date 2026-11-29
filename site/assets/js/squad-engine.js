@@ -69,8 +69,9 @@ function targets(opts){
  return Object.fromEntries(ps.map(p=>[p,{pay:opts.salary*ROLE_PAY[w(p)]/sum,budget:opts.budget*ROLE_BP[w(p)]/bp}]));
 }
 function safe(n){return Number.isSafeInteger(n)&&n>0}
+const TRAITS={ST:{balanced:["크로스 포쳐","라인 브레이커","아크로바틱"],cross:["타이탄","크로스 포쳐","아크로바틱"],speed:["라인 브레이커","크로스 포쳐","스피드스터"]},W:{balanced:["스피드스터","트릭스터","라인 브레이커"]},CAM:{balanced:["트릭스터","라인 브레이커","레이저 슈터"]},CM:{balanced:["2개의 심장","레이저 슈터","커맨더"]},CDM:{balanced:["파이터","블로커","와일드 태클러"],attack:["레이저 슈터","커맨더","파이터"]},CB:{balanced:["체이서","프레데터","파이터","블로커"],physical:["파이터","와일드 태클러","블로커"]},FB:{balanced:["체이서","파이터","스피드스터"],attack:["스피드스터","2개의 심장","트릭스터"]}};
 function candidate(row,pos,grade,options,keys){
- const [id,name,season,pay,base,prices,weak,stats,teams,at,games,height,traits=[]]=row;
+ const [id,name,season,pay,base,prices,weak,stats,teams,at,games,height,traits=[],foot={}]=row;
  const price=prices?.[grade-1];
  if(!safe(id)||!safe(pay)||!safe(base)||!safe(price)||pay>options.salary||price>options.budget)return null;
  if(options.team&&!teams?.includes(options.team))return null;
@@ -80,11 +81,13 @@ function candidate(row,pos,grade,options,keys){
  const vals=coreKeys.map(k=>[k,stats?.[keys.indexOf(k)]]).filter(x=>Number.isFinite(x[1])&&x[1]>0);
  const ovr=base+bonus, avg=xs=>xs.length?xs.reduce((s,x)=>s+x[1]+bonus,0)/xs.length:null;
  const mean=avg(vals.filter(x=>(CORE[pos]||[]).includes(x[0]))),style=avg(vals.filter(x=>tactical.includes(x[0])));
- const relevant=options.style==="speed"?/라인 브레이커|스피드스터/:options.style==="pass"?/플레이 메이커|테크니컬 드리블러/:options.style==="longshot"?/예리한 감아차기|중거리 슛/:options.style==="cross"?(/^(W|FB)$/.test(role)?/크로스|아웃사이드/:/파워 헤더|크로스 포쳐/):options.style==="press"?/파이터|2개의 심장|체이서/:options.style==="counter"?/라인 브레이커|스피드스터|체이서/:options.style==="defense"?/파이터|체이서|와일드 태클러/:null;
- const matched=relevant?traits.filter(t=>relevant.test(t)):[];
+ const group=TRAITS[pos]||TRAITS[role]||{}, selected=options.roles?.[pos]||options.roles?.[role]||options.style, preferred=group[selected]||group.balanced||[];
+ const matched=preferred.filter(t=>traits.some(x=>String(x).replace(/\s/g,"").includes(t.replace(/\s/g,""))));
+ if(options.traitMode==="required"&&preferred.length&&!matched.length)return null;
+ const traitBonus=options.traitMode==="stats"?0:matched.reduce((n,t)=>n+(preferred.indexOf(t)===0?12:8),0);
  const physical=options.style==="cross"&&role==="ST"&&Number.isFinite(height)?Math.max(-2,Math.min(2,(height-180)*.1)):0;
- const quality=ovr*.57+(mean??ovr)*.25+(style??mean??ovr)*.18+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(1.5,matched.length*.65);
- return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,stats:stats||[],prices:prices||[]};
+ const quality=ovr*.57+(mean??ovr)*.25+(style??mean??ovr)*.18+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(28,traitBonus);
+ return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[]};
 }
 function score(c,mode,opts,target){
  const relative=c.price/Math.max(1,target.budget),gap=Math.abs(c.pay-target.pay);
@@ -113,7 +116,7 @@ function poolFor(rows,pos,opts,keys,mode,lock,ban,target){
  let top=-Infinity;
  for(const c of all)if(c.price<=target.budget*2.5&&c.pay<=target.pay+5)top=Math.max(top,c.ovr);
  if(!Number.isFinite(top))for(const c of all)top=Math.max(top,c.ovr);
- const eligible=all.filter(c=>c.ovr>=top-12);
+ const eligible=all.filter(c=>c.ovr>=top-12||c.matched?.length>0&&opts.traitMode!=="stats");
  all.length=0;for(const c of eligible)all.push(c);
  const byScore=(a,b)=>score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id;
  all.sort(byScore);

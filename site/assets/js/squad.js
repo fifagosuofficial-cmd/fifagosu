@@ -71,7 +71,7 @@ function fields(){
  const preset=$("sqGrades").value;
  const grades=preset==="custom"?E.gradeRange(Number($("sqGradeMin").value),Number($("sqGradeMax").value)):E.gradeRange(({silver:5,gold:8,platinum:11})[preset],13);
  const teamName=$("sqTeam").value.trim(),team=!teamName||teamName==="소속 제한 없음"?0:selectedTeam?.name===teamName?selectedTeam.id:manifest?.teams.find(t=>t.name===teamName)?.id;
- return {budget:Math.round(Number($("sqBudget").value)*Number($("sqUnit").value)),salary:Number($("sqSalary").value),team:team??-1,formation:$("sqFormation").value,style:$("sqStyle").value,grades}
+ return {budget:Math.round(Number($("sqBudget").value)*Number($("sqUnit").value)),salary:Number($("sqSalary").value),team:team??-1,formation:$("sqFormation").value,style:$("sqStyle").value,roles:Object.fromEntries(["ST","W","CAM","CDM","CB","FB"].map(k=>[k,$("sqRole"+k).value])),traitMode:$("sqTraitMode").value,grades}
 }
 function busy(on){document.querySelectorAll("#squad button,#squad input,#squad select").forEach(el=>el.disabled=on);if(!on&&!manifest)$("sqRun").disabled=true}
 function clearOutput(){results={};currentOpts=null;closePicker();$("sqOutput").hidden=true}
@@ -82,7 +82,7 @@ function lockView(){
 function validOpts(o){return o&&Number.isSafeInteger(o.budget)&&o.budget>0&&o.budget<=9e15&&Number.isInteger(o.salary)&&o.salary>=11&&o.salary<=315&&FORM[o.formation]&&Object.hasOwn(HINT,o.style)&&Array.isArray(o.grades)&&o.grades.length&&o.grades.every(g=>Number.isInteger(g)&&g>=1&&g<=13)&&(!o.team||manifest.teams.some(t=>t.id===o.team))}
 function applyOpts(o){
  if(!validOpts(o))throw Error("저장된 설정이 현재 데이터와 맞지 않습니다.");
- const unit=o.budget>=1e12?1e12:o.budget>=1e8?1e8:o.budget>=1e4?1e4:1;$("sqUnit").value=String(unit);$("sqBudget").value=String(o.budget/unit);$("sqSalary").value=String(o.salary);selectedTeam=o.team?manifest.teams.find(t=>t.id===o.team)||null:null;$("sqTeam").value=selectedTeam?.name||"";$("sqFormation").value=o.formation;$("sqStyle").value=o.style;hint();
+ const unit=o.budget>=1e12?1e12:o.budget>=1e8?1e8:o.budget>=1e4?1e4:1;$("sqUnit").value=String(unit);$("sqBudget").value=String(o.budget/unit);$("sqSalary").value=String(o.salary);selectedTeam=o.team?manifest.teams.find(t=>t.id===o.team)||null:null;$("sqTeam").value=selectedTeam?.name||"";$("sqFormation").value=o.formation;$("sqStyle").value=o.style;for(const k of ["ST","W","CAM","CDM","CB","FB"])$("sqRole"+k).value=o.roles?.[k]||"balanced";$("sqTraitMode").value=o.traitMode||"prefer";hint();
  const min=Math.min(...o.grades),max=Math.max(...o.grades);$("sqGrades").value=max===13&&[5,8,11].includes(min)&&o.grades.length===14-min?({5:"silver",8:"gold",11:"platinum"})[min]:"custom";$("sqGradeMin").value=String(min);$("sqGradeMax").value=String(max);gradeHint();
 }
 function request(opts,modes,ls,bs={},replace=false){
@@ -124,7 +124,7 @@ function render(){
    if(!p)return '<div class="sq-player sq-empty"><small class="sq-pos">'+pos+'</small><button type="button" data-add="'+i+'" aria-label="'+pos+' 선수 검색">＋<small>선수 검색</small></button></div>';
    const locked=locks[i]?.id===p.id&&locks[i]?.grade===p.grade;
    const gradeSelect='<select class="sq-player-grade" data-grade-slot="'+i+'" aria-label="'+esc(p.name)+' 강화 단계">'+Array.from({length:13},(_,j)=>{const g=j+1,price=p.prices?.[j];return '<option value="'+g+'"'+(g===p.grade?' selected':'')+(!Number.isSafeInteger(price)||price<=0?' disabled':'')+'>'+g+'강'+(!Number.isSafeInteger(price)||price<=0?' (시세 없음)':'')+'</option>'}).join("")+'</select>';
-   return '<div class="sq-player"><div class="sq-card-top"><small class="sq-pos">'+p.pos+' · '+projection.per[i].ovr+'</small><span class="sq-pay" title="급여">'+p.pay+'</span></div><div class="sq-face"><img alt="" loading="lazy" src="'+img+'playersAction/p'+p.id+'.png" data-fallback="'+img+'players/p'+p.pid+'.png"><div class="sq-card-tools"><button type="button" data-swap="'+i+'" title="대체 선수로 교체" aria-label="'+esc(p.name)+' 교체"'+(locked?' disabled':'')+'>'+swapIcon+'</button><button type="button" data-remove="'+i+'" title="선수 삭제" aria-label="'+esc(p.name)+' 삭제">'+trashIcon+'</button></div></div><b>'+esc(p.name)+'</b><small>'+esc(p.season)+'</small>'+gradeSelect+'<small>'+money(p.price)+'</small><button type="button" class="sq-card-lock" data-lock="'+i+'" aria-pressed="'+locked+'" aria-label="'+esc(p.name)+(locked?' 고정 해제':' 고정')+'">'+lockIcon+(locked?'고정됨':'고정')+'</button></div>';
+   return '<div class="sq-player"><div class="sq-card-top"><small class="sq-pos">'+p.pos+' · '+projection.per[i].ovr+'</small><span class="sq-pay" title="급여">'+p.pay+'</span></div><div class="sq-face"><img alt="" loading="lazy" src="'+img+'playersAction/p'+p.id+'.png" data-fallback="'+img+'players/p'+p.pid+'.png"><div class="sq-card-tools"><button type="button" data-swap="'+i+'" title="대체 선수로 교체" aria-label="'+esc(p.name)+' 교체"'+(locked?' disabled':'')+'>'+swapIcon+'</button><button type="button" data-remove="'+i+'" title="선수 삭제" aria-label="'+esc(p.name)+' 삭제">'+trashIcon+'</button></div></div><b>'+esc(p.name)+'</b><small>'+esc(p.season)+'</small>'+gradeSelect+'<div class="sq-foot">'+(p.foot?.l&&p.foot?.r?(p.foot.l===p.foot.r?'양발':p.foot.l>p.foot.r?'왼발':'오른발')+' '+p.foot.l+'/'+p.foot.r:'주발 미확인')+'</div><div class="sq-traits">'+(p.matched?.length?p.matched.map(x=>'<span>'+esc(x)+'</span>').join(''):p.detail?'유효 신특 없음':'신특 미확인')+'</div><small>'+money(p.price)+'</small><button type="button" class="sq-card-lock" data-lock="'+i+'" aria-pressed="'+locked+'" aria-label="'+esc(p.name)+(locked?' 고정 해제':' 고정')+'">'+lockIcon+(locked?'고정됨':'고정')+'</button></div>';
  }).join("")+"</div>").join("");
  $("sqPitch").querySelectorAll("img").forEach(el=>el.addEventListener("error",()=>{if(el.dataset.fallback){el.src=el.dataset.fallback;delete el.dataset.fallback}else el.hidden=true}));
 
@@ -143,7 +143,7 @@ function restore(s){
 }
 $("sqForm").addEventListener("submit",e=>{e.preventDefault();request(fields(),Object.keys(MODES),locks)});
 $("sqFormation").addEventListener("change",()=>{locks={};lockView();clearOutput();status("포메이션 변경 · 고정 선수를 초기화했습니다.")});
-["sqBudget","sqUnit","sqSalary","sqStyle","sqGrades","sqGradeMin","sqGradeMax"].forEach(id=>$(id).addEventListener("change",()=>{hint();gradeHint();clearOutput();status("조건이 변경되었습니다. 다시 추천해 주세요.")}));
+["sqBudget","sqUnit","sqSalary","sqStyle","sqGrades","sqGradeMin","sqGradeMax","sqTraitMode","sqRoleST","sqRoleW","sqRoleCAM","sqRoleCDM","sqRoleCB","sqRoleFB"].forEach(id=>$(id).addEventListener("change",()=>{hint();gradeHint();clearOutput();status("조건이 변경되었습니다. 다시 추천해 주세요.")}));
 $("sqModes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(b&&!slotBusy){closePicker();active=b.dataset.mode;render()}});
 $("sqLocks").addEventListener("click",e=>{const b=e.target.closest("[data-unlock]");if(b){delete locks[b.dataset.unlock];lockView();if(!$("sqOutput").hidden)render()}});
 const teamInput=$("sqTeam"),teamList=$("sqTeamList"),teamToggle=$("sqTeamToggle");

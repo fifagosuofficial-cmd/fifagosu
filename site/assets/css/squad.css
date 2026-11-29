@@ -63,3 +63,5 @@
   .sq-card-tools button{width:17px;height:18px}
   .sq-player .sq-card-lock{font-size:0}.sq-player .sq-card-lock svg{width:12px;height:12px}
 }
+
+.sq-player:not(.sq-empty){background:linear-gradient(160deg,#f8fffc,#e0f3eb);border:1px solid #9dcbb9;border-radius:12px;box-shadow:0 3px 8px #092c2530;gap:3px}.sq-foot{font-size:10px;font-weight:700;color:#245b4d}.sq-traits{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;font-size:9px;color:#45685e;min-height:13px}.sq-traits span{background:#d0eadf;color:#075a43;border-radius:4px;padding:2px 3px;font-weight:700}.sq-player .sq-card-lock{min-height:24px;padding:2px 4px}.sq-player .sq-card-tools button{padding:2px;min-height:22px}.sq-player .sq-card-top{white-space:nowrap}@media(max-width:600px){.sq-player .sq-pos{font-size:9px}.sq-player .sq-pay{font-size:11px}.sq-player .sq-foot{font-size:9px}.sq-player .sq-traits{font-size:8px}.sq-player .sq-card-lock{font-size:10px}}

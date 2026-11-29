@@ -462,7 +462,7 @@ def cmd_detail(client, store, max_n, minutes):
     deadline = time.time() + minutes * 60
     listed = store.all("list")
     queue = [r for k, r in listed.items() if not store.has("detail", k)]
-    queue.sort(key=lambda r: (-(r.get("games") or 0), -(r["spid"] // 1_000_000)))
+    queue.sort(key=lambda r: (-(r["spid"] // 1_000_000), -(r.get("games") or 0)))
     log(f"능력치 수집: 대기 {len(queue)}장 중 최대 {max_n}장")
     n = 0
     for r in queue[:max_n]:
@@ -535,7 +535,8 @@ def main(argv=None):
         elif args.cmd == "daily":
             # 시장지수와 전일 등락은 같은 카드 집합의 완전한 일별 스냅샷만 사용해요.
             # 부분 수집·인기 시즌 우선 수집은 시장 이력을 왜곡하므로 여기서는 하지 않아요.
-            cmd_list(client, store, "full", args.minutes, args.hot, full_snapshot=True)
+            cmd_list(client, store, "full", max(1, args.minutes - 30), args.hot, full_snapshot=True)
+            cmd_detail(client, store, 2000, 30)
         if args.cmd in ("daily", "list"):
             try:
                 tr = fetch_traits(client)

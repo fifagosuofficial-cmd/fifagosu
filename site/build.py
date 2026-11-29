@@ -450,7 +450,7 @@ def squad_catalog(data_dir, out):
                 seen.add(p[0])
                 traits = [str(t[0] if isinstance(t, list) and t else t) for t in (d.get("traits") or []) if t]
                 games = l.get("games")
-                by_pos[p[0]].append([spid, name, l.get("season") or str(spid // 1000000), pay, p[1], prices, weak, sv, sorted(ids), at, games if type(games) is int and games >= 0 else None, d.get("height"), traits])
+                by_pos[p[0]].append([spid, name, l.get("season") or str(spid // 1000000), pay, p[1], prices, weak, sv, sorted(ids), at, games if type(games) is int and games >= 0 else None, d.get("height"), traits, foot])
     target = out / "assets" / "squad-data"
     target.mkdir(parents=True, exist_ok=True)
     def write(name, value):

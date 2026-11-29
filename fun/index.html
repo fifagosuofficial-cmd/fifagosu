@@ -21,6 +21,10 @@
 <meta name="twitter:description" content="나랑 닮은 축구선수, 친구랑 투톱 궁합, 내 감독 스타일까지. 친구 결과도 보기">
 <meta name="twitter:image" content="https://fifagosu.com/fun/og/default.jpg">
 <meta name="theme-color" content="#0f1512">
+<link rel="icon" href="/site/brand/favicon-v2.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/site/brand/favicon-v2.svg">
+<link rel="apple-touch-icon" href="/site/brand/apple-touch-icon-v2.png">
+
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;500;700;900&family=Oswald:wght@500;700&display=swap">
@@ -204,7 +208,7 @@ footer a{color:inherit;font-weight:700}
 <body>
 <div class="wrap">
   <nav class="site" aria-label="피파고수">
-    <a class="site-logo" href="../index.html" aria-label="피파고수 메인으로"><picture><source srcset="../site/brand/fifagosu-logo-480.webp" type="image/webp"><img src="../site/brand/fifagosu-logo-480.png" alt="피파고수" height="32" decoding="async"></picture></a>
+    <a class="site-logo" href="../index.html" aria-label="피파고수 메인으로"><img src="/site/brand/logo-v2-dark.svg" alt="피파고수" height="32" width="98" decoding="async"></a>
     <a class="site-home" href="../index.html">← 전적·카드 검색</a>
   </nav>
   <header class="top">
@@ -2604,6 +2608,7 @@ function cardFrame(ctx,th,title,opt={}){
   if(opt.photoCredit){txt(ctx,opt.photoCredit,CX,1632,{font:FONT.b(18,500),color:th.dim,max:940});txt(ctx,opt.photoSource||'Wikimedia Commons',CX,1660,{font:FONT.b(16,500),color:th.dim,max:940});txt(ctx,opt.photoLicense||'',CX,1688,{font:FONT.b(16,500),color:th.dim,max:940})}
   const fy=opt.footY||1716;rr(ctx,CX-360,fy,720,80,40);ctx.fillStyle=th.acc;ctx.fill();
   txt(ctx,'너는 뭐 나와? → '+SHARE_HOST,CX,fy+53,{font:FONT.b(34,900),color:th.ai,max:660});
+  if(typeof Path2D==='function'){ctx.save();ctx.translate(940,fy+8);ctx.fillStyle="#101820";rr(ctx,0,0,64,64,14);ctx.fill();ctx.fillStyle="#fff";ctx.fill(new Path2D("M8,46 13,18 57,18 54,32 48,32 50,24 18,24 14,46Z M24,29 35,29 34,33 27,33 26,36 33,36 32,40 25,40 23,46 18,46Z M41,29 47,29 50,31 47,35 44,33 40,34 37,39 38,42 42,42 43,39 40,39 41,36 49,36 46,44 42,47 36,47 32,44 32,40 35,33Z"),"evenodd");ctx.fillStyle="#78F321";ctx.fill(new Path2D("M47,39 53,39 52,46 46,46Z"));ctx.restore()}
 }
 function circlePhoto(ctx,img,x,y,r,{ring,ringW=10,fallback,bg,fg}){
   ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.closePath();ctx.clip();

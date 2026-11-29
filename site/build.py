@@ -558,9 +558,13 @@ def main(argv=None):
         if s.exists():
             shutil.copytree(s, out / dst, dirs_exist_ok=True)
 
+    # Generate raster compatibility icons and share images from the approved logo.
+    import runpy
+    runpy.run_path(str(SITE / 'brand_assets.py'))['generate'](out / 'site/brand')
+
     # 정적 파일이 바뀌면 브라우저 캐시를 새로 받게 하는 버전 값
     h = hashlib.sha1()
-    for p in sorted((SITE / "assets").rglob("*")) + sorted((SITE / "preview").rglob("*")):
+    for p in sorted((SITE / "assets").rglob("*")) + sorted((SITE / "preview").rglob("*")) + sorted((SITE / "brand").glob("*.svg")) + [SITE / "brand_assets.py"]:
         if p.is_file():
             h.update(p.read_bytes())
     ver = h.hexdigest()[:8]

@@ -7,7 +7,6 @@ $("sqFormation").innerHTML=Object.entries(E.LABELS).map(([k,v])=>'<option value=
 $("sqFormation").value="4231";$("sqFormationCount").textContent=Object.keys(FORM).length+"가지 포메이션";
 const MODES={performance:"성능 최우선",balanced:"밸런스형",value:"가성비형"};
 const HINT={balanced:"포지션별 필수 능력치와 BP·급여 균형.",speed:"윙어·ST는 속력·가속력·침투, 풀백은 속력·스태미너.",pass:"중원은 패스·시야·볼 컨트롤·침착성, 공격진은 연계와 약발.",longshot:"ST·CAM·CM·윙어의 중거리 슛·슛 파워·커브·관련 특성.",cross:"윙어·풀백의 크로스·커브, ST의 키·헤더·점프·위치 선정.",press:"전방·중원의 스태미너·적극성·가속력과 수비 전환.",counter:"전방의 속력·침투, 중원의 긴 패스, 수비진의 가로채기.",defense:"CB·CDM의 수비 능력·피지컬, 풀백의 기동력, GK 반응 속도."};
-const hint=()=>{$("sqStyleHint").textContent=HINT[$("sqStyle").value]||""};
 const STATS={sprintspeed:"속력",acceleration:"가속력",finishing:"골 결정력",shotpower:"슛 파워",longshots:"중거리 슛",positioning:"위치 선정",shortpassing:"짧은 패스",vision:"시야",crossing:"크로스",longpassing:"긴 패스",dribbling:"드리블",ballcontrol:"볼 컨트롤",agility:"민첩성",balance:"밸런스",reactions:"반응 속도",marking:"대인 수비",standingtackle:"태클",interceptions:"가로채기",heading:"헤더",strength:"몸싸움",stamina:"스태미너",gkdiving:"GK 다이빙",gkhandling:"GK 핸들링",gkreflexes:"GK 반응속도",gkpositioning:"GK 위치 선정",jumping:"점프",curve:"커브",aggression:"적극성",composure:"침착성",slidingtackle:"슬라이딩 태클",gkkicking:"GK 킥",volleys:"발리슛",penalties:"페널티 킥",freekick:"프리킥"};
 const img="https://fco.dn.nexoncdn.co.kr/live/externalAssets/common/";
 const STORE="fg-squad-v1", RECENT="fg-squad-recent-v1";
@@ -82,7 +81,7 @@ function lockView(){
 function validOpts(o){return o&&Number.isSafeInteger(o.budget)&&o.budget>0&&o.budget<=9e15&&Number.isInteger(o.salary)&&o.salary>=11&&o.salary<=315&&FORM[o.formation]&&Object.hasOwn(HINT,o.style)&&Array.isArray(o.grades)&&o.grades.length&&o.grades.every(g=>Number.isInteger(g)&&g>=1&&g<=13)&&(!o.team||manifest.teams.some(t=>t.id===o.team))}
 function applyOpts(o){
  if(!validOpts(o))throw Error("저장된 설정이 현재 데이터와 맞지 않습니다.");
- $("sqBudget").value=String(o.budget);budgetHint();$("sqSalary").value=String(o.salary);selectedTeam=o.team?manifest.teams.find(t=>t.id===o.team)||null:null;$("sqTeam").value=selectedTeam?.name||"";$("sqFormation").value=o.formation;$("sqStyle").value=o.style;for(const k of ["ST","W","CAM","CM","CDM","CB","FB"])$("sqRole"+k).value=o.roles?.[k]||"balanced";$("sqTraitMode").value=o.traitMode||"prefer";hint();
+ $("sqBudget").value=String(o.budget);budgetHint();$("sqSalary").value=String(o.salary);selectedTeam=o.team?manifest.teams.find(t=>t.id===o.team)||null:null;$("sqTeam").value=selectedTeam?.name||"";$("sqFormation").value=o.formation;$("sqStyle").value=o.style;for(const k of ["ST","W","CAM","CM","CDM","CB","FB"])$("sqRole"+k).value=o.roles?.[k]||"balanced";$("sqTraitMode").value=o.traitMode||"prefer";
  const min=Math.min(...o.grades),max=Math.max(...o.grades);$("sqGrades").value=max===13&&[5,8,11].includes(min)&&o.grades.length===14-min?({5:"silver",8:"gold",11:"platinum"})[min]:"custom";$("sqGradeMin").value=String(min);$("sqGradeMax").value=String(max);gradeHint();
 }
 function request(opts,modes,ls,bs={},replace=false){
@@ -143,7 +142,7 @@ function restore(s){
 }
 $("sqForm").addEventListener("submit",e=>{e.preventDefault();request(fields(),Object.keys(MODES),locks)});
 $("sqFormation").addEventListener("change",()=>{locks={};lockView();clearOutput();status("포메이션 변경 · 고정 선수를 초기화했습니다.")});
-["sqBudget","sqSalary","sqStyle","sqGrades","sqGradeMin","sqGradeMax","sqTraitMode","sqRoleST","sqRoleW","sqRoleCAM","sqRoleCM","sqRoleCDM","sqRoleCB","sqRoleFB"].forEach(id=>$(id).addEventListener("change",()=>{hint();gradeHint();clearOutput();status("조건이 변경되었습니다. 다시 추천해 주세요.")}));
+["sqBudget","sqSalary","sqStyle","sqGrades","sqGradeMin","sqGradeMax","sqTraitMode","sqRoleST","sqRoleW","sqRoleCAM","sqRoleCM","sqRoleCDM","sqRoleCB","sqRoleFB"].forEach(id=>$(id).addEventListener("change",()=>{gradeHint();clearOutput();status("조건이 변경되었습니다. 다시 추천해 주세요.")}));
 $("sqModes").addEventListener("click",e=>{const b=e.target.closest("[data-mode]");if(b&&!slotBusy){closePicker();active=b.dataset.mode;render()}});
 $("sqLocks").addEventListener("click",e=>{const b=e.target.closest("[data-unlock]");if(b){delete locks[b.dataset.unlock];lockView();if(!$("sqOutput").hidden)render()}});
 const teamInput=$("sqTeam"),teamList=$("sqTeamList"),teamToggle=$("sqTeamToggle");
@@ -282,7 +281,7 @@ $("sqImport").addEventListener("click",()=>{try{
  if(!Object.keys(next).length)throw Error("선택한 포메이션과 일치하는 유지 후보가 없습니다.");
  locks=next;lockView();clearOutput();status("최근 출전 선수 "+Object.keys(next).length+"명 고정 · 교체 검토 선수는 제외했습니다. 총 구단 예산 및 급여를 입력하고 추천하세요.")
  }catch(e){status(e.message,true)}});
-$("sqBudget").addEventListener("input",budgetHint);budgetHint();hint();gradeHint();busy(true);
+$("sqBudget").addEventListener("input",budgetHint);budgetHint();gradeHint();busy(true);
 fetch("/assets/squad-data/manifest.json?v="+encodeURIComponent(ver)).then(r=>{if(!r.ok)throw Error("선수 목록을 불러오지 못했습니다.");return r.json()}).then(m=>{
  if(m.schema!==2||!Object.values(m.positions||{}).some(n=>n>0))throw Error("실제 선수 수집 데이터가 아직 없습니다.");
  manifest=m;
@@ -292,7 +291,6 @@ fetch("/assets/squad-data/manifest.json?v="+encodeURIComponent(ver)).then(r=>{if
 }).catch(e=>{busy(false);status(e.message,true)});
 
 function budgetHint(){const el=$("sqBudget"),raw=el.value.replace(/[^0-9]/g,"");el.value=raw.replace(/\B(?=(\d{3})+(?!\d))/g,",");let n=Number(raw);const parts=[];if(Number.isSafeInteger(n)){for(const [u,k] of [[1e12,"조"],[1e8,"억"],[1e4,"만"],[1000,"천"],[100,"백"],[10,"십"],[1,""]]){const q=Math.floor(n/u);if(q)parts.push(q.toLocaleString("ko-KR")+k);n%=u}}$("sqBudgetText").textContent=raw?(parts.join(" ")||"0")+" BP":""}
-$("sqStyleHelp").addEventListener("click",()=>{$("sqStyleHint").hidden=!$("sqStyleHint").hidden});
 $("sqImage").addEventListener("click",async()=>{try{const r=results[active];if(!r?.ok||r.players.some(p=>!p))return;const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d");const rows=Array.from($("sqPitch").querySelectorAll(".sq-line"));canvas.width=1200;canvas.height=220+rows.length*190;ctx.fillStyle="#175b46";ctx.fillRect(0,0,canvas.width,canvas.height);const txt=(s,x,y,size=24,color="#fff",weight=600)=>{ctx.font=weight+" "+size+"px sans-serif";ctx.fillStyle=color;ctx.fillText(String(s),x,y)};const logo=new Image();logo.src="/site/brand/fifagosu-logo-480.png";try{await logo.decode();ctx.drawImage(logo,40,25,240,68)}catch{txt("피파고수",40,65,40)}txt("AI 스쿼드 · "+currentOpts.formation,40,125,34);txt(money(r.price)+"  |  급여 "+r.pay+"/"+currentOpts.salary,40,165,26);let index=0;for(let ri=0;ri<rows.length;ri++){const count=rows[ri].querySelectorAll(".sq-player").length,w=Math.min(270,Math.floor(1120/count)-10);for(let i=0;i<count;i++){const p=r.players[index++],x=600+(i-(count-1)/2)*(w+10)-w/2,y=190+ri*190;ctx.fillStyle="#f1faf5";ctx.fillRect(x,y,w,174);txt(p.pos+" · "+p.ovr+"  |  "+p.pay,x+10,y+24,18,"#12674f");ctx.font="700 20px sans-serif";let line="",yy=y+50;for(const ch of p.name){if(ctx.measureText(line+ch).width>w-20&&line){txt(line,x+10,yy,20,"#16372e",700);yy+=22;line=""}line+=ch}txt(line,x+10,yy,20,"#16372e",700);txt(p.season+" · "+p.grade+"강",x+10,y+98,17,"#16372e");txt(p.foot?.l&&p.foot?.r?"왼 "+p.foot.l+" / 오 "+p.foot.r:"주발 미확인",x+10,y+120,16,"#16372e");ctx.save();ctx.beginPath();ctx.rect(x+8,y+125,w-16,23);ctx.clip();txt((p.matched||[]).join(" · ")||"신특 미확인",x+10,y+143,16,"#12674f");ctx.restore();txt(money(p.price),x+10,y+165,16,"#16372e")}}txt("FIFAGOSU.COM",40,canvas.height-12,20);canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="fifagosu-squad.png";a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)},"image/png")}catch(e){status("이미지 저장 실패: "+e.message,true)}});
 
 })();

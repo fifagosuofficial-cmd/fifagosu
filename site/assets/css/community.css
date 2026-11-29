@@ -253,3 +253,7 @@ body[data-view="board"] .fc-detail{margin:0 0 8px;padding:0 8px;border:0;border-
 .fc-comment-heading h2{font-size:15px}.fc-comment-form textarea{min-height:88px;font-size:16px}.fc-comment-footer .fc-primary{padding:7px 12px;font-size:12px}
 .fc-reading .fc-list-title{font-size:15px;margin:8px 3px 4px}
 }
+
+/* Keep write actions slightly inset from the board edge. */
+body[data-view="board"] .fc-board-bottom #fcWrite{margin-inline-end:16px}
+@media(max-width:700px){body[data-view="board"] .fc-mobile-board-tools #fcMobileWrite{margin-inline-end:8px}}

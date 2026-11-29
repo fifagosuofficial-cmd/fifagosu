@@ -62,7 +62,7 @@ test("efficiency ranking subtracts verified cost and recomputes return, profit a
 test("efficiency defaults to verified costs with two rankings and bounded concurrent lookups",()=>{
  const fs=require("node:fs"),path=require("node:path"),s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8");
  assert.match(h,/id="effMat" checked/);assert.match(h,/data-em="win" aria-selected="true"/);assert.match(h,/data-em="top" aria-selected="false"/);assert.ok(!h.includes('data-em="budget"'));
- assert.ok(s.includes('EFF_PARALLEL=1'));assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('officialPlans.get(key)||localPlan(r.id,r.ovr,r.g)'));
+ assert.ok(s.includes('EFF_PARALLEL=1'));assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('function effRankPlan(r)'));assert.ok(s.includes('verifiedEngine?.hasRule(r.ovr,r.g'));assert.ok(!s.includes('ctx.candidates.length)effStart(ctx)'));
 });
 test("cached boost endpoint returns only verified recent plans and never calls upstream",async()=>{
  const {onRequestGet}=await boost();let min=0;const good={spid:100004000,grade:1,plan:{official:true,gauge:100,cost:5}},bad={...good,plan:{official:true,gauge:99}};
@@ -93,7 +93,7 @@ test("shared budget uses total investment and supports both rankings",()=>{
  const r={id:1,g:1,buy:80,inv:80,ret:170,netUp:240,rr:2.125,win:160};
  const a=ctx.effWithMaterial(r,{official:true,gauge:100,cost:30}),b=ctx.effWithMaterial({...r,id:2},{official:true,gauge:100,cost:20});
  for(const mode of ["win","top"])assert.deepEqual(Array.from(ctx.effCandidateOrder(ctx.effWithinBudget([a,b],100),mode),x=>x.id),[2]);
- assert.ok(s.includes("buy>effBudget"));assert.ok(s.includes("v.inv<=ctx.budget"));assert.ok(s.includes("feeRate(),effBudget"));assert.match(h,/id="effBudgetForm"/);assert.match(h,/id="effMoney"/);assert.ok(!h.includes('id="effQuick"'));assert.match(h,/<form[^>]*id="effBudgetForm"[\s\S]*?id="effSteps"[\s\S]*?<\/form>/);
+ assert.ok(s.includes("r.buy<=effBudget"));assert.ok(s.includes("v.inv<=ctx.budget"));assert.ok(s.includes("feeRate(),effBudget"));assert.match(h,/id="effBudgetForm"/);assert.match(h,/id="effMoney"/);assert.ok(!h.includes('id="effQuick"'));assert.match(h,/<form[^>]*id="effBudgetForm"[\s\S]*?id="effSteps"[\s\S]*?<\/form>/);
 });
 
 test("life index favors proportionate gains and probability over expensive low-odds cards",()=>{
@@ -119,7 +119,7 @@ test("life ranking sort respects budget before selecting the top thirty",()=>{
  assert.deepEqual(Array.from(ctx.effCandidateOrder(eligible,"win","profit"),r=>r.id),[4,2,3]);
  assert.ok(ctx.effCandidateOrder(eligible,"win","score").every(r=>r.inv<=100e8));
  assert.equal(ctx.effCandidateOrder(rows,"top","profit")[0].id,3);
- assert.ok(s.includes("effCandidateOrder(effRows(),effMode,effSort)"));assert.ok(s.includes("effCandidateOrder(rows,effMode,effSort).slice(0,30)"));assert.ok(s.includes("재료비 미확인 · 순위 제외"));assert.ok(s.includes("EFF_BATCH=8,EFF_PARALLEL=1"));assert.match(h,/id="effLoading"/);
+ assert.ok(s.includes("effCandidateOrder(effRows(),effMode,effSort)"));assert.ok(s.includes("effCandidateOrder(rows,effMode,effSort).slice(0,30)"));assert.ok(s.includes("재료비 미확인 · 순위 제외"));assert.ok(s.includes("EFF_BATCH=4,EFF_PARALLEL=1"));assert.match(h,/id="effLoading"/);
  assert.ok(h.includes('data-order="score" aria-pressed="true"'));assert.ok(h.includes('data-order="profit" aria-pressed="false"'));
 });
 

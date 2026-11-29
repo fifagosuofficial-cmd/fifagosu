@@ -202,6 +202,7 @@
     <div class="eff-sortbar" id="effSort"><span>정렬 기준</span><div role="group" aria-label="인생강화 정렬 기준"><button type="button" data-order="score" aria-pressed="true">종합지수 높은 순</button><button type="button" data-order="profit" aria-pressed="false">순이익 높은 순</button></div></div>
     <details class="eff-score-help" id="effScoreHelp"><summary>종합지수 산정 기준 <span>ⓘ</span></summary><p>피파고수 자체 지표(100점): 성공 수익률 50점 + 성공 확률 30점 + 성공 순이익 20점. 수익률과 순이익은 로그 방식으로 환산하며 각각 1,000%와 1,000억 BP에서 만점입니다. 성공 순이익이 양수인 카드만 평가합니다. 높은 점수가 실제 이익을 보장하지 않으며, 성공 확률과 회수율도 확인하세요.</p></details>
     <div id="effLoading" class="fg-result-loading eff-result-loading" role="status" aria-live="polite" hidden><span class="fg-load-spinner" aria-hidden="true"></span><strong>강화효율 계산 중</strong><span id="effLoadingText" class="fg-load-detail">시세를 확인하는 중…</span><progress id="effLoadingProgress" aria-label="공식 재료비 조회 진행 상황"></progress><small id="effLoadingCount"></small></div>
+    <p class="sim-note" id="effCacheNotice">미리 검증된 재료비를 사용해 바로 검색합니다. 미확인 후보는 별도 표시되며 추가 공식 조회는 선택 사항입니다.</p>
     <div class="eff-cols" id="effOut"></div>
     <div class="eff-lookup-footer">
       <details class="eff-lookup-details"><summary>재료비 계산 기준</summary><p class="sim-note" id="effInfo">시세를 불러오는 중…</p></details>

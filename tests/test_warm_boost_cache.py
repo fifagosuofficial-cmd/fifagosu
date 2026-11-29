@@ -1,0 +1,14 @@
+import importlib.util
+from pathlib import Path
+spec=importlib.util.spec_from_file_location("warm",Path(__file__).resolve().parents[1]/"tools/warm_boost_cache.py")
+warm=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(warm)
+
+def test_rotation_skips_fresh_and_invalid_candidates():
+    pool=[[100000001,"A",100,[1000000,4000000,12000000]],[100000002,"B",110,[1000000,6000000,20000000]],[100000003,"C",120,[100000000000,400000000000]],[100000004,"D",120,[None,10]]]
+    result=warm.candidates(pool,{(100000002,1)},0,4)
+    assert (100000002,1) not in result
+    assert (100000001,1) in result
+    assert (100000003,1) in result
+    assert len(result)<=4
+    assert all(1<=g<=12 for _,g in result)

@@ -69,7 +69,7 @@ function targets(opts){
  return Object.fromEntries(ps.map(p=>[p,{pay:opts.salary*ROLE_PAY[w(p)]/sum,budget:opts.budget*ROLE_BP[w(p)]/bp}]));
 }
 function safe(n){return Number.isSafeInteger(n)&&n>0}
-const TRAITS={ST:{balanced:["크로스 포쳐","라인 브레이커","아크로바틱"],cross:["타이탄","크로스 포쳐","아크로바틱"],speed:["라인 브레이커","크로스 포쳐","스피드스터"]},W:{balanced:["스피드스터","트릭스터","라인 브레이커"]},CAM:{balanced:["트릭스터","라인 브레이커","레이저 슈터"]},CM:{balanced:["2개의 심장","레이저 슈터","커맨더"]},CDM:{balanced:["파이터","블로커","와일드 태클러"],attack:["레이저 슈터","커맨더","파이터"]},CB:{balanced:["체이서","프레데터","파이터","블로커"],physical:["파이터","와일드 태클러","블로커"]},FB:{balanced:["체이서","파이터","스피드스터"],attack:["스피드스터","2개의 심장","트릭스터"]}};
+const ROLE_PROFILES={"ST":{"balanced":{"traits":["크로스 포쳐","라인 브레이커","아크로바틱"],"stats":["finishing","positioning","strength"]},"cross":{"traits":["타이탄","크로스 포쳐","아크로바틱"],"stats":["heading","jumping","strength"]},"speed":{"traits":["라인 브레이커","크로스 포쳐","스피드스터"],"stats":["sprintspeed","acceleration","positioning"]},"finish":{"traits":["아크로바틱","크로스 포쳐"],"stats":["finishing","shotpower","volleys"]},"link":{"traits":["트릭스터","라인 브레이커"],"stats":["shortpassing","ballcontrol","vision"]}},"W":{"balanced":{"traits":["스피드스터","트릭스터","라인 브레이커"],"stats":["sprintspeed","acceleration","dribbling"]},"dribble":{"traits":["트릭스터","스피드스터"],"stats":["dribbling","agility","balance"]},"cross":{"traits":["스피드스터","커맨더"],"stats":["crossing","curve","sprintspeed"]},"inside":{"traits":["라인 브레이커","트릭스터"],"stats":["positioning","finishing","acceleration"]}},"CAM":{"balanced":{"traits":["커맨더","트릭스터"],"stats":["vision","shortpassing","ballcontrol"]},"dribble":{"traits":["트릭스터","스피드스터"],"stats":["dribbling","agility","ballcontrol"]},"shot":{"traits":["레이저 슈터","트릭스터"],"stats":["longshots","shotpower","curve"]},"inside":{"traits":["라인 브레이커","크로스 포쳐"],"stats":["positioning","finishing","acceleration"]}},"CM":{"balanced":{"traits":["2개의 심장","파이터","레이저 슈터"],"stats":["stamina","shortpassing","interceptions"]},"pass":{"traits":["커맨더","2개의 심장"],"stats":["shortpassing","longpassing","vision"]},"attack":{"traits":["레이저 슈터","라인 브레이커"],"stats":["longshots","finishing","positioning"]},"defense":{"traits":["파이터","블로커"],"stats":["interceptions","standingtackle","strength"]}},"CDM":{"balanced":{"traits":["파이터","블로커","와일드 태클러"],"stats":["interceptions","standingtackle","marking"]},"physical":{"traits":["파이터","와일드 태클러"],"stats":["strength","aggression","stamina"]},"pass":{"traits":["커맨더","2개의 심장"],"stats":["shortpassing","longpassing","vision"]},"attack":{"traits":["레이저 슈터","커맨더","파이터"],"stats":["longshots","shortpassing","interceptions"]}},"CB":{"balanced":{"traits":["체이서","프레데터","파이터"],"stats":["sprintspeed","acceleration","marking"]},"physical":{"traits":["파이터","와일드 태클러","블로커"],"stats":["strength","heading","jumping"]},"defense":{"traits":["블로커","와일드 태클러","체이서"],"stats":["marking","interceptions","standingtackle"]},"pass":{"traits":["커맨더","체이서"],"stats":["shortpassing","longpassing","composure"]}},"FB":{"balanced":{"traits":["체이서","파이터","블로커"],"stats":["standingtackle","interceptions","marking"]},"attack":{"traits":["스피드스터","2개의 심장"],"stats":["stamina","acceleration","crossing"]},"speed":{"traits":["스피드스터","체이서"],"stats":["sprintspeed","acceleration","stamina"]},"cross":{"traits":["커맨더","스피드스터"],"stats":["crossing","curve","longpassing"]}}};
 function candidate(row,pos,grade,options,keys){
  const [id,name,season,pay,base,prices,weak,stats,teams,at,games,height,traits=[],foot={}]=row;
  const price=prices?.[grade-1];
@@ -77,16 +77,16 @@ function candidate(row,pos,grade,options,keys){
  if(options.team&&!teams?.includes(options.team))return null;
  const bonus=BONUS[grade];
  if(bonus==null)return null;
- const role=ROLE(pos),tactical=(STYLES[options.style]||{})[role]||[],coreKeys=[...new Set([...(CORE[pos]||[]),...tactical])];
+ const role=ROLE(pos),group=ROLE_PROFILES[pos]||ROLE_PROFILES[role]||{},selected=options.roles?.[pos]||options.roles?.[role]||options.style,profile=group[selected]||group.balanced||{traits:[],stats:[]},tactical=[...new Set([...(STYLES[options.style]||{})[role]||[],...profile.stats])],coreKeys=[...new Set([...(CORE[pos]||[]),...tactical])];
  const vals=coreKeys.map(k=>[k,stats?.[keys.indexOf(k)]]).filter(x=>Number.isFinite(x[1])&&x[1]>0);
  const ovr=base+bonus, avg=xs=>xs.length?xs.reduce((s,x)=>s+x[1]+bonus,0)/xs.length:null;
  const mean=avg(vals.filter(x=>(CORE[pos]||[]).includes(x[0]))),style=avg(vals.filter(x=>tactical.includes(x[0])));
- const group=TRAITS[pos]||TRAITS[role]||{}, selected=options.roles?.[pos]||options.roles?.[role]||options.style, preferred=group[selected]||group.balanced||[];
+ const preferred=profile.traits;
  const matched=preferred.filter(t=>traits.some(x=>String(x).replace(/\s/g,"").includes(t.replace(/\s/g,""))));
  if(options.traitMode==="required"&&preferred.length&&!matched.length)return null;
  const traitBonus=options.traitMode==="stats"?0:matched.reduce((n,t)=>n+(preferred.indexOf(t)===0?12:8),0);
  const physical=options.style==="cross"&&role==="ST"&&Number.isFinite(height)?Math.max(-2,Math.min(2,(height-180)*.1)):0;
- const quality=ovr*.57+(mean??ovr)*.25+(style??mean??ovr)*.18+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(28,traitBonus);
+ const roleMean=avg(vals.filter(x=>profile.stats.includes(x[0])));const quality=ovr*.40+(mean??ovr)*.25+(style??mean??ovr)*.15+(roleMean??mean??ovr)*.20+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(28,traitBonus);
  return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[]};
 }
 function score(c,mode,opts,target){

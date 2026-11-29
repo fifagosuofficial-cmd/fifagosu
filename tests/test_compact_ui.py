@@ -19,7 +19,9 @@ def test_ai_squad_keeps_help_accessible_and_caps_result_width():
     html = (ROOT / "site/templates/squad.html").read_text("utf-8")
     css = (ROOT / "site/assets/css/squad.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/squad.js").read_text("utf-8")
-    assert '<details class="sq-help"><summary>추천 기준 안내</summary>' in html
+    assert '추천 기준 안내</summary>' not in html
+    assert 'sq-role-settings' in html and 'id="sqRoleCM"' in html
+    assert 'id="sqStyleHelp"' in html and 'id="sqBudgetText"' in html
     assert "#sqOutput{max-width:760px" in css
     assert ".sq-pitch{max-width:760px;min-width:0}" in css
     assert "@media(max-width:600px)" in css

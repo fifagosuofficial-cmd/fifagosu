@@ -166,14 +166,14 @@ function effRender(){
     effCtx={key,budget:effBudget,candidates,byKey:new Map(candidates.map(r=>[planKey(r.id,r.g),r])),attempted:new Set(),retry:new Set(),running:false,done:0,issue:'',started:false};
   }
   const ctx=effCtx;effPaint(ctx);
-  if(effActive(ctx)&&!ctx.started){ctx.started=true;const started=Date.now();void Promise.all([loadCachedPlans(),loadMaterialData()]).then(()=>{if(effActive(ctx)){effPaint(ctx);window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',Date.now()-started)}}).catch(()=>{if(effActive(ctx))window.FGMetric?.('boost_rank','error',Date.now()-started)});}
+  if(effActive(ctx)&&!ctx.started){ctx.started=true;const started=Date.now();void Promise.all([loadCachedPlans(),loadMaterialData()]).then(()=>{if(effActive(ctx)){effPaint(ctx);if(!effMaterialRows(ctx).length)effStart(ctx);window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',Date.now()-started)}}).catch(()=>{if(effActive(ctx))window.FGMetric?.('boost_rank','error',Date.now()-started)});}
 }
 function effPaint(ctx,baseRows){
   $('effScoreHelp').hidden=$('effSort').hidden=effMode!=='win';
   const rows=ctx?effMaterialRows(ctx):effWithinBudget(baseRows,effBudget);
   const fee=(feeRate()*100).toFixed(1).replace(/\.0$/,'');
   const empty=ctx?(ctx.candidates.length===0?'예산과 강화 단계에 맞는 후보가 없어요.':ctx.running?'공식 재료비를 조회하고 있어요…':ctx.issue?'공식 조회 대기 · 확인된 결과는 유지됩니다.':'예산·조건에 맞는 확인된 재료비 조합이 아직 없어요. 추가 조회를 눌러 주세요.'):'조건에 맞는 카드가 없어요.';
-  const win=effMode==='win',preview=false,top=effCandidateOrder(preview?ctx.candidates:rows,effMode,effSort).slice(0,30),title=win?'인생강화 TOP':'회수율 TOP 30';
+  const win=effMode==='win',preview=!!ctx&&!rows.length&&ctx.candidates.length>0,top=effCandidateOrder(preview?ctx.candidates:rows,effMode,effSort).slice(0,30),title=win?'인생강화 TOP':'회수율 TOP 30';
   const html='<div class="eff-col"><h3>'+title+' <small>'+(win?(effSort==='profit'?'순이익 높은 순':'종합지수 높은 순'):'투자금 대비 회수 비율 순')+(preview?' · 재료비 미포함 임시 목록':ctx?' · 검증된 재료비 기준':'')+'</small></h3>'+(preview?'<p class="sim-note">재료비 확인된 후보 없음 · 아래는 재료비를 제외한 참고 순위입니다. 공식 조회 버튼으로 확인할 수 있습니다.</p>':'')+(top.map((r,i)=>effRow(r,i,win?'win':undefined)).join('')||'<p class="sim-note">'+empty+'</p>')+'</div>';
   if(html!==effLastHTML){$('effOut').className='eff-cols';$('effOut').innerHTML=html;effLastHTML=html}
   $('effActions').hidden=!ctx;

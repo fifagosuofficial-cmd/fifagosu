@@ -33,8 +33,8 @@
   <section class="fg-index" data-fg-index aria-label="피파고수 종합지수">
     <div class="fgix-head"><div><h2>FG INDEX <span>피파고수 종합지수</span></h2><strong class="fgix-value" data-fgix-value>{% if fg.points %}{{ '{:,.2f}'.format(fg.points[-1].value) }}{% else %}—{% endif %}</strong><div class="fgix-change" data-fgix-change>집계 중</div></div><time data-fgix-date>{% if fg.points %}{{ fg.points[-1].date[5:]|replace("-", ".") }} 기준{% endif %}</time></div>
     <div class="fgix-chart" data-fgix-chart aria-label="시장지수 추이"></div>
-    <div class="fgix-period" role="group" aria-label="지수 조회 기간">{% for k,label in [('1d','전일'),('1w','1주'),('1m','1개월'),('3m','3개월'),('6m','6개월'),('1y','1년')] %}<button type="button" data-fgix-period="{{ k }}" aria-pressed="{{ 'true' if loop.first else 'false' }}">{{ label }}</button>{% endfor %}</div>
-    <div class="fgix-bottom"><span data-fgix-status>실제 시세 수집일 기준</span><details><summary aria-label="지수 산정 기준">ⓘ</summary><p>전체 카드·강화의 상승·하락 수를 비교해 지수를 누적합니다. 시작값 1,000, 직전 수집 대비 등락 우세도 × 0.1%를 반영합니다. 보합 제외 · 실제 BP 가격 수익률이 아닌 피파고수 자체 지수입니다.</p></details></div>
+    <div class="fgix-period" role="group" aria-label="지수 조회 기간">{% for k,label in [('1d','전일'),('1w','1주'),('1m','1개월'),('3m','3개월'),('6m','6개월'),('1y','1년')] %}<button type="button" data-fgix-period="{{ k }}" aria-pressed="{{ 'true' if k=='1w' else 'false' }}">{{ label }}</button>{% endfor %}</div>
+    <div class="fgix-bottom"><button type="button" data-fgix-reset>확대 초기화</button><span data-fgix-status>실제 시세 수집일 기준</span><details><summary aria-label="지수 산정 기준">ⓘ</summary><p>전체 카드·강화의 상승·하락 수를 비교해 지수를 누적합니다. 시작값 1,000, 직전 수집 대비 등락 우세도 × 0.1%를 반영합니다. 보합 제외 · 실제 BP 가격 수익률이 아닌 피파고수 자체 지수입니다.</p></details></div>
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
   <section class="market-dashboard" data-market-dashboard data-home="true" data-limit="10" aria-label="이적시장 시세 동향">

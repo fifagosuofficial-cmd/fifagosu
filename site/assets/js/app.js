@@ -1675,9 +1675,10 @@ function initFGIndex(root){
   const data=JSON.parse(root.querySelector("[data-fgix-data]").textContent),points=data.points||[],$=k=>root.querySelector("[data-fgix-"+k+"]");
   const num=v=>v.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2});
   const signed=(v,places=2)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(places);
+  let chosen="1w",zoom=1,offset=0,drag=null;const fingers=new Map();let pinch=0;
   function render(period){
-    root.querySelectorAll("[data-fgix-period]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fgixPeriod===period)));
-    const {rows,partial}=fgIndexRange(points,period),last=rows.at(-1),first=rows[0],chart=$("chart");
+    chosen=period;root.querySelectorAll("[data-fgix-period]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fgixPeriod===period)));
+    const range=fgIndexRange(points,period),partial=range.partial,all=range.rows,len=Math.min(all.length,Math.max(2,Math.ceil(all.length/zoom)));offset=Math.max(0,Math.min(all.length-len,offset));const rows=all.slice(all.length-len-offset,all.length-offset),last=rows.at(-1),first=rows[0],chart=$("chart");
     if(!last){$("change").textContent="지수 수집 중";chart.textContent="아직 비교할 시세 이력이 없습니다.";return}
     const delta=last.value-first.value,pct=first.value?delta/first.value*100:0,cls=delta>0?"up":delta<0?"down":"";
     $("value").textContent=num(last.value);$("value").className="fgix-value "+cls;
@@ -1690,10 +1691,17 @@ function initFGIndex(root){
     const line=rows.map((p,i)=>(i?"L":"M")+X(p).toFixed(2)+" "+Y(p.value).toFixed(2)).join(" "),fill=line+" L267 88 L7 88 Z";
     const color=cls==="up"?"var(--up)":cls==="down"?"var(--down)":"var(--muted)";
     const mid=(low+high)/2,axes=[high,mid,low].map(v=>'<line x1="7" x2="267" y1="'+Y(v)+'" y2="'+Y(v)+'" class="fgix-grid"/><text x="274" y="'+(Y(v)+3)+'">'+num(v)+'</text>').join("");
-    chart.innerHTML='<svg viewBox="0 0 327 108" role="img" aria-label="선택 기간 지수 '+num(first.value)+'에서 '+num(last.value)+'"><g class="fgix-axis">'+axes+'<text x="7" y="103">'+first.date.slice(5).replace("-",".")+'</text><text x="267" y="103" text-anchor="end">'+last.date.slice(5).replace("-",".")+'</text></g><path d="'+fill+'" fill="'+color+'" opacity=".09"/><path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linejoin="round"/><circle cx="'+X(last)+'" cy="'+Y(last.value)+'" r="3" fill="'+color+'"/></svg>';
+    chart.innerHTML='<svg preserveAspectRatio="none" viewBox="0 0 327 108" role="img" aria-label="선택 기간 지수 '+num(first.value)+'에서 '+num(last.value)+'"><g class="fgix-axis">'+axes+'<text x="7" y="103">'+first.date.slice(5).replace("-",".")+'</text><text x="267" y="103" text-anchor="end">'+last.date.slice(5).replace("-",".")+'</text></g><path d="'+fill+'" fill="'+color+'" opacity=".09"/><path d="'+line+'" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linejoin="round"/><circle cx="'+X(last)+'" cy="'+Y(last.value)+'" r="3" fill="'+color+'"/></svg>';
   }
-  root.addEventListener("click",e=>{const b=e.target.closest("[data-fgix-period]");if(b)render(b.dataset.fgixPeriod)});
-  render("1d");
+  const chart=$("chart");let tip=document.createElement("div");tip.className="fgix-tip";tip.hidden=true;root.appendChild(tip);
+  function inspect(e){const svg=chart.querySelector("svg");if(!svg)return;const rect=svg.getBoundingClientRect(),x=(e.clientX-rect.left)/rect.width*327,all=fgIndexRange(points,chosen).rows,len=Math.min(all.length,Math.max(2,Math.ceil(all.length/zoom))),rows=all.slice(all.length-len-offset,all.length-offset);if(!rows.length)return;const start=Date.parse(rows[0].date),span=Math.max(86400000,Date.parse(rows.at(-1).date)-start),target=start+(x-7)/260*span,p=rows.reduce((b,q)=>Math.abs(Date.parse(q.date)-target)<Math.abs(Date.parse(b.date)-target)?q:b),i=points.indexOf(p),prev=points[i-1],delta=prev?p.value-prev.value:0;tip.textContent=p.date+" · "+num(p.value)+(prev?" · 직전 수집 대비 "+signed(delta)+" ("+signed(delta/prev.value*100)+"%)":"");tip.hidden=false;const rr=root.getBoundingClientRect();tip.style.left=Math.max(0,Math.min(rr.width-tip.offsetWidth,e.clientX-rr.left+8))+"px";tip.style.top=Math.max(0,e.clientY-rr.top-38)+"px";let cross=svg.querySelector(".fgix-cross");if(!cross){cross=document.createElementNS("http://www.w3.org/2000/svg","line");cross.setAttribute("class","fgix-cross");cross.setAttribute("y1","7");cross.setAttribute("y2","88");svg.appendChild(cross)}const px=7+(Date.parse(p.date)-start)/span*260;cross.setAttribute("x1",px);cross.setAttribute("x2",px);}
+  chart.addEventListener("pointermove",e=>{if(fingers.has(e.pointerId)){fingers.set(e.pointerId,e.clientX);if(fingers.size===2){const d=Math.abs([...fingers.values()][0]-[...fingers.values()][1]);if(pinch>0&&d>0){zoom=Math.max(1,Math.min(100,zoom*d/pinch));render(chosen)}pinch=d;return}}if(drag!==null&&e.buttons&&zoom>1){const step=Math.round((e.clientX-drag)/25);if(step){offset+=step;drag=e.clientX;render(chosen)}}inspect(e)});
+  chart.addEventListener("pointerdown",e=>{fingers.set(e.pointerId,e.clientX);drag=e.clientX;if(fingers.size===2)pinch=Math.abs([...fingers.values()][0]-[...fingers.values()][1]);inspect(e)});
+  function release(e){fingers.delete(e.pointerId);pinch=0;drag=null}chart.addEventListener("pointerup",release);chart.addEventListener("pointercancel",release);
+  chart.addEventListener("pointerleave",e=>{release(e);tip.hidden=true;chart.querySelector(".fgix-cross")?.remove()});
+  chart.addEventListener("wheel",e=>{e.preventDefault();zoom=Math.max(1,Math.min(100,zoom*(e.deltaY<0?1.3:1/1.3)));if(zoom===1)offset=0;render(chosen);inspect(e)},{passive:false});
+  root.addEventListener("click",e=>{const b=e.target.closest("[data-fgix-period]");if(b||e.target.closest("[data-fgix-reset]")){zoom=1;offset=0;tip.hidden=true;render(b?b.dataset.fgixPeriod:chosen)}});
+  render("1w");
 }
 document.querySelectorAll("[data-fg-index]").forEach(initFGIndex);
 

@@ -5,7 +5,7 @@ const keys={choice:"fg-traffic-off",daily:"fg-traffic-day"},pages={diag:"diag",m
 let storage;try{storage=localStorage;storage.getItem(keys.choice)}catch{return}
 const toggle=document.querySelector("[data-fg-traffic-toggle]");
 function update(){if(toggle){toggle.disabled=!!blocked();toggle.textContent=blocked()?"브라우저 추적 거부 적용 중":storage.getItem(keys.choice)==="1"?"방문 통계 수집 허용":"방문 통계 수집 거부";toggle.setAttribute("aria-pressed",String(!!blocked()||storage.getItem(keys.choice)==="1"))}}
-if(toggle){update();toggle.addEventListener("click",()=>{try{if(storage.getItem(keys.choice)==="1"){storage.removeItem(keys.choice);storage.removeItem(keys.daily)}else{storage.setItem(keys.choice,"1");storage.removeItem(keys.daily)}clearSession();update()}catch{}})}
+if(toggle){update();toggle.addEventListener("click",()=>{try{if(storage.getItem(keys.choice)==="1"){storage.removeItem(keys.choice);storage.removeItem(keys.daily)}else{storage.setItem(keys.choice,"1");storage.removeItem(keys.daily)}try{window.sessionStorage?.removeItem("fg-traffic-session-v2");if(page)clearSession()}catch{}update()}catch{}})}
 if(blocked()){try{storage.removeItem(keys.daily)}catch{}return}
 const segment=location.pathname.split("/").filter(Boolean)[0]?.replace(/\.html$/,"")||"";
 let page=segment?(segment==="index"?"home":pages[segment]||null):"home";

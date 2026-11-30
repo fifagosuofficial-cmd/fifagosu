@@ -216,6 +216,7 @@ function pickerRows(list,attr){
  return list.map((p,j)=>'<tr><td><div class="sq-search-player"><img loading="lazy" alt="" src="'+img+'playersAction/p'+p.id+'.png"><div><b>'+esc(p.name)+'</b><small>'+esc(p.season)+'</small>'+(p.weakAlternative?'<small class="sq-weaker">상대적으로 낮은 OVR</small>':'')+'</div></div></td><td>'+p.grade+'강</td><td>'+p.ovr+'</td><td>'+p.pay+'</td><td>'+money(p.price)+'</td><td><button type="button" '+attr+'="'+j+'">선택</button></td></tr>').join("");
 }
 async function showPicker(i,trigger){
+ window.FGUsage?.("squad_picker");
  closePicker();const r=results[active],opts=currentOpts;if(!r?.ok||!opts)return;
  pickerSlot=i;pickerReturn=trigger||null;const old=r.players[i],session=++pickerSession;
  $("sqPickerTitle").textContent=FORM[opts.formation][i]+(old?" · "+old.name+" 교체":" · 선수 추가");

@@ -28,11 +28,12 @@ function sessionState(v){const now=Date.now();if(session&&session.day===v.day&&n
  if(!session&&old?.day===v.day&&validId(old.id)&&now-old.at<1800000&&(same||reload)){session=old;entryPending=false}
  else{session={day:v.day,id:randomId(),source:external||"direct",at:now};entryPending=true}return session}
 function remember(){if(session){session.at=Date.now();try{tabStorage?.setItem(sessionKey,JSON.stringify(session))}catch{}}}
-function clearSession(){session=null;entryPending=true;try{tabStorage?.removeItem(sessionKey)}catch{}}
+function clearSession(){session=null;entryPending=true;lastDay=-1;lastPage=null;try{tabStorage?.removeItem(sessionKey)}catch{}}
 function transmit(type,feature="",seconds=0){try{if(blocked()||storage.getItem(keys.choice)==="1")return;const v=state(),ss=sessionState(v),entry=type==="page"&&entryPending;const body={v:2,token:v.token,event:randomId(),session:ss.id,page,source:ss.source,device:device(),kind:type==="page"?1:0,type,entry,feature,seconds};if(type==="page"){entryPending=false;lastDay=v.day;lastPage=page;last=Date.now()}remember();fetch("/api/community/traffic",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),keepalive:true}).catch(()=>{})}catch{}}
 function sendPage(){if(document.visibilityState==="visible")transmit("page")}
-function flushActive(){const now=Date.now(),end=Math.min(now,lastInput+300000),seconds=Math.min(60,Math.max(0,Math.floor((end-activeAt)/1000)));activeAt=now;if(visible&&seconds>0&&session&&session.day===dayNow())transmit("active","",seconds)}
-window.FGUsage=feature=>{if(allowed.has(feature)&&document.visibilityState==="visible"){lastInput=Date.now();if(lastDay!==dayNow()||lastPage!==page)sendPage();transmit("action",feature)}};
+function flushActive(){const now=Date.now(),end=Math.min(now,lastInput+300000),seconds=Math.min(60,Math.max(0,Math.floor((end-activeAt)/1000)));activeAt=now;if(visible&&seconds>0&&session&&session.day===dayNow()&&now-session.at<1800000)transmit("active","",seconds)}
+window.FGPageView=()=>{flushActive();sendPage()};
+window.FGUsage=feature=>{if(allowed.has(feature)&&document.visibilityState==="visible"){lastInput=Date.now();if(lastDay!==dayNow()||lastPage!==page||!session||Date.now()-session.at>=1800000)sendPage();transmit("action",feature)}};
 const metricLast=new Map();
 window.FGMetric=(feature,outcome,ms=0)=>{try{
  if(blocked()||storage.getItem(keys.choice)==="1")return;
@@ -42,7 +43,7 @@ window.FGMetric=(feature,outcome,ms=0)=>{try{
 document.addEventListener("fg:view",e=>{const next=e.detail==="home"?"home":Object.hasOwn(pages,e.detail)?pages[e.detail]:null;if(!next||next===page)return;flushActive();page=next;sendPage()});
 if(visible)sendPage();
 document.addEventListener("visibilitychange",()=>{flushActive();visible=document.visibilityState==="visible";activeAt=Date.now();if(visible){lastInput=Date.now();if(lastDay!==dayNow()||lastPage!==page||!session||Date.now()-session.at>=1800000)sendPage()}});
-for(const name of ["pointerdown","keydown","scroll"]){document.addEventListener(name,()=>{const now=Date.now();if(now-lastInput>300000)activeAt=now;lastInput=now},{passive:true})}
+for(const name of ["pointerdown","keydown","scroll"]){document.addEventListener(name,()=>{const now=Date.now();if(now-lastInput>300000)activeAt=now;lastInput=now;if(!session||now-session.at>=1800000||lastDay!==dayNow())sendPage()},{passive:true})}
 window.addEventListener?.("pagehide",flushActive);
 window.addEventListener?.("pageshow",e=>{if(e.persisted&&document.visibilityState==="visible"){visible=true;activeAt=Date.now();lastInput=Date.now();sendPage()}});
 setInterval(()=>{if(document.visibilityState==="visible"){if(lastDay!==dayNow()){activeAt=Date.now();sendPage()}else flushActive()}},60000);

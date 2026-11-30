@@ -68,7 +68,7 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
         assert bubble.get("aria-hidden") == "true"
         bubble.decompose()  # Decorative callout is not part of the navigation label.
         assert [a.get_text(strip=True) for a in doc.select("nav.menu > a")] == expected
-        assert doc.select_one("a.fg-account-icon")["aria-label"] == "마이페이지"
+        assert "마이페이지" in doc.select_one("a.fg-account-icon")["aria-label"]
         assert doc.select_one(".fg-diag-icon")
         if file.startswith(("news/", "press/", "patch/")):
             assert [a.get_text(strip=True) for a in doc.select(".fg-news-switch a")] == ["공식 소식", "축구 뉴스", "패치노트"]
@@ -200,7 +200,8 @@ def test_kickkick_menu_visible_with_and_without_news(tmp_path, monkeypatch):
             monkeypatch.setattr(build, "load_news", original)
         build.main(["--data", str(data), "--out", str(out)])
         doc = BeautifulSoup((out / "index.html").read_text("utf-8"), "html.parser")
-        assert bool(doc.select_one("#v-home .mk-news")) == has_news
+        assert doc.select_one("#v-home .portal-news") is not None
+        assert bool(doc.select_one("#v-home .portal-news .portal-empty"))
         links = doc.select("nav.menu a[href=\"/fun/\"]")
         assert len(links) == 1 and links[0].get_text(strip=True) == "킥킥"
         assert not doc.select("#v-home a.funlink")

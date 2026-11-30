@@ -108,7 +108,7 @@ function composer(){
 }
 function markSelectedPost(){for(const a of $("fcPosts").querySelectorAll("[data-post]")){const active=Number(a.dataset.post)===selected;a.closest("tr").classList.toggle("fc-current-post",active);if(active)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")}}
 function boardError(err){status(err.message||"게시글을 불러오지 못했습니다.",true);if(!currentPost||currentPost.id!==selected)$("fcPost").innerHTML='<p class="fc-note">게시글을 불러오지 못했습니다. <a href="'+esc(listURL())+'">목록으로</a></p>'}
-function openBoardPost(id,push=true){if(push)history.pushState(null,"",postURL(id));const seq=postSeq+1;void readPost(id,true).then(()=>{if(seq===postSeq)markSelectedPost()}).catch(e=>{if(seq===postSeq)boardError(e)})}
+function openBoardPost(id,push=true){if(push)history.pushState(null,"",postURL(id));window.FGPageView?.();const seq=postSeq+1;void readPost(id,true).then(()=>{if(seq===postSeq)markSelectedPost()}).catch(e=>{if(seq===postSeq)boardError(e)})}
 function returnBoard(push=true){++postSeq;setBoardMode("list");currentPost=null;replyTo=null;if(push)history.pushState(null,"",listURL());markSelectedPost();if(!listReady)void loadPosts().catch(e=>status(e.message,true))}
 function plainClick(e){return e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey}
 if(screen==="board"){

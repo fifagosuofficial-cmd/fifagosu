@@ -1657,6 +1657,17 @@ function initMarketDashboard(root){
 }
 document.querySelectorAll('[data-market-dashboard]').forEach(initMarketDashboard);
 
+// New-card chips are outside the market dashboard; use the same player modal.
+document.querySelectorAll('[data-new-cards]').forEach(root=>{
+  root.addEventListener('click',e=>{
+    const button=e.target.closest('button[data-card]');
+    if(!button||!root.contains(button))return;
+    const id=Number(button.dataset.card);
+    if(Number.isSafeInteger(id)&&id>0)openCard(id);
+  });
+  loadSeasons().then(()=>hydrateSeasonBadges(root)).catch(()=>{});
+});
+
 /* FG INDEX: only dated, verified snapshot points; calendar ranges and compact SVG. */
 function fgIndexCutoff(date,period){
   const d=new Date(date+"T00:00:00Z");

@@ -243,3 +243,14 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     assert 'fg-portal-search' in base and 'background:#155c37' in base
     assert 'max-width:1240px' in css and '.portal-lead{display:grid' in css
     assert '/api/community/posts?category=' in js
+
+
+def test_home_new_card_chips_open_shared_player_modal():
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
+    section = html.split('<section class="mk-new"', 1)[1].split('</section>', 1)[0]
+    assert 'data-new-cards' in section and 'data-card="{{ x.id }}"' in section
+    assert 'aria-haspopup="dialog"' in section
+    handler = js.split("document.querySelectorAll('[data-new-cards]')", 1)[1].split('/* FG INDEX', 1)[0]
+    assert "button[data-card]" in handler and "openCard(id)" in handler
+    assert "Number.isSafeInteger(id)" in handler

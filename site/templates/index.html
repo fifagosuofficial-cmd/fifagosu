@@ -77,7 +77,7 @@
   {% if market.newCards %}
   <section class="mk-new" aria-labelledby="mkNewH">
     <h2 id="mkNewH">새로 나온 카드 <small>최근 14일</small><a class="h2-more" href="{{ root }}cards">카드 검색 →</a></h2>
-    <div class="mk-chips">{% for x in market.newCards %}<button type="button" data-card="{{ x.id }}">{{ M.season(x.s) }}<b>{{ x.n }}</b>{% if x.o %}<em>{{ x.o }}</em>{% endif %}</button>{% endfor %}</div>
+    <div class="mk-chips" data-new-cards>{% for x in market.newCards %}<button type="button" data-card="{{ x.id }}" aria-haspopup="dialog" title="{{ x.n|e }} 선수 정보">{{ M.season(x.s) }}<b>{{ x.n|e }}</b>{% if x.o %}<em>{{ x.o }}</em>{% endif %}</button>{% endfor %}</div>
   </section>
   {% endif %}
 {% endif %}

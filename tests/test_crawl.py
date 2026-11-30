@@ -105,3 +105,37 @@ def test_adaptation_rule_matches_datacenter():
     import json
     rule = json.loads((Path(__file__).resolve().parent.parent / "crawler" / "rules" / "adaptation_bonus.json").read_text("utf-8"))
     assert rule["baseLevel"] == 1 and rule["bonusFromBase"] == [None, 0, 1, 2, 3, 4] and rule["verified"] is True
+
+
+def test_targeted_detail_repair_prioritizes_dr_and_preserves_existing_cards(tmp_path):
+    st = fgcrawl.Store(tmp_path)
+    ids = [881000001, 881000002, 886000003, 100000004]
+    for spid in ids:
+        st.put("list", {"spid": spid, "games": 10, "price": [100]})
+    st.put("detail", {"spid": ids[0], "stats": {"finishing": 120}})
+    class PreviewClient:
+        count = 0
+        calls = []
+        def post(self, path, form):
+            self.count += 1
+            self.calls.append(form["spid"])
+            return (FX / "preview.html").read_text("utf-8")
+    c = PreviewClient()
+    assert fgcrawl.cmd_detail(c, st, 20, 1, season_ids={881}) == 1
+    assert c.calls == [ids[1]]
+    assert st.has("detail", ids[0]) and st.has("detail", ids[1])
+    assert not st.has("detail", ids[2])
+    assert fgcrawl.cmd_detail(c, st, 20, 1, season_ids={881}) == 0
+
+
+def test_dr_missing_detail_is_prioritized(tmp_path):
+    st = fgcrawl.Store(tmp_path)
+    for spid in (886000001, 881000002):
+        st.put("list", {"spid": spid, "games": 10})
+    class PreviewClient:
+        count = 0
+        def post(self, path, form):
+            self.count += 1
+            assert form["spid"] == 881000002
+            return (FX / "preview.html").read_text("utf-8")
+    assert fgcrawl.cmd_detail(PreviewClient(), st, 1, 1) == 1

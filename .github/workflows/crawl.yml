@@ -17,7 +17,7 @@ permissions:
 
 concurrency:
   # 코드 수정(push) 배포는 긴 수집이 도는 중에도 바로 나가도록 수집과 줄을 따로 서요.
-  group: ${{ github.event_name == 'push' && format('deploy-{0}', github.ref_name) || 'crawl' }}
+  group: ${{ github.event_name == 'push' && !contains(github.event.head_commit.message, '[repair-dr]') && format('deploy-{0}', github.ref_name) || 'crawl' }}
   cancel-in-progress: false
 
 env:
@@ -49,6 +49,12 @@ jobs:
           pip install -q -r crawler/requirements.txt
           python crawler/fgcrawl.py daily --minutes "${{ github.event.inputs.minutes || vars.CRAWL_MINUTES || '300' }}"
 
+      - name: DR 시즌 누락 능력치 복구
+        if: github.event_name == 'push' && github.ref_name == 'main' && contains(github.event.head_commit.message, '[repair-dr]')
+        run: |
+          pip install -q -r crawler/requirements.txt
+          python crawler/fgcrawl.py repair-season --season 881 --minutes 15
+
       - name: 챔피언스 평균 평점 (전적 진단 '평점 낮음' 기준)
         if: github.event_name != 'push'
         continue-on-error: true      # 실패해도 이전 data/rating.json 을 그대로 두고 다음 단계 진행
@@ -62,7 +68,7 @@ jobs:
         run: python crawler/fg_index.py data
 
       - name: data 브랜치에 저장 (기록 없이 최신 1개만 유지)
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || (github.ref_name == 'main' && contains(github.event.head_commit.message, '[repair-dr]'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

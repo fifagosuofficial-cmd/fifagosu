@@ -458,11 +458,19 @@ def cmd_list(client, store, mode, minutes, hot_n=30, full_snapshot=False):
     return done
 
 
-def cmd_detail(client, store, max_n, minutes):
+def cmd_detail(client, store, max_n, minutes, season_ids=None):
     deadline = time.time() + minutes * 60
     listed = store.all("list")
-    queue = [r for k, r in listed.items() if not store.has("detail", k)]
-    queue.sort(key=lambda r: (-(r["spid"] // 1_000_000), -(r.get("games") or 0)))
+    queue = [r for k, r in listed.items() if not store.has("detail", k)
+             and (season_ids is None or r["spid"] // 1_000_000 in season_ids)]
+    # Prioritize small recent-season backlogs before bulk older seasons.
+    pending_counts = {}
+    for r in queue:
+        sid = r["spid"] // 1_000_000
+        pending_counts[sid] = pending_counts.get(sid, 0) + 1
+    newest = set(sorted({r["spid"] // 1_000_000 for r in listed.values()}, reverse=True)[:15])
+    queue.sort(key=lambda r: (0 if r["spid"] // 1_000_000 == 881 else 1 if r["spid"] // 1_000_000 in newest and pending_counts[r["spid"] // 1_000_000] <= 200 else 2,
+                              -(r["spid"] // 1_000_000), -(r.get("games") or 0)))
     log(f"능력치 수집: 대기 {len(queue)}장 중 최대 {max_n}장")
     n = 0
     for r in queue[:max_n]:
@@ -472,6 +480,10 @@ def cmd_detail(client, store, max_n, minutes):
         html = client.post("/datacenter/PlayerPreView",
                            {"spid": r["spid"], "n1strong": 1, "n1Grow": 0, "n1TeamColor": 0})   # n1Grow=0 → 적응도 1단계
         rec = parse_preview(html, r["spid"], adaptation=1)
+        if not rec and time.time() < deadline:
+            # A transient empty preview gets one retry, with Client pacing intact.
+            rec = parse_preview(client.post("/datacenter/PlayerPreView",
+                                {"spid": r["spid"], "n1strong": 1, "n1Grow": 0, "n1TeamColor": 0}), r["spid"], adaptation=1)
         if rec:
             rec["at"] = now_iso()
             store.put("detail", rec)
@@ -521,6 +533,7 @@ def main(argv=None):
     a.add_argument("--minutes", type=float, default=30); a.add_argument("--hot", type=int, default=30)
     d = sub.add_parser("detail"); d.add_argument("--max", type=int, default=2000); d.add_argument("--minutes", type=float, default=30)
     sub.add_parser("index")
+    repair = sub.add_parser("repair-season"); repair.add_argument("--season", type=int, required=True); repair.add_argument("--minutes", type=float, default=15)
     y = sub.add_parser("daily"); y.add_argument("--minutes", type=float, default=300)
     y.add_argument("--hot", type=int, default=30)
     args = ap.parse_args(argv)
@@ -532,6 +545,8 @@ def main(argv=None):
             cmd_list(client, store, args.mode, args.minutes, args.hot)
         elif args.cmd == "detail":
             cmd_detail(client, store, args.max, args.minutes)
+        elif args.cmd == "repair-season":
+            cmd_detail(client, store, 2000, args.minutes, season_ids={args.season})
         elif args.cmd == "daily":
             # 시장지수와 전일 등락은 같은 카드 집합의 완전한 일별 스냅샷만 사용해요.
             # 부분 수집·인기 시즌 우선 수집은 시장 이력을 왜곡하므로 여기서는 하지 않아요.
@@ -551,6 +566,15 @@ def main(argv=None):
         log("넥슨 서버가 요청을 막았어요:", e, "— 받은 데이터만 저장하고 종료")
         store.save()
     cmd_index(store)
+    if args.cmd == "repair-season":
+        # No partial market snapshots: regenerate only detail-dependent data.
+        import derive
+        date = derive.today_kst()
+        print(derive.step_reco(DATA))
+        print(derive.step_opponent_teamcolors(DATA, date))
+        rows = [r for r in store.all("list").values() if r["spid"] // 1_000_000 == args.season]
+        ready = sum(store.has("detail", r["spid"]) for r in rows)
+        log(f"시즌 {args.season} 상세 복구 결과: {ready}/{len(rows)}장 · 남은 {len(rows)-ready}장")
     if args.cmd == "daily":
         # 파생 데이터(메타 정적화·신규 카드 기준선·시세 이력·규칙표). 실패해도 수집 결과는 그대로 저장돼요.
         try:

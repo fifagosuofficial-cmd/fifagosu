@@ -22,18 +22,11 @@
 
 {% macro press_item(x, n) -%}
 <li class="nw-item" data-cat="{{ x.cat }}" data-league="{{ x.league|default('기타') }}">
-  <details>
-    <summary>
-      <span class="nw-n">{{ '%02d'|format(n) }}</span>
-      <span class="nw-main"><span class="nw-title">{{ x.title }}</span>
-        <span class="nw-meta"><b class="nw-src">{{ x.source }}</b> · <span class="nw-cat">{{ (x.league|default('기타')) if x.cat in ['world','korea'] else x.label }}</span> · <time datetime="{{ x.date }}" data-rel>{{ date_md(x.date) }}</time></span></span>
-    </summary>
-    <div class="nw-body">
-      {% for l in x.summary %}<p>{{ l }}</p>{% endfor %}
-      <p class="cl-src"><a href="{{ root }}news/{{ x.id }}">게시글로 보기</a> · <a href="{{ x.url }}" target="_blank" rel="noopener nofollow">{{ x.source }}에서 기사 전문 읽기 ↗</a>
-        <span class="cl-note">기사 제목과 원문 링크만 제공해요. 기사 저작권은 {{ x.source }}에 있어요.</span></p>
-    </div>
-  </details>
+  <a class="nw-link" href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow" style="display:flex;align-items:center;gap:10px;padding:10px;color:inherit;text-decoration:none">
+    <span class="nw-n">{{ '%02d'|format(n) }}</span>
+    <span class="nw-main"><span class="nw-title">{{ x.title|e }}</span>
+      <span class="nw-meta"><b class="nw-src">{{ x.source|e }}</b> · <span class="nw-cat">{{ (x.league|default('기타')) if x.cat in ['world','korea'] else x.label }}</span> · <time datetime="{{ x.date }}" data-rel>{{ date_md(x.date) }}</time></span></span>
+  </a>
 </li>
 {%- endmacro %}
 

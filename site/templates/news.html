@@ -7,7 +7,8 @@
   <nav class="fg-news-switch" aria-label="소식 종류"><a href="{{ root }}news/"{% if active=='news' %} aria-current="page"{% endif %}>공식 소식</a><a href="{{ root }}press/"{% if active=='press' %} aria-current="page"{% endif %}>축구 뉴스</a><a href="{{ root }}patch/"{% if active=='patch' %} aria-current="page"{% endif %}>패치노트</a></nav>
   <div class="bd-head">
     <div>
-      <h1 class="bd-h1">{{ '뉴스 게시판' if P else '소식 게시판' }}</h1>
+      <h1 class="bd-h1">{{ '축구 뉴스' if P else '소식 게시판' }}</h1>
+      {% if P %}<p class="sub">기사 제목·출처·날짜만 제공하며 클릭하면 언론사 원문으로 이동합니다.</p>{% endif %}
       {% if not P %}<p class="sub">FC온라인 공식 공지·점검·업데이트·이벤트를 모아요. 읽기 전용 자동 수집 게시판이에요.{% if news %} 마지막 갱신 <time datetime="{{ news.updated }}" data-rel>{{ news.updated[5:7]|int }}.{{ news.updated[8:10]|int }} {{ news.updated[11:16] }}</time>{% endif %}</p>{% endif %}
     </div>
     <form class="bd-search" role="search" onsubmit="return false">
@@ -30,10 +31,10 @@
         <div class="bd-row bd-th" role="row"><span role="columnheader">번호</span><span role="columnheader">분류</span><span role="columnheader">제목</span><span role="columnheader">출처</span><span role="columnheader">날짜</span></div>
         <div id="bdBody">
         {% for x in board %}
-          <a class="bd-row" role="row" href="{{ root }}news/{{ x.id }}" data-cat="{{ x.cat }}" data-league="{{ x.league|default('기타') }}" data-date="{{ x.date }}" data-q="{{ (x.title ~ ' ' ~ ('' if P else x.summary|join(' ')) ~ ' ' ~ x.source)|lower|e }}">
+          <a class="bd-row" role="row" {% if P %}href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"{% else %}href="{{ root }}news/{{ x.id }}"{% endif %} data-cat="{{ x.cat }}" data-league="{{ x.league|default('기타') }}" data-date="{{ x.date }}" data-q="{{ (x.title ~ ' ' ~ ('' if P else x.summary|join(' ')) ~ ' ' ~ x.source)|lower|e }}">
             <span class="bd-no" role="cell">{{ board|length - loop.index0 }}</span>
             <span role="cell"><b class="cl-badge cat-{{ x.cat }}">{{ x.label }}</b>{% if x.cat in ['world','korea'] %}<small class="bd-league">{{ x.league|default('기타') }}</small>{% endif %}</span>
-            <span class="bd-t" role="cell">{{ x.title }}<i class="bd-new" hidden>N</i></span>
+            <span class="bd-t" role="cell">{{ x.title|e }}<i class="bd-new" hidden>N</i></span>
             <span class="bd-src" role="cell">{{ x.source }}</span>
             <span class="bd-d" role="cell"><time datetime="{{ x.date }}">{{ x.date[2:4] }}.{{ x.date[5:7] }}.{{ x.date[8:10] }}</time></span>
           </a>

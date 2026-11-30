@@ -19,6 +19,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
@@ -86,13 +87,24 @@ CATS = [("notice", "공지"), ("check", "점검"), ("update", "업데이트"), (
 PRESS = {"fcgame", "world", "korea"}
 
 
+def valid_press_url(value):
+    """Only link to ordinary HTTP(S) publisher URLs."""
+    if not isinstance(value, str) or not value or any(c.isspace() or ord(c) < 32 for c in value):
+        return False
+    try:
+        parsed = urlsplit(value)
+        return parsed.scheme in ("http", "https") and bool(parsed.hostname) and parsed.username is None and parsed.password is None
+    except ValueError:
+        return False
+
+
 def load_news(data_dir, today):
     """data/news/feed.json·events.json → 템플릿용 값. 파일이 없으면 None(예전 홈 그대로)."""
     feed = _load(data_dir / "news" / "feed.json")
     if not feed or not feed.get("items"):
         return None
     ev = (_load(data_dir / "news" / "events.json") or {}).get("items", [])
-    items = clean_news_items(feed["items"])
+    items = [x for x in clean_news_items(feed["items"]) if x["cat"] not in PRESS or valid_press_url(x.get("url"))]
     if items != feed["items"]:
         print(f"news cleanup: {len(feed['items'])} -> {len(items)}")
         feed["items"] = items
@@ -634,10 +646,13 @@ def main(argv=None):
     for slug, title, desc in GUIDE_PAGES:
         render(f"guide/{slug}.html", MAIN_T, f"/guide/{slug}", title + " | 피파고수", desc, True,
                root="../", view="guide", guide_only="g-" + slug)
-    # 게시글 페이지: /news/{id} — 공식 소식만 검색 색인, 언론사 상세 페이지는 noindex 처리해요.
+    # 공식 소식은 상세 페이지 유지. 언론 기사의 옛 주소는 원문으로만 연결.
     if news:
         for board in news["boards"].values():
           for i, x in enumerate(board):
+            if x["cat"] in PRESS:
+                render(f"news/{x['id']}.html", "press_redirect.html", f"/news/{x['id']}", "기사 원문 이동", "", False, root="../", source_url=x["url"])
+                continue
             same = [y for y in board if y["cat"] == x["cat"] and y["id"] != x["id"]][:5]
             post = {**x, "prev": board[i + 1] if i + 1 < len(board) else None,
                     "next": board[i - 1] if i > 0 else None, "related": same}

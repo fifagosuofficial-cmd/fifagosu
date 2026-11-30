@@ -124,3 +124,25 @@ def test_rss_categories_and_description_are_evidence_not_content():
     assert len(rows) == 1 and rows[0]["cat"] == "korea"
     assert rows[0]["summary"] == [] and rows[0]["topicVersion"] == 2
     assert "description" not in rows[0]
+
+
+def test_press_links_go_directly_to_publisher_and_legacy_pages_only_redirect():
+    from jinja2 import Environment, FileSystemLoader
+    from bs4 import BeautifulSoup
+    root = Path(__file__).resolve().parents[1]
+    env = Environment(loader=FileSystemLoader(root / "site" / "templates"))
+    x = {"id": "123", "cat": "world", "title": "아스널 경기", "label": "해외축구", "source": "언론사", "date": "2026-11-29", "url": "https://example.com/article?a=1&b=2", "summary": ["본문은 표시하지 않음"]}
+    item = env.get_template("_news.html").module.press_item(x, 1)
+    doc = BeautifulSoup(item, "html.parser")
+    assert doc.a["href"] == x["url"] and doc.a["target"] == "_blank"
+    assert not doc.find("details") and x["summary"][0] not in item
+    legacy = BeautifulSoup(env.get_template("press_redirect.html").render(source_url=x["url"]), "html.parser")
+    assert legacy.find("meta", attrs={"http-equiv": "refresh"})["content"] == "0;url=" + x["url"]
+    assert legacy.a["href"] == x["url"] and x["title"] not in str(legacy)
+    home = (root / "site" / "templates" / "index.html").read_text("utf-8")
+    board = (root / "site" / "templates" / "news.html").read_text("utf-8")
+    build = (root / "site" / "build.py").read_text("utf-8")
+    assert 'href="{{ lead.url|e }}"' in home
+    assert 'href="{{ x.url|e }}"' in home
+    assert '{% if P %}href="{{ x.url|e }}"' in board
+    assert '"press_redirect.html"' in build and "valid_press_url" in build

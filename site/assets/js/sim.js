@@ -606,7 +606,7 @@ async function cashRun(){
       }catch(e){row.err=e.message}
       rows.push(row);
     }
-    cashRows=rows;cashRender();window.FGMetric?.('cash_calc',rows.some(r=>r.ok)?'ok':'empty',Date.now()-metricStart);
+    cashRows=rows;cashRender();window.FGUsage?.('cash_calc');window.FGMetric?.('cash_calc',rows.some(r=>r.ok)?'ok':'empty',Date.now()-metricStart);
   }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-metricStart);$('cashSrc').textContent='불러오지 못했어요: '+e.message;$('cashOut').innerHTML='<p class="sim-note">현질 효율 조회 실패 · 다시 시도해 주세요.</p>'}
   cashBusy=false;
 }

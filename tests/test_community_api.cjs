@@ -402,3 +402,18 @@ test("withdrawal never refunds sent points or erases remaining member gift balan
  r=await callFixture(env,"points/history",null,"b");assert.equal(r.data.rows[0].nickname,"탈퇴 회원");assert.equal(r.data.rows[0].delta,5);
  sql.close();
 });
+
+
+test("traffic v2 counts same-minute page visits separately, deduplicates event retry and separates entries and actions",async()=>{
+ const {env,sql}=fixture(),base={v:2,token:"a".repeat(32),session:"b".repeat(32),page:"diag",source:"inven",device:"mobile",kind:1,type:"page",entry:true,feature:"",seconds:0};
+ const hit=async (n,patch={})=>callFixture(env,"traffic",{...base,event:n.toString(16).padStart(32,"0"),...patch});
+ assert.equal((await hit(1)).status,200);assert.equal((await hit(1)).status,200);
+ assert.equal((await hit(2,{entry:false})).status,200);
+ assert.equal((await hit(3,{session:"c".repeat(32),source:"fmkorea"})).status,200);
+ assert.equal((await hit(4,{kind:0,type:"action",entry:false,feature:"diag_ranker"})).status,200);
+ assert.equal((await hit(5,{kind:0,type:"active",entry:false,seconds:20})).status,200);
+ assert.equal((await hit(6,{kind:0,type:"action",entry:false,feature:"nickname"})).status,400);
+ const r=await callFixture(env,"admin/traffic?range=1",null,"a");assert.equal(r.status,200,JSON.stringify(r.data));const day=r.data.days.at(-1);
+ assert.equal(day.visitors,1);assert.equal(day.views,3);assert.equal(day.entries,2);assert.equal(day.actions,1);assert.equal(r.data.sessions.n,2);assert.equal(r.data.sessions.seconds,20);assert.equal(r.data.sessions.bounced,1);assert.equal(r.data.features[0].label,"diag_ranker");
+ assert.equal(sql.prepare("SELECT count(*) n FROM traffic_events_v2").get().n,5);sql.close();
+});

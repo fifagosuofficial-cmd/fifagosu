@@ -71,22 +71,29 @@ const trafficSources=new Set(["direct","fmkorea","inven","naver","google","dcins
 const trafficDevices=new Set(["desktop","mobile","tablet","other"]);
 const trafficDay=t=>Math.floor((t+32400)/86400);
 const trafficDDL="CREATE TABLE IF NOT EXISTS traffic_events(day INTEGER NOT NULL, visitor TEXT NOT NULL, minute INTEGER NOT NULL, page TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL, kind INTEGER NOT NULL CHECK(kind IN (0,1)), PRIMARY KEY(day,visitor,minute,page,kind)) WITHOUT ROWID";
+const trafficV2DDL="CREATE TABLE IF NOT EXISTS traffic_events_v2(day INTEGER NOT NULL,visitor TEXT NOT NULL,event TEXT NOT NULL,session TEXT NOT NULL,minute INTEGER NOT NULL,page TEXT NOT NULL,source TEXT NOT NULL,device TEXT NOT NULL,type TEXT NOT NULL,entry INTEGER NOT NULL,feature TEXT NOT NULL,seconds INTEGER NOT NULL,PRIMARY KEY(day,visitor,event)) WITHOUT ROWID";
+const trafficFeatures=new Set(["diag_official","diag_manager","diag_pstats","diag_ranker","diag_stats","diag_growth","diag_changes","diag_time","diag_shot","diag_form","diag_line","diag_image","diag_download","diag_share","card_search","card_detail","card_price","card_feat","card_club","card_stat","card_pos","card_grade","card_favorite","card_review","new_card","market_card","squad_generate","squad_mode","squad_save","squad_image","squad_share","squad_picker","boost_budget","boost_lookup","boost_mode","boost_step","enhance_sim","enhance_auto","pack_open","cash_calc","board_read","board_search","board_write","board_comment","news_click","mini_penalty","mini_lifting","mini_player","mini_price"]);
 const trafficReady=new WeakMap();
-async function ensureTraffic(db){if(!trafficReady.has(db)){const job=(async()=>{const row=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='traffic_events'").first();if(!row)await db.prepare(trafficDDL).run()})().catch(e=>{trafficReady.delete(db);throw e});trafficReady.set(db,job)}await trafficReady.get(db)}
+async function ensureTraffic(db){if(!trafficReady.has(db)){const job=(async()=>{const row=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='traffic_events'").first();if(!row)await db.prepare(trafficDDL).run();await db.prepare(trafficV2DDL).run()})().catch(e=>{trafficReady.delete(db);throw e});trafficReady.set(db,job)}await trafficReady.get(db)}
 async function trafficSummary(db,u){
  await ensureTraffic(db);
  const t=now(),day=trafficDay(t),start=day-29,minute=Math.floor(t/60);
  const q=(s,...a)=>db.prepare(s).bind(...a),all=async(s,...a)=>(await q(s,...a).all()).results;
- await q("DELETE FROM traffic_events WHERE day<?",start).run();
- const rows=await all("SELECT day,count(DISTINCT visitor) visitors,sum(kind) views FROM traffic_events WHERE day>=? AND day<=? GROUP BY day",start,day);
- const days=Array.from({length:30},(_,i)=>({day:new Date((start+i)*86400000).toISOString().slice(0,10),visitors:0,views:0}));
- for(const r of rows){const d=days[r.day-start];if(d){d.visitors=r.visitors;d.views=r.views}}
+ await q("DELETE FROM traffic_events WHERE day<?",start).run();await q("DELETE FROM traffic_events_v2 WHERE day<?",start).run();
+ const combined="(SELECT day,visitor,minute,page,source,device,kind FROM traffic_events UNION ALL SELECT day,visitor,minute,page,source,device,CASE WHEN type='page' THEN 1 ELSE 0 END kind FROM traffic_events_v2)";
+ const rows=await all("SELECT day,count(DISTINCT visitor) visitors,sum(kind) views FROM "+combined+" WHERE day>=? AND day<=? GROUP BY day",start,day);
+ const extra=await all("SELECT day,SUM(entry) entries,SUM(CASE WHEN type='action' THEN 1 ELSE 0 END) actions FROM traffic_events_v2 WHERE day>=? AND day<=? GROUP BY day",start,day);
+ const days=Array.from({length:30},(_,i)=>({day:new Date((start+i)*86400000).toISOString().slice(0,10),visitors:0,views:0,entries:0,actions:0}));
+ for(const r of rows){const d=days[r.day-start];if(d){d.visitors=r.visitors;d.views=r.views}}for(const r of extra){const d=days[r.day-start];if(d){d.entries=r.entries;d.actions=r.actions}}
  const range=u.searchParams.get("range")==="30"?30:u.searchParams.get("range")==="1"?1:7,from=day-range+1;
- const group=async key=>all("SELECT "+key+" label,count(*) n FROM traffic_events WHERE day>=? AND day<=? AND kind=1 GROUP BY "+key+" ORDER BY n DESC",from,day);
- const live=await q("SELECT count(DISTINCT visitor) n FROM traffic_events WHERE day>=? AND minute>? AND minute<=?",day-1,minute-5,minute).first();
- const hours=await all("SELECT ((minute+540)%1440)/60 label,count(*) n FROM traffic_events WHERE day>=? AND day<=? AND kind=1 GROUP BY label ORDER BY label",from,day);
+ const group=async key=>all("SELECT "+key+" label,count(*) n FROM "+combined+" WHERE day>=? AND day<=? AND kind=1 GROUP BY "+key+" ORDER BY n DESC",from,day);
+ const live=await q("SELECT count(DISTINCT visitor) n FROM "+combined+" WHERE day>=? AND minute>? AND minute<=?",day-1,minute-5,minute).first();
+ const hours=await all("SELECT ((minute+540)%1440)/60 label,count(*) n FROM "+combined+" WHERE day>=? AND day<=? AND kind=1 GROUP BY label ORDER BY label",from,day);
+ const entries=await all("SELECT source label,count(*) n FROM traffic_events_v2 WHERE day>=? AND day<=? AND entry=1 GROUP BY source ORDER BY n DESC",from,day);
+ const features=await all("SELECT feature label,count(*) n,count(DISTINCT visitor) visitors FROM traffic_events_v2 WHERE day>=? AND day<=? AND type='action' GROUP BY feature ORDER BY n DESC",from,day);
+ const sessions=await q("SELECT count(*) n,COALESCE(sum(seconds),0) seconds,COALESCE(sum(CASE WHEN views=1 AND actions=0 AND seconds<10 THEN 1 ELSE 0 END),0) bounced FROM (SELECT day,visitor,session,SUM(seconds) seconds,SUM(CASE WHEN type='page' THEN 1 ELSE 0 END) views,SUM(CASE WHEN type='action' THEN 1 ELSE 0 END) actions FROM traffic_events_v2 WHERE day>=? AND day<=? GROUP BY day,visitor,session HAVING SUM(entry)>0)",from,day).first();
  const signups=await q("SELECT count(*) n FROM members WHERE created>=? AND created<=?",from*86400-32400,t).first();
- return {generated:t,range,days,live:live.n,pages:await group("page"),sources:await group("source"),devices:await group("device"),hours,signups:signups.n};
+ return {generated:t,range,days,live:live.n,pages:await group("page"),sources:await group("source"),devices:await group("device"),hours,signups:signups.n,entries,features,sessions};
 }
 
 
@@ -360,8 +367,14 @@ export async function onRequest({request,env}){
    if(admin||request.headers.get("Sec-GPC")==="1"||request.headers.get("DNT")==="1"||/bot|crawl|spider|headless|preview|curl|wget/i.test(request.headers.get("User-Agent")||"")||/prefetch|prerender/i.test((request.headers.get("Purpose")||"")+" "+(request.headers.get("Sec-Purpose")||"")))return json({ok:true});
    check(raw.length<=600&&b&&typeof b.token==="string"&&/^[a-f0-9]{32}$/.test(b.token)&&trafficPages.has(b.page)&&trafficSources.has(b.source)&&trafficDevices.has(b.device)&&(b.kind===0||b.kind===1),"잘못된 통계 요청입니다.");
    await ensureTraffic(db);const t=now(),day=trafficDay(t),visitor=await sha(day+":"+b.token);
+   if(b.v===2){
+     const id=x=>typeof x==="string"&&/^[a-f0-9]{32}$/.test(x);
+     check(Object.keys(b).every(k=>["v","token","event","session","page","source","device","kind","type","entry","feature","seconds"].includes(k))&&id(b.event)&&id(b.session)&&["page","action","active"].includes(b.type)&&typeof b.entry==="boolean"&&(!b.entry||b.type==="page")&&b.kind===(b.type==="page"?1:0)&&typeof b.feature==="string"&&(b.type==="action"?trafficFeatures.has(b.feature):b.feature==="")&&Number.isInteger(b.seconds)&&b.seconds>=0&&b.seconds<=60&&(b.type==="active"?b.seconds>0:b.seconds===0),"잘못된 상세 통계 요청입니다.");
+     await run("INSERT OR IGNORE INTO traffic_events_v2(day,visitor,event,session,minute,page,source,device,type,entry,feature,seconds) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",day,visitor,b.event,await sha(day+":"+b.session),Math.floor(t/60),b.page,b.source,b.device,b.type,b.entry?1:0,b.feature,b.seconds);
+   }else{
    await run("INSERT OR IGNORE INTO traffic_events(day,visitor,minute,page,source,device,kind) VALUES(?,?,?,?,?,?,?)",day,visitor,Math.floor(t/60),b.page,b.source,b.device,b.kind);
-   if(Math.random()<0.01)await run("DELETE FROM traffic_events WHERE day<?",day-29);
+   }
+   if(Math.random()<0.01){await run("DELETE FROM traffic_events WHERE day<?",day-29);await run("DELETE FROM traffic_events_v2 WHERE day<?",day-29)}
    return json({ok:true});
  }
  if(p==="login"){

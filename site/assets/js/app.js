@@ -930,7 +930,7 @@ async function dEnrich(a,seq){
 }
 const dPct=(v,days)=>v==null?'<span class="muted">조회 불가</span>':`<span class="${v>0?'up':v<0?'dn':''}"${days?` title="실제 ${days}일 전 전체 스냅샷과 비교"`:''}>${v>0?'+':''}${v.toFixed(1)}%${days?`<small> · ${days}일</small>`:''}</span>`;
 let dImageData=null;const dShareLogo=new Image();dShareLogo.onload=()=>{if(dImageData)dDrawImage()};dShareLogo.src="/site/brand/logo-v2-dark.svg";
-function dOpenImage(d,a){if(!window.FGDiagTools)return;const box=$('dImageDialog');dImageData={d,a};$('dImageNick').checked=false;dDrawImage();if(!box.open)box.showModal()}
+function dOpenImage(d,a){if(!window.FGDiagTools)return;window.FGUsage?.("diag_image");const box=$('dImageDialog');dImageData={d,a};$('dImageNick').checked=false;dDrawImage();if(!box.open)box.showModal()}
 function dDrawImage(){if(!dImageData)return;const {d,a}=dImageData,latest=dRecentRows(a.players,a.recentLineup,true).filter(x=>Number.isFinite(x.eval)),mean=xs=>xs.length?Math.round(xs.reduce((n,x)=>n+x.eval,0)/xs.length):null,score=mean(latest),player=x=>x?{label:dCardLabel(x),score:x.eval,grade:x.evalGrade}:null;
  const best=latest.slice().sort((x,y)=>y.eval-x.eval)[0],review=dReviewPriority(a)[0],date=d.matches[0]?.matchDate?new Date(d.matches[0].matchDate).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'';
  FGDiagTools.draw($('dImageCanvas'),{logo:dShareLogo,style:dPlayStyle(d.matches,d.sample||a.sample),nickname:$('dImageNick').checked?d.basic.nickname:'',mode:a.dm?'감독모드':'공식경기',date,n:a.n,win:Math.round(a.W/a.n*100),record:a.W+'승 '+a.D+'무 '+a.L+'패',score,grade:score==null?'':dGrade(score),coverage:latest.length+'/'+(a.recentLineup||[]).length+'명 평가'+(!a.enriched?' · 분석 중':''),lines:['공격','미드','수비','GK'].map(name=>({name,value:mean(latest.filter(x=>LINE(x.pos)===name))})),best:player(best),review:player(review),gf:(a.gf/a.n).toFixed(2),ga:(a.ga/a.n).toFixed(2)});
@@ -1177,7 +1177,7 @@ async function names(ids){
 }
 let diagSeq=0;
 async function runDiag(nick){
-  nick=(nick||'').trim();if(!nick)return;
+  nick=(nick||'').trim();if(!nick)return;window.FGUsage?.(dMode==='52'?'diag_manager':'diag_official');
   const seq=++diagSeq,diagStarted=Date.now(),metricKey=dMode==='52'?'diag_manager':'diag_official';recoClose();$('dTip').hidden=true;
   let d;
   if(LIVE){
@@ -1309,7 +1309,7 @@ function renderCards(){
   $('cRes').innerHTML=r.slice(0,cLimit).map(cardHTML).join('');
   $('cMore').hidden=r.length<=cLimit;
 }
-let cT;$('cq').addEventListener('input',()=>{clearTimeout(cT);cT=setTimeout(()=>{cLimit=60;renderCards();if(cardsReady&&$('cq').value.trim())window.FGMetric?.('card_search',searchCards().length?'ok':'empty',0)},500)});
+let cT;$('cq').addEventListener('input',()=>{clearTimeout(cT);cT=setTimeout(()=>{cLimit=60;renderCards();if(cardsReady&&$('cq').value.trim()){window.FGUsage?.('card_search');window.FGMetric?.('card_search',searchCards().length?'ok':'empty',0)}},500)});
 ['cSeason','cSort','cTrade'].forEach(id=>$(id).addEventListener('change',()=>{cLimit=60;renderCards()}));
 $('cMore').addEventListener('click',()=>{cLimit+=60;renderCards()});
 $('cRes').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b)openCard(+b.dataset.sp)});
@@ -1459,6 +1459,7 @@ function tcLevelFor(tc,count){
   return level;
 }
 function openCard(id){
+  window.FGUsage?.("card_detail");
   const c=CARDS.find(x=>x.id===id)||{id,name:'',sid:Math.floor(id/1e6),pid:id%1e6};
   pmCard=c;pmGrade=1;pmAdaptation=5;pmData=null;pmTabL='feat';pmTabR='stat';pmTcName='';pmTcCount=0;pmGradeTcName='';pmGradeTcCount=0;pmRelName='';
   pmRelationList=null;pmRelationLoading=LIVE;pmRelationFailed=!LIVE;

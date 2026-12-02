@@ -55,7 +55,10 @@ def verify():
     print("Public consent controls and guest member API OK")
     print("Public compact mypage assets OK")
     home = get("/?fgverify=" + stamp)
-    assert "let promptEvent=null,installed=false,busy=false;" in home
+    assert 'data-fg-install-version="3"' in home, "Homepage does not contain the current install script marker"
+    install = get("/assets/js/install.js?fgverify=" + stamp)
+    assert "beforeinstallprompt" in install and "p.prompt()" in install and 'register("/sw.js"' in install, "Native install handler missing"
+    assert "self.clients.claim()" in get("/sw.js?fgverify=" + stamp), "Root service worker unavailable"
     manifest = json.loads(get("/assets/manifest.webmanifest"))
     assert manifest.get("display") == "standalone"
     for icon in manifest["icons"]:

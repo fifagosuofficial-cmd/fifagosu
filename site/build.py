@@ -683,6 +683,8 @@ def main(argv=None):
     (out / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n',
         encoding="utf-8")
+    shutil.copyfile(SITE / "sw.js", out / "sw.js")
+    (out / "_headers").write_text("/\n  Cache-Control: no-cache, must-revalidate\n/index.html\n  Cache-Control: no-cache, must-revalidate\n/sw.js\n  Cache-Control: no-cache, must-revalidate\n/assets/manifest.webmanifest\n  Cache-Control: no-cache, must-revalidate\n", encoding="utf-8")
     # 옛 주소 호환: /index.html → /
     (out / "_redirects").write_text("/index.html / 301\n/guide/patch /patch/ 301\n/calc /sim/ 301\n/calc.html /sim/ 301\n", encoding="utf-8")
 

@@ -437,12 +437,17 @@ test("login consent button responds to all three checks and permits retry after 
 });
 
 
-test("install controls stay accessible on desktop without native prompt and hide in standalone",async()=>{
- const vm=require("node:vm"),src=fs.readFileSync(path.join(__dirname,"../site/templates/base.html"),"utf8");
- const start=src.indexOf("let promptEvent=null,installed=false,busy=false;"),code=src.slice(start,src.indexOf("})();",start));
+test("install captures native prompt early, calls it on click and hides in standalone",async()=>{
+ const vm=require("node:vm"),code=fs.readFileSync(path.join(__dirname,"../site/assets/js/install.js"),"utf8");
  const buttons=[{hidden:true,addEventListener(k,fn){this[k]=fn}},{hidden:true,addEventListener(k,fn){this[k]=fn}}],events={},mode={matches:false,addEventListener(k,fn){this[k]=fn}},help={},dialog={open:false,showModal(){this.open=true}};
- vm.runInNewContext("(()=>{"+code+"})();",{navigator:{userAgent:"Chrome/130 Safari/537.36",platform:"Win32"},matchMedia:()=>mode,document:{querySelectorAll:()=>buttons,getElementById:id=>id==="fgInstallHelp"?help:dialog},window:{addEventListener:(k,fn)=>events[k]=fn}});
- assert.equal(buttons[0].hidden,false);await buttons[0].click();assert.ok(dialog.open);assert.match(help.textContent,/Chrome/);
- let prompted=false;events.beforeinstallprompt({preventDefault(){},async prompt(){prompted=true},userChoice:Promise.resolve({outcome:"accepted"})});await buttons[0].click();assert.ok(prompted);assert.equal(buttons[0].hidden,true);
+ const doc={readyState:"loading",addEventListener(k,fn){events[k]=fn},querySelectorAll:()=>buttons,getElementById:id=>id==="fgInstallHelp"?help:dialog};
+ vm.runInNewContext(code,{navigator:{userAgent:"Chrome/130 Safari/537.36",platform:"Win32"},location:{origin:"https://fifagosu.com"},matchMedia:()=>mode,document:doc,window:{addEventListener:(k,fn)=>events[k]=fn}});
+ let prompted=false;events.beforeinstallprompt({preventDefault(){},async prompt(){prompted=true},userChoice:Promise.resolve({outcome:"accepted"})});
+ events.DOMContentLoaded();assert.equal(buttons[0].hidden,false);await buttons[0].click();assert.ok(prompted);assert.equal(buttons[0].hidden,true);assert.equal(dialog.open,false);
  mode.matches=true;mode.change();assert.equal(buttons[1].hidden,true);
+});
+test("install manual fallback is available without a native prompt",async()=>{
+ const vm=require("node:vm"),code=fs.readFileSync(path.join(__dirname,"../site/assets/js/install.js"),"utf8"),button={hidden:true,addEventListener(k,fn){this[k]=fn}},help={},dialog={open:false,showModal(){this.open=true}};
+ vm.runInNewContext(code,{navigator:{userAgent:"Chrome/130"},location:{origin:"https://fifagosu.com"},matchMedia:()=>({matches:false,addEventListener(){}}),document:{readyState:"complete",querySelectorAll:()=>[button],getElementById:id=>id==="fgInstallHelp"?help:dialog},window:{addEventListener(){}}});
+ assert.equal(button.hidden,false);await button.click();assert.ok(dialog.open);assert.match(help.textContent,/Chrome/);
 });

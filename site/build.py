@@ -548,7 +548,9 @@ function renderAds(opt={}){
                  f'<link rel="stylesheet" href="/assets/css/welcome.css?v={ver}">\n'
                  f'<script defer src="/assets/js/welcome.js?v={ver}"></script>\n'
                  f'<link rel="stylesheet" href="/assets/css/social.css?v={ver}">\n'
-                 f'<script defer src="/assets/js/social.js?v={ver}"></script>\n</head>')
+                 f'<script defer src="/assets/js/social.js?v={ver}"></script>\n'
+                 f'<link rel="stylesheet" href="/assets/css/gosunyang.css?v={ver}">\n'
+                 f'<script defer src="/assets/js/gosunyang.js?v={ver}"></script>\n</head>')
     replace_once("</body>", (SITE / "templates" / "_social.html").read_text("utf-8") + "\n</body>")
     path.write_text(html, encoding="utf-8")
 

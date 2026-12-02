@@ -367,7 +367,7 @@ function draw(msg,kind){
   }
   $('smETry').textContent=tries;$('smEOk').textContent=ok;$('smENg').textContent=ng;
   $('smEP').textContent=cur>=MAX?'최대':autoMat()&&!selectedPlan(cur)?'미확인':(pOf(cur)*100).toFixed(pOf(cur)<.1?1:0)+'%';
-  if(msg)$('smEMsg').textContent=msg;
+  if(msg){$('smEMsg').textContent=msg;if(kind==='ok'||kind==='win'||kind==='ng')window.FGMascot?.attach($('smEMsg'),kind==='ng'?'failure':'success','fg-mascot-enhance')}
   if(SEL){drawPlayer(kind);let priceLabel=$('smECardPrice');if(!priceLabel){priceLabel=document.createElement('div');priceLabel.id='smECardPrice';priceLabel.style.cssText='text-align:center;font-size:13px;margin:8px 0;color:inherit';card.after(priceLabel)}priceLabel.textContent=cur+'강 시세 '+(priceAt(cur)>0?fmtBP(priceAt(cur)):'-');}
   matShow();drawEv();ensureCurrent();
 }

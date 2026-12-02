@@ -1,5 +1,5 @@
 """Read-only smoke test of the deployed chat and feedback interface."""
-import base64, hashlib, json, os, ssl, time, urllib.request
+import base64, hashlib, json, os, ssl, time, urllib.request, urllib.error
 from http.client import HTTPSConnection
 
 HOST = "fifagosu.com"
@@ -90,7 +90,6 @@ def verify():
     fun = get("/fun/?fgverify=" + stamp)
     games = get("/assets/js/minigames.js?fgverify=" + stamp)
     assert "포인트 획득 기회!" in fun and "보유 포인트" in games
-    import urllib.error
     try:
         get("/api/community/points/history")
         raise AssertionError("Guest point history is accessible")

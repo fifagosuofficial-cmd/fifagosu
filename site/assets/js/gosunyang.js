@@ -182,15 +182,18 @@ function classify(d){
 // Original approved artwork, extracted without redrawing the character.
 // Fixed 300×210 tiles in a 4-column atlas. Use an expression or an approved full scene.
 const TILE_W=300,TILE_H=210,COLS=4,ART="/assets/mascot/gosunyang-art.webp?v=original-1";
-const tiles={pending:9,balanced:14,late:0,gate:2,attack:11,finish:12,bp:4,swap:1,cross:15,midfield:10,counter:16,possess:7,first:8,drama:13,wall:6,value:3,master:5,loading:9,error:10,success:13,failure:12,rise:13,fall:4,game:14,notice:6};
-let atlas=null,loaded=false;
-const ready=typeof Image==="undefined"?Promise.resolve(false):new Promise(resolve=>{atlas=new Image();atlas.onload=()=>{loaded=atlas.naturalWidth===1200&&atlas.naturalHeight===1050;resolve(loaded)};atlas.onerror=()=>resolve(false);atlas.src=ART});
-const isReady=()=>loaded;
+const tiles={pending:9,balanced:14,late:0,gate:2,attack:11,finish:12,bp:4,swap:1,cross:15,midfield:10,counter:16,possess:7,first:8,drama:13,wall:6,value:3,master:5,loading:9,error:10,success:13,failure:12,rise:13,fall:4,game:14,notice:6,comeback:13,hold:6,donate:0,draw:14,close:5,passfactory:16,passfail:10,through:16,longpass:15,physical:6,tiki:3,ace:3,ranklow:9,roller:12,hex:5};
+const newTiles=Object.fromEntries(["bombard","finish","off","assassin","longshot","cross","counter","attack","gate","wall","bus","keeper","header","tackle","cards","defweak"].map((k,i)=>[k,i]));
+// The newly illustrated attack/defence scenes are square and rendered without redrawing.
+// Existing original illustrated scenes/expressions are retained for the other types.
+let atlas=null,newAtlas=null,loaded=false,newLoaded=false;
+const ready=typeof Image==="undefined"?Promise.resolve(false):Promise.all([new Promise(resolve=>{atlas=new Image();atlas.onload=()=>{loaded=atlas.naturalWidth===1200&&atlas.naturalHeight===1050;resolve(loaded)};atlas.onerror=()=>resolve(false);atlas.src=ART}),new Promise(resolve=>{newAtlas=new Image();newAtlas.onload=()=>{newLoaded=newAtlas.naturalWidth===1200&&newAtlas.naturalHeight===1200;resolve(newLoaded)};newAtlas.onerror=()=>resolve(false);newAtlas.src="/assets/mascot/gosunyang-health-scenes.webp?v=health2"})]).then(([original,extra])=>original&&extra);
+const isReady=()=>loaded&&newLoaded;
 function scene(c,id,x=0,y=0,w=300,h=210){
  if(!loaded||!atlas)return false;
- const tile=tiles[id]??tiles.balanced,sw=TILE_W,sh=TILE_H,sx=(tile%COLS)*sw,sy=Math.floor(tile/COLS)*sh;
+ const useNew=newLoaded&&Object.prototype.hasOwnProperty.call(newTiles,id),src=useNew?newAtlas:atlas,tile=useNew?newTiles[id]:(tiles[id]??tiles.balanced),sw=300,sh=useNew?300:210,sx=(tile%COLS)*sw,sy=Math.floor(tile/COLS)*sh;
  const scale=Math.min(w/sw,h/sh),dw=sw*scale,dh=sh*scale;
- c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.fillStyle="#f4efe6";c.fillRect(x,y,w,h);c.drawImage(atlas,sx,sy,sw,sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore();return true;
+ c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.fillStyle="#f4efe6";c.fillRect(x,y,w,h);c.drawImage(src,sx,sy,sw,sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore();return true;
 }
 const cache=new Map();
 function image(id){if(!loaded||typeof document==="undefined")return "";if(!cache.has(id)){const c=document.createElement("canvas");c.width=TILE_W;c.height=TILE_H;const ctx=c.getContext("2d");if(!ctx||!scene(ctx,id))return "";cache.set(id,c.toDataURL("image/png"))}return cache.get(id)}
@@ -203,39 +206,48 @@ function attach(el,id,cls="fg-mascot-small"){
 }
 function draw(canvas,d){
  const c=canvas.getContext("2d");if(!c)throw Error("이미지 생성 미지원");
- canvas.width=1080;canvas.height=1440;
- const t=classify(d),fg="#213c32",muted="#62766a",base="#f5f1e6";
+ const W=1080,H=1660;canvas.width=W;canvas.height=H;
+ const t=classify(d),m=d.health||{},q=t.profile,fg="#213c32",muted="#64776b",base="#f5f1e6",green="#287553";
  function rect(x,y,w,h,color,r=18){c.fillStyle=color;c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fill()}
  function text(v,x,y,size,color=fg,weight=600,align="left",max=980){c.font=weight+" "+size+"px system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";c.fillStyle=color;c.textAlign=align;c.textBaseline="middle";let s=String(v??"—"),o=s;while(s.length>1&&c.measureText(s).width>max)s=s.slice(0,-1);c.fillText(s===o?s:s.slice(0,-1)+"…",x,y)}
- c.fillStyle=base;c.fillRect(0,0,1080,1440);rect(0,0,1080,120,"#153b30",0);
- if(d.logo?.complete&&d.logo.naturalWidth){const h=53;const w=Math.min(300,h*d.logo.naturalWidth/d.logo.naturalHeight);c.drawImage(d.logo,42,29,w,h)}else text("FIFAGOSU",42,55,35,"#e0d5a2",800);
- text("고수냥의 스쿼드 건강검진",1038,57,32,"#fff6df",800,"right");
- text(d.nickname||"구단주명 비공개",45,158,30,fg,800);text(d.mode+" · 최근 "+d.n+"경기",1035,158,25,muted,600,"right");
- // Typography stays separate from the illustration, so no face is hidden by labels.
- rect(44,195,992,445,"#fffdf7",20);rect(44,195,992,10,t.color,5);
- rect(557,225,452,385,"#f4efe6",18);
- c.save();c.beginPath();if(c.roundRect)c.roundRect(557,225,452,385,18);else c.rect(557,225,452,385);c.clip();scene(c,t.id,557,225,452,385);c.restore();
- text("나의 FC온라인 유형",76,258,25,t.color,800);
- text(t.name,76,329,48,fg,900,"left",459);
- c.fillStyle=t.color;c.fillRect(76,378,66,5);
- const words=("“"+t.quip+"”").split(" ");const wrapped=[];let part="";c.font="700 32px system-ui, 'Malgun Gothic', sans-serif";for(const word of words){const q=part?part+" "+word:word;if(part&&c.measureText(q).width>440){wrapped.push(part);part=word}else part=q}if(part)wrapped.push(part);
- wrapped.slice(0,4).forEach((v,i)=>text(v,76,417+i*46,32,fg,700,"left",450));
- text("FIFAGOSU · 경기 기록 기반",76,585,19,muted,650,"left",450);
- const line=n=>d.lines?.find(x=>x.name===n)?.value;
- const grade=v=>!finite(v)?"—":v>=90?"S":v>=80?"A":v>=70?"B":v>=60?"C":v>=45?"D":"F";
- const grades=[["공격 평가",line("공격")],["중원 평가",line("미드")],["수비 평가",line("수비")],["종합 평가",d.score]];
- grades.forEach(([n,v],i)=>{const x=44+i*252;rect(x,663,236,142,"#fffdf5",15);text(n,x+118,695,23,muted,700,"center");text(grade(v),x+118,752,55,!finite(v)?muted:v>=70?"#24754e":"#a55b38",900,"center");text(finite(v)?v+"점":"평가 보류",x+118,790,19,muted,500,"center")});
- text("검진 결과 · 특이사항",45,848,32,fg,850);
- rect(44,875,992,245,"#fffdf6",18);
- const facts=[["최근 승률",d.win+"% · "+d.record],["경기당 득점 / 실점",d.gf+" / "+d.ga+"골"],["진단 근거",t.evidence],["보강 우선 점검",d.review?.label||"판단 보류"]];
- facts.forEach(([n,v],i)=>{const y=910+i*57;text(n,67,y,24,muted,650);text(v,1012,y,25,fg,750,"right",650);if(i<3){c.fillStyle="#e2dfd3";c.fillRect(66,y+28,948,1)}});
- rect(44,1144,992,166,"#dce7d6",18);text("고수냥의 소견",70,1183,28,"#2b6246",850);text(t.tip,70,1234,30,fg,700,"left",940);text(t.id==="bp"||t.id==="value"?"변경 전후 각 10경기 · 같은 날 수집 시세 환산 · 실제 지출 아님":"예능형 별명 · 실제 기록 기반 · 선수 교체 확정 아님",70,1283,20,muted,550,"left",940);
- text("FIFAGOSU.COM",45,1371,39,"#235347",900);text("내 스쿼드도 검진받기",1034,1371,25,muted,700,"right");
- text(d.coverage||"",45,1331,19,muted,500,"left",970);
+ function wrap(v,x,y,size,max,lines,color=fg){c.font="700 "+size+"px system-ui, 'Malgun Gothic', sans-serif";let out=[],part="";for(const w of String(v).split(" ")){const a=part?part+" "+w:w;if(part&&c.measureText(a).width>max){out.push(part);part=w}else part=a}if(part)out.push(part);out.slice(0,lines).forEach((v,i)=>text(v,x,y+i*(size+12),size,color,700,"left",max))}
+ const rule=(x,y,w)=>{c.fillStyle="#e0dfd4";c.fillRect(x,y,w,1)};
+ c.fillStyle=base;c.fillRect(0,0,W,H);rect(0,0,W,104,"#153b30",0);
+ if(d.logo?.complete&&d.logo.naturalWidth){const h=50,w=Math.min(285,h*d.logo.naturalWidth/d.logo.naturalHeight);c.drawImage(d.logo,42,26,w,h)}else text("FIFAGOSU",42,52,33,"#e0d5a2",800);
+ text("스쿼드 건강검진",1036,52,35,"#fff6df",850,"right");
+ text(d.nickname||"구단주명 비공개",44,142,27,fg,750,"left",520);text(d.mode+" · 최근 "+d.n+"경기",1036,142,25,muted,600,"right",440);
+ rect(44,176,992,376,"#fffdf7",20);rect(44,176,992,8,t.color,4);
+ rect(642,194,376,340,"#f4efe6",15);c.save();c.beginPath();if(c.roundRect)c.roundRect(642,194,376,340,15);else c.rect(642,194,376,340);c.clip();scene(c,t.id,642,194,376,340);c.restore();
+ text("대표 유형",70,218,24,t.color,800);text(t.name,70,277,52,fg,900,"left",550);
+ wrap("“"+t.quip+"”",70,337,31,535,3);
+ text(t.evidence,70,466,23,muted,650,"left",545);text(t.id==="pending"||t.id==="balanced"?"유형 판정 보류":"적합도 "+t.score+"점 · 자체 지표",70,512,22,t.color,700,"left",550);
+ rect(44,572,992,104,"#173d31",16);
+ const summary=[["종합 검진",q.overall==null?"—":q.overall+"점"],["승률",d.win+"%"],["평균 득점",d.gf+"골"],["평균 실점",d.ga+"골"]];
+ summary.forEach(([label,v],i)=>{const xx=168+i*248;text(label,xx,599,22,"#c9dbcc",600,"center");text(v,xx,642,39,"#fff6dd",850,"center");if(i<3){c.fillStyle="#ffffff25";c.fillRect(xx+124,587,1,72)}});
+ rect(44,698,992,422,"#fffdf7",18);text("세부 평가",69,730,28,fg,850);text("평가 "+q.coverage+"/10 · "+q.basis,1009,730,20,muted,600,"right");
+ const axes=q.axes.slice(0,8),cx=278,cy=920,R=121;
+ const point=(i,r)=>[cx+Math.cos(-Math.PI/2+i*Math.PI/4)*r,cy+Math.sin(-Math.PI/2+i*Math.PI/4)*r];
+ function polygon(r,color){c.beginPath();for(let i=0;i<8;i++){const [x,y]=point(i,r);if(i)c.lineTo(x,y);else c.moveTo(x,y)}c.closePath();c.strokeStyle=color;c.lineWidth=1.5;c.stroke()}
+ for(const r of [30,60,90,121])polygon(r,"#d5ded1");
+ axes.forEach(([label,v],i)=>{const [x,y]=point(i,R);c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.strokeStyle="#d5ded1";c.stroke();const [lx,ly]=point(i,R+48);text(label,lx,ly,20,fg,650,"center",125);text(finite(v)?v:"—",lx,ly+25,22,finite(v)?green:muted,800,"center")});
+ // Missing scores are not plotted at zero or joined into a misleading complete shape.
+ if(axes.every(x=>finite(x[1]))){c.beginPath();axes.forEach(([_,v],i)=>{const [x,y]=point(i,R*v/100);if(i)c.lineTo(x,y);else c.moveTo(x,y)});c.closePath();c.fillStyle="#2e91663b";c.fill();c.strokeStyle=green;c.lineWidth=3;c.stroke()}
+ else{for(let i=0;i<8;i++){const next=(i+1)%8;if(finite(axes[i][1])&&finite(axes[next][1])){c.beginPath();c.moveTo(...point(i,R*axes[i][1]/100));c.lineTo(...point(next,R*axes[next][1]/100));c.strokeStyle=green;c.lineWidth=3;c.stroke()}}}
+ axes.forEach(([_,v],i)=>{if(!finite(v))return;const [x,y]=point(i,R*v/100);c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fillStyle=green;c.fill()});
+ q.axes.forEach(([label,v],i)=>{const yy=770+i*33;text(label,529,yy,22,fg,650);rect(680,yy-5,235,10,"#e5e8de",5);if(finite(v))rect(680,yy-5,235*v/100,10,v>=70?"#348361":v<45?"#b76a4b":"#9e974d",5);text(finite(v)?v+"점":"—",1008,yy,22,muted,700,"right")});
+ text("— : 비교 표본 또는 기록 부족",69,1090,19,muted,600);
+ rect(44,1140,992,180,"#fffdf7",16);text("추가 발견된 특징",69,1170,28,fg,850);
+ if(!t.secondary.length)text("추가로 두드러지는 유형 없음",69,1232,25,muted,600);
+ t.secondary.forEach((item,i)=>{const yy=1214+i*50;text(item.name,69,yy,25,item.color,800,"left",390);text(item.evidence,1007,yy,21,muted,650,"right",540)});
+ rect(44,1338,992,150,"#fffdf7",16);
+ const facts=[["스쿼드 MVP",d.best?.label||"평가 보류"],["우선 점검 선수",d.review?.label||"판단 보류"],["취약 시간대",d.worstTime||"판정 보류"],["천적 팀컬러",d.nemesis||"비교 표본 부족"]];
+ facts.forEach(([label,v],i)=>{const xx=69+(i%2)*482,yy=1371+Math.floor(i/2)*62;text(label,xx,yy,20,muted,650);text(v,xx,yy+26,25,fg,780,"left",455)});
+ rect(44,1506,992,103,"#dce7d6",15);text("고수냥의 소견",67,1531,23,green,850);wrap(t.tip,67,1566,24,945,2);
+ text("FIFAGOSU.COM",44,1630,31,"#235347",900);text("실제 기록 기반 · 자체 평가 · 인과관계 아님",1036,1630,20,muted,600,"right");
 }
 function boot(){
  const run=()=>{document.querySelectorAll(".mk-up > h2,.mk-up > h3").forEach(el=>attach(el,"rise"));document.querySelectorAll(".mk-down > h2,.mk-down > h3").forEach(el=>attach(el,"fall"));document.querySelectorAll(".fc-detail-prefix").forEach(el=>{if(el.textContent.trim()==="공지")attach(el,"notice")});document.querySelectorAll(".fc-mobile-notice,.fc-notice .fc-type").forEach(el=>attach(el,"notice"));const fun=document.querySelector(".arc-game-tab");if(fun)attach(fun,"game")};
  let queued=false;const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;run()})};run();if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&!n.classList?.contains("fg-mascot-art"))||[...r.removedNodes].some(n=>n.nodeType===1&&n.classList?.contains("fg-mascot-art"))))schedule()}).observe(document.body,{subtree:true,childList:true});document.addEventListener("fg:view",schedule);
 }
-const api={types,metrics,priceComparison,classify,scene,image,attach,draw,tiles,ready,isReady};if(typeof module!=="undefined"&&module.exports)module.exports=api;else{root.FGMascot=api;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot()}
+const api={types,metrics,priceComparison,classify,profile,scene,image,attach,draw,tiles,newTiles,ready,isReady};if(typeof module!=="undefined"&&module.exports)module.exports=api;else{root.FGMascot=api;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot()}
 })(typeof window!=="undefined"?window:globalThis);

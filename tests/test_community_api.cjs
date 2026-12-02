@@ -417,3 +417,21 @@ test("traffic v2 counts same-minute page visits separately, deduplicates event r
  assert.equal(day.visitors,1);assert.equal(day.views,3);assert.equal(day.entries,2);assert.equal(day.actions,1);assert.equal(r.data.sessions.n,2);assert.equal(r.data.sessions.seconds,20);assert.equal(r.data.sessions.bounced,1);assert.equal(r.data.features[0].label,"diag_ranker");
  assert.equal(sql.prepare("SELECT count(*) n FROM traffic_events_v2").get().n,5);sql.close();
 });
+
+
+test("login consent button responds to all three checks and permits retry after a failed request",async()=>{
+ const vm=require("node:vm"),src=fs.readFileSync(path.join(__dirname,"../site/assets/js/community.js"),"utf8");
+ const code=src.slice(src.indexOf("let signInBusy=false;"),src.indexOf('$("fcProfileForm").onsubmit'));
+ const nodes=Object.fromEntries(["fcAge","fcTerms","fcPrivacy","fcSignIn","fcSignInHint"].map(id=>[id,{checked:false,disabled:false,addEventListener(name,fn){this[name]=fn}}]));
+ let fails=true,requests=0,destination="";
+ const sandbox={$:id=>nodes[id],policy:"2026-11-v2",member:null,status:()=>{},window:{addEventListener(){}},location:{assign:u=>{destination=u}},act:f=>async()=>{try{await f()}catch{}},post:async(path,body)=>{assert.equal(path,"login");assert.ok(body.age&&body.terms&&body.privacy);requests++;if(fails)throw Error("temporary");return {url:"https://accounts.google.com/"}}};
+ vm.runInNewContext(code,sandbox);
+ assert.equal(nodes.fcSignIn.disabled,true);
+ for(const id of ["fcAge","fcTerms"]){nodes[id].checked=true;nodes[id].change();assert.equal(nodes.fcSignIn.disabled,true)}
+ nodes.fcPrivacy.checked=true;nodes.fcPrivacy.change();assert.equal(nodes.fcSignIn.disabled,false);
+ await nodes.fcSignIn.onclick();assert.equal(requests,1);assert.equal(nodes.fcSignIn.disabled,false);
+ nodes.fcTerms.checked=false;nodes.fcTerms.change();assert.equal(nodes.fcSignIn.disabled,true);
+ await nodes.fcSignIn.onclick();assert.equal(requests,1);
+ nodes.fcTerms.checked=true;nodes.fcTerms.change();fails=false;await nodes.fcSignIn.onclick();assert.equal(requests,2);assert.equal(destination,"https://accounts.google.com/");
+ assert.ok(src.includes('if(screen==="mypage"){if(!member||member.needsPolicy&&!member.suspended){$("fcLogin").hidden=false;syncSignIn()'));
+});

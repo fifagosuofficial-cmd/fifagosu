@@ -28,7 +28,17 @@ function profile(){document.dispatchEvent(new CustomEvent("fg:member",{detail:me
  if($("fcGiftOpen"))$("fcGiftOpen").hidden=$("fcPointHistory").hidden=!active||!member.nickname;
  if($("fcAdmin"))$("fcAdmin").hidden=!active||!member.admin||!member.nickname;
 }
-$("fcSignIn").onclick=act(async()=>{const body={age:$("fcAge").checked,terms:$("fcTerms").checked,privacy:$("fcPrivacy").checked,policy};if(member?.needsPolicy){await post("consent",body);location.reload();return}const j=await post("login",body);location.assign(j.url)});
+// Consent state is independent of the optional profile bootstrap.
+let signInBusy=false;
+function signInBody(){return {age:$("fcAge").checked,terms:$("fcTerms").checked,privacy:$("fcPrivacy").checked,policy}}
+function syncSignIn(){const b=signInBody(),ready=b.age&&b.terms&&b.privacy;$("fcSignIn").disabled=signInBusy||!ready;const hint=$("fcSignInHint");if(hint)hint.textContent=signInBusy?"Google 인증 연결 중…":ready?"필수 동의가 완료되었습니다.":"필수 동의 항목 3개를 모두 체크해 주세요."}
+for(const id of ["fcAge","fcTerms","fcPrivacy"])$(id).addEventListener("change",syncSignIn);
+syncSignIn();
+window.addEventListener("pageshow",()=>{signInBusy=false;syncSignIn()});
+$("fcSignIn").onclick=act(async()=>{const body=signInBody();if(signInBusy||!body.age||!body.terms||!body.privacy){syncSignIn();return}signInBusy=true;syncSignIn();status("");try{
+ if(member?.needsPolicy){await post("consent",body);location.reload();return}
+ const j=await post("login",body);if(typeof j.url!=="string")throw Error("Google 인증 주소를 받지 못했습니다. 다시 시도해 주세요.");location.assign(j.url);
+}catch(err){signInBusy=false;syncSignIn();throw err}});
 $("fcProfileForm").onsubmit=act(async e=>{await post("profile",form(e.target));location.reload()});
 $("fcLogout").onclick=act(async()=>{await post("logout",{});location.reload()});
 $("fcWithdraw").onclick=act(async()=>{if(prompt("탈퇴하면 작성한 글·댓글 및 저장 정보가 삭제됩니다. 계속하려면 '탈퇴'를 입력하세요.")!=="탈퇴")return;await post("withdraw",{confirm:"탈퇴"});location.assign("/")});
@@ -285,5 +295,5 @@ if(screen==="admin"){
 }
 (async()=>{try{const meP=get("me"),initialId=screen==="board"?Number(query.get("id")):0,initialPost=initialId>0?get("post?id="+initialId).catch(error=>({error})):null;const j=await meP;member=j.member;profile();if(screen==="board"){if(initialId>0)await readPost(initialId,true,initialPost);else if(Number(query.get("edit"))>0)await openComposer(Number(query.get("edit")));else if(query.has("write")||query.get("compose")==="1")await openComposer();else{setBoardMode("list");await loadPosts()}}
  if(screen==="mypage"&&member?.nickname&&!member.suspended&&!member.needsPolicy)await loadMine();if(screen==="admin"){if(member?.admin&&member.nickname&&!member.suspended&&!member.needsPolicy)await loadAdmin();else status("관리자만 접근할 수 있습니다.",true)}
-}catch(e){if(e.unavailable){status("");}else status("회원 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",true);if(screen==="board"){["fcFind","fcPrev","fcNext","fcWrite","fcSearch"].forEach(k=>$(k).disabled=true);previewBoard();$("fcTabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(!b)return;category=b.dataset.tab;previewBoard()}}if(screen==="mypage"){ $("fcLogin").hidden=false;$("fcSignIn").disabled=true; $("fcMine").hidden=false;tabs($("fcMineTabs"),mineLabels,mineTab);$("fcMineTabs").querySelectorAll("button").forEach(b=>b.disabled=true);$("fcMineBody").textContent="회원 서비스 준비 중입니다."}if(screen==="admin"){$("fcAdmin").hidden=false;tabs($("fcAdminTabs"),adminLabels,adminTab);$("fcAdminTabs").querySelectorAll("button").forEach(b=>b.disabled=true);$("fcAdminBody").textContent="관리자 인증 서버 연결 전 화면입니다. 실제 회원 정보는 표시되지 않습니다."}}})();
+}catch(e){if(e.unavailable){status("");}else status("회원 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",true);if(screen==="board"){["fcFind","fcPrev","fcNext","fcWrite","fcSearch"].forEach(k=>$(k).disabled=true);previewBoard();$("fcTabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(!b)return;category=b.dataset.tab;previewBoard()}}if(screen==="mypage"){if(!member||member.needsPolicy&&!member.suspended){$("fcLogin").hidden=false;syncSignIn();status("회원 정보를 불러오지 못했습니다. 필수 동의 후 Google 로그인을 다시 시도해 주세요.",true)}else{$("fcLogin").hidden=true;status("회원 활동 정보를 불러오지 못했습니다. 다시 확인해 주세요.",true)}$("fcMine").hidden=!(member&&!member.needsPolicy&&!member.suspended);if(!$("fcMine").hidden){tabs($("fcMineTabs"),mineLabels,mineTab);$("fcMineTabs").querySelectorAll("button").forEach(b=>b.disabled=true);$("fcMineBody").textContent="회원 활동 정보를 불러오지 못했습니다."}}if(screen==="admin"){$("fcAdmin").hidden=false;tabs($("fcAdminTabs"),adminLabels,adminTab);$("fcAdminTabs").querySelectorAll("button").forEach(b=>b.disabled=true);$("fcAdminBody").textContent="관리자 인증 서버 연결 전 화면입니다. 실제 회원 정보는 표시되지 않습니다."}}})();
 })();

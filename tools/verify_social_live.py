@@ -49,6 +49,10 @@ def verify():
     assert '<details id="fcProfileSettings"' in my and '<details class="fc-my-contact">' in my
     assert '.fg-community[data-screen="mypage"] #fcMineTabs{display:grid' in mycss
     assert "fc-my-count" in myjs and "다음 등급까지" in myjs
+    assert 'id="fcSignIn" type="button" disabled' in my and "function syncSignIn()" in myjs
+    me = json.loads(get("/api/community/me"))
+    assert me.get("enabled") is True and me.get("member") is None, "Guest member API not ready"
+    print("Public consent controls and guest member API OK")
     print("Public compact mypage assets OK")
     board = get("/board/?fgverify=" + stamp)
     assert '<th scope="col">날짜</th><th scope="col">조회</th><th scope="col">추천</th>' in board

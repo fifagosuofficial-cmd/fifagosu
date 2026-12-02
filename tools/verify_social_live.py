@@ -115,6 +115,7 @@ def verify():
     print("Public points gift and member management assets OK")
     # Verify the real illustration bytes served by Cloudflare, not just source code.
     mascot_files = {
+        "gosunyang-cinematic-scenes.webp": "a5bf395c293929167a2aac6f6a60964068445aa457c129a8ef3d3a1318c85700",
         "gosunyang-health-scenes.webp": "a93478628e0120340a5b9a1a5c77d0a157ed935f1394777fa7513df3f6261cd3",
         "gosunyang-art.webp": "e80536c366ca41babb2809491504f6babb10449ea71122ab269672cbd6e8ee0f",
         "gosunyang-pixel.webp": "9bebdbee5744d14f4ba3f4597ce9227ac0e6af7c7c6a065c1d441306c673d36d",
@@ -128,7 +129,7 @@ def verify():
             assert hashlib.sha256(raw).hexdigest() == expected_sha, asset
         print("Public original mascot artwork checksum OK:", name, flush=True)
     mascot = get("/assets/js/gosunyang.js?fgverify=" + stamp)
-    assert "gosunyang-art.webp" in mascot and "gosunyang-health-scenes.webp" in mascot and "뚜렷한 유형 없음" in mascot and "function profile(" in mascot
+    assert "gosunyang-art.webp" in mascot and "gosunyang-health-scenes.webp" in mascot and "뚜렷한 유형 없음" in mascot and "function profile(" in mascot and "gosunyang-cinematic-scenes.webp" in mascot and "function heroScene(" in mascot
     assert "무림 수련형" not in mascot and "무공" not in mascot
     assert "gosunyang-pixel.webp" in games and "function person(" not in games
     assert "내 스쿼드 건강검진 결과 보기" in app and "FGMascot.ready" in app

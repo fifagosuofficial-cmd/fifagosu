@@ -113,6 +113,26 @@ def verify():
     except urllib.error.HTTPError as e:
         assert e.code == 401, e.code
     print("Public points gift and member management assets OK")
+    # Verify the real illustration bytes served by Cloudflare, not just source code.
+    mascot_files = {
+        "gosunyang-art.webp": "e80536c366ca41babb2809491504f6babb10449ea71122ab269672cbd6e8ee0f",
+        "gosunyang-pixel.webp": "9bebdbee5744d14f4ba3f4597ce9227ac0e6af7c7c6a065c1d441306c673d36d",
+    }
+    for name, expected_sha in mascot_files.items():
+        asset = "/assets/mascot/" + name + "?v=original-1"
+        with urllib.request.urlopen(request(asset, "image/webp"), timeout=20) as res:
+            raw = res.read()
+            assert res.headers.get_content_type() == "image/webp", asset
+            assert raw[:4] == b"RIFF" and raw[8:12] == b"WEBP", asset
+            assert hashlib.sha256(raw).hexdigest() == expected_sha, asset
+        print("Public original mascot artwork checksum OK:", name, flush=True)
+    mascot = get("/assets/js/gosunyang.js?fgverify=" + stamp)
+    assert "gosunyang-art.webp" in mascot and "뚜렷한 유형 없음" in mascot
+    assert "무림 수련형" not in mascot and "무공" not in mascot
+    assert "gosunyang-pixel.webp" in games and "function person(" not in games
+    assert "내 스쿼드 건강검진 결과 보기" in app and "FGMascot.ready" in app
+    assert "minigames.js?v=10" in fun
+    print("Public original mascot report and both game sprite assets OK", flush=True)
     try:
         ads = get("/ads.txt?fgverify=" + stamp)
         print("Public ads.txt publisher entry:", "present" if "google.com, pub-2025317658537963, DIRECT" in ads else "missing")

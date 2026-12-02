@@ -70,7 +70,7 @@ function scene(c,id,x=0,y=0,w=720,h=400){
  const ball=(x,y,r)=>{oval(x,y,r,r,"#fff8e9",ink,3);path(Array.from({length:5},(_,i)=>[x+Math.cos(i*1.257-1.57)*r*.43,y+Math.sin(i*1.257-1.57)*r*.43]),ink,null);for(let i=0;i<5;i++)line([[x+Math.cos(i*1.257-1.57)*r*.43,y+Math.sin(i*1.257-1.57)*r*.43],[x+Math.cos(i*1.257-1.57)*r*.92,y+Math.sin(i*1.257-1.57)*r*.92]],ink,2)};
  const coin=(x,y)=>{oval(x,y,22,22,"#edbf61","#805c2a",3);txt("BP",x,y,14,"#72501c")};
  const card=(x,y,a)=>{c.save();c.translate(x,y);c.rotate(a);box(-24,-38,48,76,"#d6b263",ink,7);oval(0,-13,11,12,"#655039",null);oval(0,15,16,17,"#655039",null);c.restore()};
- const arrow=(x,y,dir)=>{const k=dir==="up"?-1:1;path([[x-18,y+30*k],[x+18,y+30*k],[x+18,y-4*k],[x+33,y-4*k],[x,y-40*k],[x-33,y-4*k],[x-18,y-4*k]],dir==="up"?"#e5cd6f":"#a8caea",ink,3)};
+ const arrow=(x,y,dir)=>{const k=dir==="up"?1:-1;path([[x-18,y+30*k],[x+18,y+30*k],[x+18,y-4*k],[x+33,y-4*k],[x,y-40*k],[x-33,y-4*k],[x-18,y-4*k]],dir==="up"?"#e5cd6f":"#a8caea",ink,3)};
  // Layered illustrated pitch, stadium and paper-like texture.
  const grad=c.createLinearGradient(0,0,720,400);grad.addColorStop(0,color);grad.addColorStop(1,"#152f29");c.fillStyle=grad;c.fillRect(0,0,720,400);
  oval(565,78,68,68,"#f1dca5",null);oval(565,78,56,56,"#f9e8bc",null);
@@ -134,7 +134,7 @@ function scene(c,id,x=0,y=0,w=720,h=400){
  c.restore();
 }
 const cache=new Map();
-function image(id){if(typeof document==="undefined")return "";if(!cache.has(id)){const c=document.createElement("canvas");c.width=360;c.height=200;scene(c.getContext("2d"),id,0,0,360,200);cache.set(id,c.toDataURL("image/png"))}return cache.get(id)}
+function image(id){if(typeof document==="undefined")return "";if(!cache.has(id)){const c=document.createElement("canvas");c.width=360;c.height=200;const ctx=c.getContext("2d");if(!ctx)return "";scene(ctx,id,0,0,360,200);cache.set(id,c.toDataURL("image/png"))}return cache.get(id)}
 function attach(el,id,cls="fg-mascot-small"){if(!el)return;let img=el.querySelector(":scope > img.fg-mascot-art");if(!img){img=document.createElement("img");img.className="fg-mascot-art "+cls;img.alt="";img.decoding="async";el.prepend(img)}if(img.dataset.scene!==id){img.src=image(id);img.dataset.scene=id}}
 function draw(canvas,d){
  const c=canvas.getContext("2d");if(!c)throw Error("이미지 생성 미지원");
@@ -150,7 +150,7 @@ function draw(canvas,d){
  rect(65,214,950,82,"#17392de8",14);text(t.name,540,255,49,"#fff4d8",900,"center",920);
  rect(65,554,950,64,"#17392ded",12);text("“"+t.quip+"”",540,586,32,"#fff9e7",700,"center",910);
  const line=n=>d.lines?.find(x=>x.name===n)?.value;
- const grade=v=>!finite(v)?"—":v>=85?"A":v>=70?"B":v>=55?"C":"D";
+ const grade=v=>!finite(v)?"—":v>=90?"S":v>=80?"A":v>=70?"B":v>=60?"C":v>=45?"D":"F";
  const grades=[["공격 평가",line("공격")],["중원 평가",line("미드")],["수비 평가",line("수비")],["종합 평가",d.score]];
  grades.forEach(([n,v],i)=>{const x=44+i*252;rect(x,663,236,142,"#fffdf5",15);text(n,x+118,695,23,muted,700,"center");text(grade(v),x+118,752,55,!finite(v)?muted:v>=70?"#24754e":"#a55b38",900,"center");text(finite(v)?v+"점":"평가 보류",x+118,790,19,muted,500,"center")});
  text("검진 결과 · 특이사항",45,848,32,fg,850);
@@ -162,8 +162,8 @@ function draw(canvas,d){
  text(d.coverage||"",45,1331,19,muted,500,"left",970);
 }
 function boot(){
- const run=()=>{document.querySelectorAll(".mk-up > h2,.mk-up > h3").forEach(el=>attach(el,"rise"));document.querySelectorAll(".mk-down > h2,.mk-down > h3").forEach(el=>attach(el,"fall"));document.querySelectorAll(".fc-detail-prefix").forEach(el=>{if(el.textContent.trim()==="공지")attach(el,"notice")});document.querySelectorAll(".fc-mobile-notice").forEach(el=>attach(el,"notice"));const fun=document.querySelector(".arc-game-tab");if(fun)attach(fun,"game")};
- let queued=false;const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;run()})};run();if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&!n.classList?.contains("fg-mascot-art"))))schedule()}).observe(document.body,{subtree:true,childList:true});document.addEventListener("fg:view",schedule);
+ const run=()=>{document.querySelectorAll(".mk-up > h2,.mk-up > h3").forEach(el=>attach(el,"rise"));document.querySelectorAll(".mk-down > h2,.mk-down > h3").forEach(el=>attach(el,"fall"));document.querySelectorAll(".fc-detail-prefix").forEach(el=>{if(el.textContent.trim()==="공지")attach(el,"notice")});document.querySelectorAll(".fc-mobile-notice,.fc-notice .fc-type").forEach(el=>attach(el,"notice"));const fun=document.querySelector(".arc-game-tab");if(fun)attach(fun,"game")};
+ let queued=false;const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;run()})};run();if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&!n.classList?.contains("fg-mascot-art"))||[...r.removedNodes].some(n=>n.nodeType===1&&n.classList?.contains("fg-mascot-art"))))schedule()}).observe(document.body,{subtree:true,childList:true});document.addEventListener("fg:view",schedule);
 }
 const api={types,metrics,classify,scene,image,attach,draw};if(typeof module!=="undefined"&&module.exports)module.exports=api;else{root.FGMascot=api;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot()}
 })(typeof window!=="undefined"?window:globalThis);

@@ -11,12 +11,26 @@ const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
 function poly(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(Math.round(x),Math.round(y)):c.moveTo(Math.round(x),Math.round(y)));c.closePath();c.fill()}
 function pixelBall(c,x,y,size=4){x=Math.round(x);y=Math.round(y);const d=size;rect(c,x-d,y-d+1,d*2+1,d*2-1,"#17252d");rect(c,x-d+1,y-d,d*2-1,d*2+1,"#17252d");rect(c,x-d+1,y-d+1,d*2-1,d*2-1,"#fff8e8");rect(c,x-1,y-1,3,3,"#263945");rect(c,x-d+1,y,2,2,"#65757e");rect(c,x+1,y-d+1,2,2,"#263945")}
+// Pixel version of the official white cat, straw hat and green martial-arts cloak.
+function catHead(c,x,y,size,back=false){
+ c.save();c.translate(Math.round(x),Math.round(y));c.scale(size/24,size/24);
+ const dark="#202d2b",fur="#fff3e3",straw="#d7b36d";
+ poly(c,[[-10,7],[-11,-4],[-4,1],[4,1],[11,-4],[10,7]],dark);
+ poly(c,[[-8,4],[-9,-2],[-4,2],[4,2],[9,-2],[8,4]],fur);
+ rect(c,-10,4,20,12,dark);rect(c,-9,5,18,10,fur);rect(c,-7,15,14,2,fur);
+ poly(c,[[-16,5],[-11,1],[-2,-5],[2,-5],[11,1],[16,5],[13,8],[-13,8]],dark);
+ poly(c,[[-14,5],[-9,2],[-1,-3],[1,-3],[9,2],[14,5],[12,6],[-12,6]],straw);
+ rect(c,-10,4,20,1,"#f0d493");rect(c,-7,1,1,4,"#9c783f");rect(c,6,1,1,4,"#9c783f");rect(c,0,-2,1,6,"#9c783f");
+ if(!back){rect(c,-5,10,3,2,dark);rect(c,3,10,3,2,dark);rect(c,-1,12,2,1,"#b57572");rect(c,7,10,1,4,"#b17868");rect(c,6,11,3,1,"#b17868")}
+ rect(c,-8,16,16,3,"#275347");c.restore()
+}
 function person(c,x,y,{scale=1,shirt="#ee5364",back=false,kick=0,keeper=false,dive=0,articulated=false}={}){
  c.save();c.translate(Math.round(x),Math.round(y));c.scale(scale,scale);
  if(dive){c.rotate(dive*.98);c.translate(dive*5,-4)}
  const dark="#20283c",skin="#e6a76e",light="#ffd29a",hair="#443044",shorts=keeper?"#293c38":"#f5f1e6",trim=keeper?"#ffd15e":"#a82f4c";
  rect(c,-6,-25,12,11,dark);rect(c,-5,-24,10,10,skin);rect(c,-5,-25,10,4,hair);rect(c,-6,-23,3,5,hair);rect(c,3,-23,2,4,hair);rect(c,-4,-20,8,3,back?skin:light);
  if(!back){rect(c,-3,-20,2,2,dark);rect(c,2,-20,2,2,dark)}
+ if(!keeper){catHead(c,0,-26,15,back);shirt="#275347"}
  rect(c,-3,-15,6,3,skin);rect(c,-9,-13,18,12,dark);rect(c,-8,-12,16,10,shirt);rect(c,-8,-12,16,2,trim);rect(c,-6,-9,12,6,shirt);
  if(back){rect(c,-2,-10,4,5,"#fff5da");rect(c,-1,-9,2,3,shirt)}
  if(!articulated){const arm=keeper?12:8;rect(c,-arm,-11,4,8,dark);rect(c,-arm+1,-10,3,6,shirt);rect(c,-arm,-5,3,4,keeper?"#fdf5de":skin);rect(c,arm-4,-11,4,8,dark);rect(c,arm-3,-10,3,6,shirt);rect(c,arm-3,-5,3,4,keeper?"#fdf5de":skin);}
@@ -55,7 +69,7 @@ function penaltyFrame(c,t=0,shot=null,keeper=null,scored=null){
  for(const sign of [-1,1]){
  const hip=sign*4,knee=hip+sign*stride*5+(sign===1?swing*6:0),foot=knee+sign*stride*3+(sign===1?swing*9:0),fy=13-(sign===1?swing*10:Math.max(0,stride*sign)*3);
  pixelLimb(c,hip,3,knee,8,5,"#20283c");pixelLimb(c,hip,3,knee,8,3,"#f5f1e6");pixelLimb(c,knee,8,foot,fy,4,"#e6a76e");rect(c,foot-2,fy,6,3,"#20283c");
- pixelLimb(c,sign*7,-10,sign*(10+Math.abs(stride)*3),-4+sign*stride*4,4,"#ee5364");
+ pixelLimb(c,sign*7,-10,sign*(10+Math.abs(stride)*3),-4+sign*stride*4,4,"#275347");
  }
  c.restore();
  const end=shot===null?128:99+29*shot;
@@ -95,7 +109,7 @@ function liftPose(elapsed,q,combo,pose="normal",pressed=q.direction){
 }
 function liftPlayer(c,x,walk,anticip,kick,dir){
  const px=Math.round(x),bob=Math.round(Math.abs(walk)*3),bend=Math.round(anticip*(1-kick)*3),hipY=105+bend-bob,lean=Math.round(dir*(kick*3+anticip*2+walk*2)),bodyX=px+lean,bodyY=hipY-19;
- const dark="#1a2738",skin="#e8ab75",highlight="#ffdbac",hair="#553541",shirt="#6db8ec",shirtDark="#3975bd",shorts="#e9f1f8",sock="#4085c9",boot="#223242";
+ const dark="#1a2738",skin="#f4e6d4",highlight="#fff8e8",hair="#553541",shirt="#397b5b",shirtDark="#245246",shorts="#e9f1e3",sock="#477a5f",boot="#223242";
  const shoulderY=bodyY+3,headY=bodyY-18,shadowX=px-16;
  rect(c,shadowX,132,33,3,"#286a45");rect(c,shadowX+4,131,25,1,"#286a45");
  for(const side of [-1,1]){
@@ -104,7 +118,8 @@ function liftPlayer(c,x,walk,anticip,kick,dir){
  }
  rect(c,bodyX-11,headY,22,19,dark);rect(c,bodyX-9,headY+2,18,15,skin);rect(c,bodyX-9,headY+1,18,6,hair);rect(c,bodyX-11,headY+4,5,7,hair);rect(c,bodyX+7,headY+4,4,6,hair);rect(c,bodyX-7,headY+7,14,3,highlight);
  rect(c,bodyX-5,headY+10,3,3,dark);rect(c,bodyX+3,headY+10,3,3,dark);rect(c,bodyX-2,headY+15,4,1,"#975340");
- rect(c,bodyX-4,bodyY-2,8,4,skin);rect(c,bodyX-12,bodyY,24,19,dark);rect(c,bodyX-10,bodyY+2,20,15,shirt);rect(c,bodyX-10,bodyY+2,20,3,shirtDark);rect(c,bodyX-8,bodyY+6,3,10,"#91d5f4");rect(c,bodyX+4,bodyY+7,5,5,"#f7f2e2");rect(c,bodyX+5,bodyY+8,3,3,shirtDark);
+ catHead(c,bodyX,headY,22,false);
+ rect(c,bodyX-4,bodyY-2,8,4,skin);rect(c,bodyX-12,bodyY,24,19,dark);rect(c,bodyX-10,bodyY+2,20,15,shirt);rect(c,bodyX-10,bodyY+2,20,3,shirtDark);rect(c,bodyX-8,bodyY+6,3,10,"#90b497");rect(c,bodyX-3,bodyY+3,6,6,"#d6b66c");rect(c,bodyX-1,bodyY+5,2,2,dark);rect(c,bodyX-1,bodyY+9,2,5,"#b84f42");
  for(const side of [-1,1]){
   const sx=px+side*6,sy=hipY,active=side===dir?kick:0;
   const stride=Math.round(walk*side*8),ax=px+side*9+stride*(1-active)+side*12*active,ay=126-15*active-Math.max(0,Math.round(walk*side*5))*(1-active);

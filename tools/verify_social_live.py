@@ -54,6 +54,14 @@ def verify():
     assert me.get("enabled") is True and me.get("member") is None, "Guest member API not ready"
     print("Public consent controls and guest member API OK")
     print("Public compact mypage assets OK")
+    home = get("/?fgverify=" + stamp)
+    assert "let promptEvent=null,installed=false,busy=false;" in home
+    manifest = json.loads(get("/assets/manifest.webmanifest"))
+    assert manifest.get("display") == "standalone"
+    for icon in manifest["icons"]:
+        with urllib.request.urlopen("https://" + HOST + icon["src"], timeout=15) as res:
+            assert res.headers.get_content_type() == "image/png" and res.read(8) == bytes.fromhex("89504e470d0a1a0a")
+    print("Public install controls, manifest and icons OK")
     board = get("/board/?fgverify=" + stamp)
     assert '<th scope="col">날짜</th><th scope="col">조회</th><th scope="col">추천</th>' in board
     assert ".fc-board-table .fc-col-views{width:32px}" in mycss

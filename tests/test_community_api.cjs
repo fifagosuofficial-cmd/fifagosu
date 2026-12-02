@@ -435,3 +435,14 @@ test("login consent button responds to all three checks and permits retry after 
  nodes.fcTerms.checked=true;nodes.fcTerms.change();fails=false;await nodes.fcSignIn.onclick();assert.equal(requests,2);assert.equal(destination,"https://accounts.google.com/");
  assert.ok(src.includes('if(screen==="mypage"){if(!member||member.needsPolicy&&!member.suspended){$("fcLogin").hidden=false;syncSignIn()'));
 });
+
+
+test("install controls stay accessible on desktop without native prompt and hide in standalone",async()=>{
+ const vm=require("node:vm"),src=fs.readFileSync(path.join(__dirname,"../site/templates/base.html"),"utf8");
+ const start=src.indexOf("let promptEvent=null,installed=false,busy=false;"),code=src.slice(start,src.indexOf("})();",start));
+ const buttons=[{hidden:true,addEventListener(k,fn){this[k]=fn}},{hidden:true,addEventListener(k,fn){this[k]=fn}}],events={},mode={matches:false,addEventListener(k,fn){this[k]=fn}},help={},dialog={open:false,showModal(){this.open=true}};
+ vm.runInNewContext("(()=>{"+code+"})();",{navigator:{userAgent:"Chrome/130 Safari/537.36",platform:"Win32"},matchMedia:()=>mode,document:{querySelectorAll:()=>buttons,getElementById:id=>id==="fgInstallHelp"?help:dialog},window:{addEventListener:(k,fn)=>events[k]=fn}});
+ assert.equal(buttons[0].hidden,false);await buttons[0].click();assert.ok(dialog.open);assert.match(help.textContent,/Chrome/);
+ let prompted=false;events.beforeinstallprompt({preventDefault(){},async prompt(){prompted=true},userChoice:Promise.resolve({outcome:"accepted"})});await buttons[0].click();assert.ok(prompted);assert.equal(buttons[0].hidden,true);
+ mode.matches=true;mode.change();assert.equal(buttons[1].hidden,true);
+});

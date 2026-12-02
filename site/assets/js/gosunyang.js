@@ -105,12 +105,12 @@ function profile(d){
  const scale=(v,a,b)=>finite(v)?clamp((v-a)/(b-a)*100):null;
  const weighted=xs=>{const good=xs.filter(x=>finite(x[0]));return good.length>=2?Math.round(good.reduce((a,x)=>a+x[0]*x[1],0)/good.reduce((a,x)=>a+x[1],0)):null};
  const timing=m.timingN>=10&&m.timingN>=m.n*.8;
- const v=m.valueChange,rank=d.ranker;
+ const v=m.valueChange,rank=d.ranker,shot=m.shN>=10&&m.shN>=m.n*.8&&m.shots>=60,poss=m.posN>=10&&m.posN>=m.n*.8;
  const axes=[
  ["공격력",weighted([[refScore("goals",m.gf,1,scale(m.gf,.3,dm?3.6:4)),55],[refScore("shots",m.shotsPer,1,scale(m.shotsPer,2,dm?15:16)),25],[refScore("on_target",m.onTarget,1,scale(m.onTarget,.25,.8)),20]])],
- ["골 결정력",weighted([[refScore("finish",m.finish,1,scale(m.finish,.04,dm?.33:.36)),60],[scale(m.onFinish,.1,.65),40]])],
+ ["골 결정력",weighted([[shot?refScore("finish",m.finish,1,scale(m.finish,.04,dm?.33:.36)):null,60],[scale(m.onFinish,.1,.65),40]])],
  ["수비력",weighted([[refScore("against",m.ga,-1,scale(m.ga,dm?4:4.5,.2)),50],[scale(m.clean,0,.7),20],[refScore("tackle",m.tackleRate,1,scale(m.tackleRate,.25,.9)),15],[refScore("block",m.blockRate,1,scale(m.blockRate,.25,.9)),15]])],
- ["중원 장악",weighted([[scale(m.pos,35,65),25],[refScore("pass",m.passRate,1,scale(m.passRate,.55,.96)),40],[scale(m.duelRate,.3,.8),20],[finite(line("미드"))?line("미드"):null,15]])],
+ ["중원 장악",weighted([[poss?scale(m.pos,35,65):null,25],[refScore("pass",m.passRate,1,scale(m.passRate,.55,.96)),40],[scale(m.duelRate,.3,.8),20],[finite(line("미드"))?line("미드"):null,15]])],
  ["공격 전개",weighted([[refScore("through",m.throughRate,1,scale(m.throughRate,.25,.85)),35],[scale(m.throughPer,0,8),25],[refScore("pass",m.passRate,1,scale(m.passRate,.55,.95)),20],[refScore("shots",m.shotsPer,1,scale(m.shotsPer,2,15)),20]])],
  ["경기 운영",timing?weighted([[m.leadN>=5?scale(m.leadWin,.2,1):null,45],[m.leadAnyN>=5?scale(m.leadLoss,.7,0):null,35],[m.closeN>=5?scale(m.closeWin,.1,.9):null,20]]):null],
  ["뒷심",timing&&m.against>=5?weighted([[scale(m.lateAgainst/m.against,.6,.05),55],[m.forGoals>=5?scale(m.lateFor/m.forGoals,.03,.4):null,20],[m.trailN>=5?scale(m.comebackWin,0,.65):null,25]]):null],
@@ -118,6 +118,7 @@ function profile(d){
  ["선수 활용",rank?.n>=3&&finite(rank.score)?Math.round(clamp(rank.score)):null],
  ["스쿼드 효율",v&&[v.ratio,v.beforeWin,v.afterWin].every(finite)?Math.round(clamp(65+(v.afterWin-v.beforeWin)*100-(v.ratio-1)*22)):null]
  ];
+ if(!finite(m.n)||m.n<10)return {axes:axes.map(x=>[x[0],null]),overall:null,coverage:0,basis:"유효 경기 부족"};
  const rated=axes.map(x=>x[1]).filter(finite);
  return {axes,overall:rated.length>=6?Math.round(mean(rated)):null,coverage:rated.length,basis:Object.values(r).some(x=>x?.n>=30&&finite(x.avg)&&x.avg>0)?"동일 등급 수집 표본 + 자체 기준":"모드별 자체 기준"};
 }
@@ -225,17 +226,17 @@ function draw(canvas,d){
  const summary=[["종합 검진",q.overall==null?"—":q.overall+"점"],["승률",d.win+"%"],["평균 득점",d.gf+"골"],["평균 실점",d.ga+"골"]];
  summary.forEach(([label,v],i)=>{const xx=168+i*248;text(label,xx,599,22,"#c9dbcc",600,"center");text(v,xx,642,39,"#fff6dd",850,"center");if(i<3){c.fillStyle="#ffffff25";c.fillRect(xx+124,587,1,72)}});
  rect(44,698,992,422,"#fffdf7",18);text("세부 평가",69,730,28,fg,850);text("평가 "+q.coverage+"/10 · "+q.basis,1009,730,20,muted,600,"right");
- const axes=q.axes.slice(0,8),cx=278,cy=920,R=121;
+ const axes=q.axes.slice(0,8),cx=278,cy=913,R=100;
  const point=(i,r)=>[cx+Math.cos(-Math.PI/2+i*Math.PI/4)*r,cy+Math.sin(-Math.PI/2+i*Math.PI/4)*r];
  function polygon(r,color){c.beginPath();for(let i=0;i<8;i++){const [x,y]=point(i,r);if(i)c.lineTo(x,y);else c.moveTo(x,y)}c.closePath();c.strokeStyle=color;c.lineWidth=1.5;c.stroke()}
  for(const r of [30,60,90,121])polygon(r,"#d5ded1");
- axes.forEach(([label,v],i)=>{const [x,y]=point(i,R);c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.strokeStyle="#d5ded1";c.stroke();const [lx,ly]=point(i,R+48);text(label,lx,ly,20,fg,650,"center",125);text(finite(v)?v:"—",lx,ly+25,22,finite(v)?green:muted,800,"center")});
+ axes.forEach(([label,v],i)=>{const [x,y]=point(i,R);c.beginPath();c.moveTo(cx,cy);c.lineTo(x,y);c.strokeStyle="#d5ded1";c.stroke();const [lx,ly]=point(i,R+46);text(label,lx,ly,20,fg,650,"center",125);text(finite(v)?v:"—",lx,ly+25,22,finite(v)?green:muted,800,"center")});
  // Missing scores are not plotted at zero or joined into a misleading complete shape.
  if(axes.every(x=>finite(x[1]))){c.beginPath();axes.forEach(([_,v],i)=>{const [x,y]=point(i,R*v/100);if(i)c.lineTo(x,y);else c.moveTo(x,y)});c.closePath();c.fillStyle="#2e91663b";c.fill();c.strokeStyle=green;c.lineWidth=3;c.stroke()}
  else{for(let i=0;i<8;i++){const next=(i+1)%8;if(finite(axes[i][1])&&finite(axes[next][1])){c.beginPath();c.moveTo(...point(i,R*axes[i][1]/100));c.lineTo(...point(next,R*axes[next][1]/100));c.strokeStyle=green;c.lineWidth=3;c.stroke()}}}
  axes.forEach(([_,v],i)=>{if(!finite(v))return;const [x,y]=point(i,R*v/100);c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fillStyle=green;c.fill()});
  q.axes.forEach(([label,v],i)=>{const yy=770+i*33;text(label,529,yy,22,fg,650);rect(680,yy-5,235,10,"#e5e8de",5);if(finite(v))rect(680,yy-5,235*v/100,10,v>=70?"#348361":v<45?"#b76a4b":"#9e974d",5);text(finite(v)?v+"점":"—",1008,yy,22,muted,700,"right")});
- text("— : 비교 표본 또는 기록 부족",69,1090,19,muted,600);
+ text("— : 비교 표본 또는 기록 부족",69,1101,19,muted,600);
  rect(44,1140,992,180,"#fffdf7",16);text("추가 발견된 특징",69,1170,28,fg,850);
  if(!t.secondary.length)text("추가로 두드러지는 유형 없음",69,1232,25,muted,600);
  t.secondary.forEach((item,i)=>{const yy=1214+i*50;text(item.name,69,yy,25,item.color,800,"left",390);text(item.evidence,1007,yy,21,muted,650,"right",540)});
@@ -243,7 +244,7 @@ function draw(canvas,d){
  const facts=[["스쿼드 MVP",d.best?.label||"평가 보류"],["우선 점검 선수",d.review?.label||"판단 보류"],["취약 시간대",d.worstTime||"판정 보류"],["천적 팀컬러",d.nemesis||"비교 표본 부족"]];
  facts.forEach(([label,v],i)=>{const xx=69+(i%2)*482,yy=1371+Math.floor(i/2)*62;text(label,xx,yy,20,muted,650);text(v,xx,yy+26,25,fg,780,"left",455)});
  rect(44,1506,992,103,"#dce7d6",15);text("고수냥의 소견",67,1531,23,green,850);wrap(t.tip,67,1566,24,945,2);
- text("FIFAGOSU.COM",44,1630,31,"#235347",900);text("실제 기록 기반 · 자체 평가 · 인과관계 아님",1036,1630,20,muted,600,"right");
+ text("FIFAGOSU.COM",44,1630,31,"#235347",900);text("선수 비교는 동일 카드·포지션 / 강화 구분 없음",1036,1630,19,muted,600,"right");
 }
 function boot(){
  const run=()=>{document.querySelectorAll(".mk-up > h2,.mk-up > h3").forEach(el=>attach(el,"rise"));document.querySelectorAll(".mk-down > h2,.mk-down > h3").forEach(el=>attach(el,"fall"));document.querySelectorAll(".fc-detail-prefix").forEach(el=>{if(el.textContent.trim()==="공지")attach(el,"notice")});document.querySelectorAll(".fc-mobile-notice,.fc-notice .fc-type").forEach(el=>attach(el,"notice"));const fun=document.querySelector(".arc-game-tab");if(fun)attach(fun,"game")};

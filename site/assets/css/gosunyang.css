@@ -18,3 +18,16 @@
 @media(prefers-reduced-motion:reduce){.fg-health-cta{transition:none}}
 
 .fc-notice .fc-type .fg-mascot-small{width:24px;height:14px;margin-right:2px;border-radius:3px}
+
+/* Use actual cropped illustration tiles without stretching or exposing unused atlas cells. */
+.fg-mascot-art[hidden]{display:none!important}
+.fg-mascot-art{object-fit:contain;background:#f4efe6}
+.fg-mascot-loading{width:132px;height:93px}
+.fg-mascot-cta-art{width:80px;height:56px;border-radius:8px}
+.fg-mascot-enhance,.fg-mascot-message{width:88px;height:62px}
+.fg-mascot-small{width:49px;height:34px}
+.fc-mobile-notice .fg-mascot-small,.fc-detail-prefix .fg-mascot-small,.fc-notice .fc-type .fg-mascot-small{width:28px;height:20px}
+.arcade .arc-tile[data-game="penalty"] .arc-emoji,.arcade .arc-tile[data-game="lifting"] .arc-emoji{display:block;width:68px;height:68px;background-image:url("/assets/mascot/gosunyang-pixel.webp?v=original-1");background-size:400% 300%;background-repeat:no-repeat;font-size:0;image-rendering:pixelated;margin:0 auto 4px}
+.arcade .arc-tile[data-game="penalty"] .arc-emoji{background-position:66.6667% 50%}
+.arcade .arc-tile[data-game="lifting"] .arc-emoji{background-position:100% 50%}
+@media(max-width:480px){.fg-mascot-cta-art{width:66px;height:46px}.fg-mascot-small{width:42px;height:29px}}

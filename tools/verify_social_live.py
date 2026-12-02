@@ -3,9 +3,14 @@ import base64, hashlib, json, os, ssl, time, urllib.request, urllib.error
 from http.client import HTTPSConnection
 
 HOST = "fifagosu.com"
+def request(path, accept="*/*"):
+    return urllib.request.Request("https://" + HOST + path, headers={
+        "User-Agent":"FIFAGOSU-deploy-smoke/1.0", "Cache-Control":"no-cache",
+        "Accept":accept
+    })
+
 def get(path):
-    req = urllib.request.Request("https://" + HOST + path, headers={"User-Agent":"FIFAGOSU-deploy-smoke/1.0","Cache-Control":"no-cache"})
-    with urllib.request.urlopen(req, timeout=15) as res:
+    with urllib.request.urlopen(request(path), timeout=15) as res:
         return res.read().decode("utf-8")
 def verify():
     stamp = str(time.time_ns())
@@ -61,9 +66,21 @@ def verify():
     assert "self.clients.claim()" in get("/sw.js?fgverify=" + stamp), "Root service worker unavailable"
     manifest = json.loads(get("/assets/manifest.webmanifest"))
     assert manifest.get("display") == "standalone"
+    from struct import unpack
     for icon in manifest["icons"]:
-        with urllib.request.urlopen("https://" + HOST + icon["src"], timeout=15) as res:
-            assert res.headers.get_content_type() == "image/png" and res.read(8) == bytes.fromhex("89504e470d0a1a0a")
+        path = icon["src"]
+        print("Checking PWA icon:", path, flush=True)
+        # Use the same known-working request headers as the HTML and API checks.
+        # Validate the actual manifest URL (no bypass or skipped failures).
+        try:
+            with urllib.request.urlopen(request(path, "image/png,image/*;q=0.9,*/*;q=0.8"), timeout=15) as res:
+                raw = res.read(24)
+                assert res.headers.get_content_type() == "image/png", (path, res.headers.get_content_type())
+                assert len(raw) == 24 and raw[:8] == bytes.fromhex("89504e470d0a1a0a") and raw[12:16] == b"IHDR", path
+                assert unpack(">II", raw[16:24]) == tuple(map(int, icon["sizes"].split("x"))), path
+                print("Public PWA icon OK:", path, icon["sizes"], flush=True)
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"PWA icon {path}: HTTP {e.code}, content-type={e.headers.get('Content-Type')}, cf-ray={e.headers.get('CF-Ray')}") from e
     print("Public install controls, manifest and icons OK")
     board = get("/board/?fgverify=" + stamp)
     assert '<th scope="col">날짜</th><th scope="col">조회</th><th scope="col">추천</th>' in board

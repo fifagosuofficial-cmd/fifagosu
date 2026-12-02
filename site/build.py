@@ -573,6 +573,17 @@ def main(argv=None):
     # Generate raster compatibility icons and share images from the approved logo.
     import runpy
     runpy.run_path(str(SITE / 'brand_assets.py'))['generate'](out / 'site/brand')
+    # Dedicated public PWA assets, independent of the historical brand directory.
+    pwa_dir = out / "assets" / "pwa"
+    pwa_dir.mkdir(parents=True, exist_ok=True)
+    from PIL import Image
+    for size in (192, 512):
+        target = pwa_dir / f"icon-{size}.png"
+        shutil.copyfile(out / "site" / "brand" / f"icon-{size}-v2.png", target)
+        with Image.open(target) as icon:
+            assert icon.format == "PNG" and icon.size == (size, size), target
+            icon.verify()
+
 
     # 정적 파일이 바뀌면 브라우저 캐시를 새로 받게 하는 버전 값
     h = hashlib.sha1()

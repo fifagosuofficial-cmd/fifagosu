@@ -16,3 +16,5 @@
 .arc-game-tab .fg-mascot-small{width:36px;height:20px;margin-right:4px}
 @media(max-width:480px){.fg-health-cta{padding:8px!important;gap:8px}.fg-mascot-cta-art{width:68px;height:40px}.fg-health-copy strong{font-size:13px}.fg-health-copy small{font-size:10px}.fg-health-arrow{font-size:24px}.fg-mascot-small{width:45px;height:25px}}
 @media(prefers-reduced-motion:reduce){.fg-health-cta{transition:none}}
+
+.fc-notice .fc-type .fg-mascot-small{width:24px;height:14px;margin-right:2px;border-radius:3px}

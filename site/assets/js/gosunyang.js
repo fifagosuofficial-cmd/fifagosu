@@ -23,7 +23,16 @@ const types={
  master:["진짜 피파고수형","허허, 이 정도면 내가 배워야겠군.","좋은 경기 패턴을 유지하고 꾸준히 복기하세요.","#987431"],
  loading:["분석 중","","","#47795d"],error:["검색 오류","","","#795a52"],success:["강화 성공","","","#a77a34"],failure:["강화 실패","","","#68536b"],rise:["시세 급등","","","#388263"],fall:["시세 급락","","","#5d729b"],game:["킥킥","","","#527d4a"],notice:["운영자 공지","","","#837044"]
 };
-function metrics(matches,changes){
+function priceComparison(changes,prices){
+ // Compare exactly ten normal matches on each side using the same price snapshot,
+ // never treat squad value as actual purchases or cash expenditure.
+ const by=new Map((prices||[]).filter(p=>Number.isSafeInteger(p.price)&&p.price>0&&Number.isSafeInteger(+p.spId)&&Number.isInteger(+p.grade)&&/^\d{4}-\d{2}-\d{2}/.test(p.priceAt||"")).map(p=>[p.spId+":"+p.grade,{price:p.price,day:p.priceAt.slice(0,10)}]));
+ const priced=ps=>{if(ps?.length!==11)return null;const values=ps.map(p=>by.get(p.spId+":"+p.spGrade));if(values.some(v=>!v)||new Set(values.map(v=>v.day)).size!==1)return null;const total=values.reduce((n,v)=>n+v.price,0);return Number.isSafeInteger(total)?{total,day:values[0].day}:null};
+ const win=ms=>{const md=ms.map(m=>m.matchInfo?.[0]?.matchDetail);if(md.length!==10||md.some(d=>!["승","무","패"].includes(d?.matchResult)||(d.matchEndType!=null&&d.matchEndType!==0)))return null;return md.filter(d=>d.matchResult==="승").length/10};
+ for(const e of changes||[]){if(e.before?.matches?.length<10||e.after?.matches?.length<10)continue;const a=priced(e.before?.ps),b=priced(e.after?.ps);if(!a||!b||a.day!==b.day||a.total===b.total)continue;const wa=win(e.before.matches.slice(-10)),wb=win(e.after.matches.slice(0,10));if(wa==null||wb==null)continue;return {ratio:b.total/a.total,beforeWin:wa,afterWin:wb,day:a.day}}
+ return null;
+}
+function metrics(matches,changes,prices=[]){
  const rows=(matches||[]).filter(m=>{const [s,o]=m.matchInfo||[];return ["승","무","패"].includes(s?.matchDetail?.matchResult)&&[s,o].every(x=>x&&(x.matchDetail?.matchEndType==null||x.matchDetail.matchEndType===0)&&Number.isInteger(x.shoot?.goalTotal)&&x.shoot.goalTotal>=0)});
  const sum=(xs,f)=>xs.reduce((n,x)=>n+f(x),0),n=rows.length;
  const sh=rows.filter(m=>{const s=m.matchInfo[0].shoot;return finite(s.shootTotal)&&s.shootTotal>=s.goalTotal&&s.shootTotal>=0});
@@ -33,8 +42,8 @@ function metrics(matches,changes){
  const cr=rows.filter(m=>{const p=m.matchInfo[0].pass;return finite(p?.crossTry)&&p.crossTry>=0&&finite(p.passTry)&&p.passTry>=p.crossTry&&p.passTry>0});
  const cross=sum(cr,m=>m.matchInfo[0].pass.crossTry),passes=sum(cr,m=>m.matchInfo[0].pass.passTry);
  const pos=rows.filter(m=>{const [s,o]=m.matchInfo;return [s,o].every(x=>finite(x.matchDetail?.possession)&&x.matchDetail.possession>=0&&x.matchDetail.possession<=100)&&Math.abs(s.matchDetail.possession+o.matchDetail.possession-100)<=2});
- const mids=rows.filter(m=>{const a=m.matchInfo[0].player;return Array.isArray(a)&&a.filter(p=>/^(CDM|RDM|LDM|CM|RCM|LCM|CAM|RAM|LAM|LM|RM)$/.test(p.pos)&&finite(p.status?.spRating)&&p.status.spRating>0).length>=2});
- return {n,win:n?sum(rows,m=>+(m.matchInfo[0].matchDetail.matchResult==="승"))/n:null,gf:n?sum(rows,m=>m.matchInfo[0].shoot.goalTotal)/n:null,ga:n?sum(rows,m=>m.matchInfo[1].shoot.goalTotal)/n:null,shN:sh.length,shots,finish:ratio(goals,shots),timingN:timing.length,against,forGoals,lateAgainst,lateFor,earlyFirst,crossN:cr.length,cross,passes,posN:pos.length,pos:pos.length?sum(pos,m=>m.matchInfo[0].matchDetail.possession)/pos.length:null,changes:(changes||[]).filter(e=>e.changes?.filter(v=>v.type==="선수 변경"||v.type==="시즌 변경").length>=2).length,midN:mids.length};
+ const mids=rows.filter(m=>{const a=m.matchInfo[0].player;return Array.isArray(a)&&a.filter(p=>/DM$|CM$|^LM$|^RM$/.test(p.pos)&&finite(p.status?.spRating)&&p.status.spRating>0).length>=2});
+ return {n,win:n?sum(rows,m=>+(m.matchInfo[0].matchDetail.matchResult==="승"))/n:null,gf:n?sum(rows,m=>m.matchInfo[0].shoot.goalTotal)/n:null,ga:n?sum(rows,m=>m.matchInfo[1].shoot.goalTotal)/n:null,shN:sh.length,shots,finish:ratio(goals,shots),timingN:timing.length,against,forGoals,lateAgainst,lateFor,earlyFirst,crossN:cr.length,cross,passes,posN:pos.length,pos:pos.length?sum(pos,m=>m.matchInfo[0].matchDetail.possession)/pos.length:null,changes:(changes||[]).filter(e=>e.changes?.filter(v=>v.type==="선수 변경"||v.type==="시즌 변경").length>=2).length,midN:mids.length,valueChange:priceComparison(changes,prices)};
 }
 function classify(d){
  const m=d.health||{}, style=d.style?.name, mid=d.lines?.find(x=>x.name==="미드")?.value, atk=d.lines?.find(x=>x.name==="공격")?.value,def=d.lines?.find(x=>x.name==="수비")?.value;
@@ -48,10 +57,13 @@ function classify(d){
  if(m.gf>=2.5&&m.ga>=2.2)return pick("attack","경기당 "+m.gf.toFixed(2)+"득점 / "+m.ga.toFixed(2)+"실점");
  if(m.ga>=2.7)return pick("gate","경기당 실점 "+m.ga.toFixed(2));
  if(m.shN>=10&&m.shN>=m.n*.8&&m.shots>=60&&m.finish!=null&&m.finish<=.11)return pick("finish","슈팅 "+m.shots+"회 · 득점 전환 "+pct(m.finish));
+ const v=m.valueChange;
+ if(v&&[v.ratio,v.beforeWin,v.afterWin].every(finite)&&m.n>=20){
+  const proof="동일 시세 환산 "+(v.ratio>=1?"+":"")+Math.round((v.ratio-1)*100)+"% · 승률 "+pct(v.beforeWin)+"→"+pct(v.afterWin);
+  if(v.ratio>=1.4&&v.beforeWin-v.afterWin>=.2-1e-9)return pick("bp",proof);
+  if(v.ratio<=.65&&v.afterWin-v.beforeWin>=.2-1e-9)return pick("value",proof);
+ }
  if(m.changes>=2&&m.n>=15)return pick("swap","안정된 스쿼드 변경 "+m.changes+"회");
- // Cost-performance labels are activated only when a verified comparable value benchmark is available.
- if(finite(m.valuePercentile)&&finite(m.resultPercentile)&&m.valuePercentile>=.8&&m.resultPercentile<=.3&&m.n>=20)return pick("bp","비교군 구단가치 상위 20% · 경기 성과 하위 30%");
- if(finite(m.valuePercentile)&&finite(m.resultPercentile)&&m.valuePercentile<=.4&&m.resultPercentile>=.75&&m.n>=20)return pick("value","비교군 구단가치 하위 40% · 경기 성과 상위 25%");
  if(timed&&m.forGoals>=10&&m.lateFor>=6&&m.lateFor/m.forGoals>=.4&&m.win>=.5)return pick("drama","75분 이후 득점 "+pct(m.lateFor/m.forGoals));
  if(m.crossN>=10&&m.crossN>=m.n*.8&&m.passes>=100&&m.cross/m.passes>=.16&&m.cross/m.crossN>=5)return pick("cross","경기당 크로스 "+(m.cross/m.crossN).toFixed(1)+"회");
  if(d.enriched&&m.midN>=10&&finite(mid)&&finite(atk)&&finite(def)&&mid<65&&Math.min(atk,def)-mid>=12)return pick("midfield","미드필더 평가 "+mid+"점 · 다른 라인보다 낮음");
@@ -157,7 +169,7 @@ function draw(canvas,d){
  rect(44,875,992,245,"#fffdf6",18);
  const facts=[["최근 승률",d.win+"% · "+d.record],["경기당 득점 / 실점",d.gf+" / "+d.ga+"골"],["진단 근거",t.evidence],["보강 우선 점검",d.review?.label||"판단 보류"]];
  facts.forEach(([n,v],i)=>{const y=910+i*57;text(n,67,y,24,muted,650);text(v,1012,y,25,fg,750,"right",650);if(i<3){c.fillStyle="#e2dfd3";c.fillRect(66,y+28,948,1)}});
- rect(44,1144,992,166,"#dce7d6",18);text("고수냥의 소견",70,1183,28,"#2b6246",850);text(t.tip,70,1234,30,fg,700,"left",940);text("예능형 별명 · 실제 기록 기반 · 선수 교체 확정 아님",70,1283,20,muted,550,"left",940);
+ rect(44,1144,992,166,"#dce7d6",18);text("고수냥의 소견",70,1183,28,"#2b6246",850);text(t.tip,70,1234,30,fg,700,"left",940);text(t.id==="bp"||t.id==="value"?"변경 전후 각 10경기 · 같은 날 수집 시세 환산 · 실제 지출 아님":"예능형 별명 · 실제 기록 기반 · 선수 교체 확정 아님",70,1283,20,muted,550,"left",940);
  text("FIFAGOSU.COM",45,1371,39,"#235347",900);text("내 스쿼드도 검진받기",1034,1371,25,muted,700,"right");
  text(d.coverage||"",45,1331,19,muted,500,"left",970);
 }
@@ -165,5 +177,5 @@ function boot(){
  const run=()=>{document.querySelectorAll(".mk-up > h2,.mk-up > h3").forEach(el=>attach(el,"rise"));document.querySelectorAll(".mk-down > h2,.mk-down > h3").forEach(el=>attach(el,"fall"));document.querySelectorAll(".fc-detail-prefix").forEach(el=>{if(el.textContent.trim()==="공지")attach(el,"notice")});document.querySelectorAll(".fc-mobile-notice,.fc-notice .fc-type").forEach(el=>attach(el,"notice"));const fun=document.querySelector(".arc-game-tab");if(fun)attach(fun,"game")};
  let queued=false;const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;run()})};run();if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&!n.classList?.contains("fg-mascot-art"))||[...r.removedNodes].some(n=>n.nodeType===1&&n.classList?.contains("fg-mascot-art"))))schedule()}).observe(document.body,{subtree:true,childList:true});document.addEventListener("fg:view",schedule);
 }
-const api={types,metrics,classify,scene,image,attach,draw};if(typeof module!=="undefined"&&module.exports)module.exports=api;else{root.FGMascot=api;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot()}
+const api={types,metrics,priceComparison,classify,scene,image,attach,draw};if(typeof module!=="undefined"&&module.exports)module.exports=api;else{root.FGMascot=api;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot()}
 })(typeof window!=="undefined"?window:globalThis);

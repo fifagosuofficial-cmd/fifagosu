@@ -23,6 +23,35 @@ const types={
  master:["진짜 피파고수형","이 정도면 제가 전적진단을 받아야겠네요.","좋은 경기 패턴을 유지하고 꾸준히 복기하세요.","#987431"],
  loading:["분석 중","","","#47795d"],error:["검색 오류","","","#795a52"],success:["강화 성공","","","#a77a34"],failure:["강화 실패","","","#68536b"],rise:["시세 급등","","","#388263"],fall:["시세 급락","","","#5d729b"],game:["킥킥","","","#527d4a"],notice:["운영자 공지","","","#837044"]
 };
+Object.assign(types,{
+ bombard:["골 폭격기","상대 골키퍼가 야근 수당을 청구하겠네요.","높은 득점력을 유지하면서 경기 운영도 챙기세요.","#b76b32"],
+ off:["유효슈팅 실종형","골대가 아니라 광고판과 계약하셨나요?","슈팅 각도와 유효슈팅 비율을 점검하세요.","#a65a47"],
+ assassin:["한 방의 암살자","슈팅은 적게, 골은 정확하게.","좋은 슈팅 기회를 만드는 패턴을 유지하세요.","#477f61"],
+ longshot:["중거리 중독형","페널티박스 안이 출입금지인가요?","중거리 외에도 박스 안 슈팅을 만들어 보세요.","#a47a3e"],
+ bus:["버스 주차 전문가","골문 앞에 버스 주차 완료.","수비 강점을 유지하되 공격 전환 기회도 챙기세요.","#496f88"],
+ keeper:["골키퍼 혹사형","골키퍼 혼자 근무시간이 두 배입니다.","상대의 유효슈팅 허용부터 줄여 보세요.","#836646"],
+ header:["헤딩 맛집","상대 공격수들이 공중볼 뷔페를 찾았습니다.","측면 크로스 차단과 공중볼 경합을 점검하세요.","#8b5a4b"],
+ tackle:["태클 난사형","공보다 잔디를 더 많이 걷어내는 중.","무리한 태클 대신 위치 선정과 차단을 우선하세요.","#8c584a"],
+ cards:["카드 수집가","선수 카드보다 심판 카드가 많겠네요.","불필요한 반칙과 경고를 줄이는 플레이를 점검하세요.","#a87936"],
+ defweak:["수비수 직무유기형","수비진도 관중석 티켓을 끊었나 봅니다.","수비진 역할별 기록과 포지션을 확인하세요.","#8b5b53"],
+ comeback:["역전의 명수","한 골 먹혀야 시동이 걸리시는군요.","역전 패턴은 살리고 선제 실점을 줄여 보세요.","#467955"],
+ hold:["선제골 사수형","한 골 먼저 넣으면 철통 보안입니다.","리드 유지 패턴을 계속 활용하세요.","#4c8272"],
+ donate:["다 이긴 경기 기부형","승점 무료 나눔 행사가 열렸습니다.","리드 상황의 수비 전환과 공격 선택을 점검하세요.","#a54b3c"],
+ draw:["무승부 수집가","양 팀이 사이좋게 승점을 나눕니다.","동점 상황에서 승부를 가르는 공격 패턴을 점검하세요.","#657d83"],
+ close:["1골 차 장인","한 골 차면 충분하다는 실리 축구.","접전 운영의 강점을 유지하세요.","#507f65"],
+ passfactory:["패스 공장장","공이 쉴 틈이 없습니다.","높은 패스 성공률을 득점 기회로 연결하세요.","#517b87"],
+ passfail:["패스 배달 사고형","공이 자꾸 다른 주소로 배송됩니다.","패스 방향과 압박 상황에서의 선택을 점검하세요.","#a16a40"],
+ through:["침투패스 장인","수비 뒷공간에 고속도로를 뚫으셨네요.","침투 타이밍과 패스의 강점을 유지하세요.","#377e83"],
+ longpass:["택배 축구형","공이 전국 당일배송 중입니다.","롱패스가 막힐 때의 짧은 전개도 준비하세요.","#9c7a45"],
+ physical:["피지컬 깡패","몸싸움에서 상대가 먼저 물러납니다.","경합 강점을 전진 패스와 연결해 보세요.","#637c54"],
+ tiki:["티키타카 장인","상대는 공 구경만 하다가 끝나겠네요.","패스와 점유의 강점을 유지하세요.","#3e8661"],
+ ace:["에이스 의존형","한 명이 열한 명 몫을 하는 중입니다.","득점 경로와 공격수의 기여를 분산해 보세요.","#927047"],
+ ranklow:["랭커 따라하기형","같은 카드인데 경기 기록은 조금 다르네요.","같은 선수·포지션 비교에서 낮은 지표를 점검하세요.","#7d6295"],
+ roller:["롤러코스터형","어제는 챔피언, 오늘은 롤러코스터.","대승과 대패 경기의 차이를 비교해 보세요.","#98654d"],
+ hex:["육각형 구단주","특별히 구멍이 없는 실속 있는 팀입니다.","균형을 유지하고 가장 약한 항목부터 다듬으세요.","#437c62"]
+});
+types.finish[0]="슈팅 난사범";types.counter[0]="딸깍 장인";types.cross[0]="크로스 공장장";types.possess[0]="공 소유권 등기형";
+types.balanced[1]="아직 눈에 띄는 특징이 없습니다.";types.ranklow[1]="같은 선수·포지션의 비교 지표가 아쉽네요.";
 function priceComparison(changes,prices){
  // Compare exactly ten normal matches on each side using the same price snapshot,
  // never treat squad value as actual purchases or cash expenditure.
@@ -44,33 +73,111 @@ function metrics(matches,changes,prices=[]){
  const cross=sum(cr,m=>m.matchInfo[0].pass.crossTry),passes=sum(cr,m=>m.matchInfo[0].pass.passTry);
  const pos=rows.filter(m=>{const [s,o]=m.matchInfo;return [s,o].every(x=>finite(x.matchDetail?.possession)&&x.matchDetail.possession>=0&&x.matchDetail.possession<=100)&&Math.abs(s.matchDetail.possession+o.matchDetail.possession-100)<=2});
  const mids=rows.filter(m=>{const a=m.matchInfo[0].player;return Array.isArray(a)&&a.filter(p=>/DM$|CM$|^LM$|^RM$/.test(p.pos)&&finite(p.status?.spRating)&&p.status.spRating>0).length>=2});
- return {n,win:n?sum(rows,m=>+(m.matchInfo[0].matchDetail.matchResult==="승"))/n:null,gf:n?sum(rows,m=>m.matchInfo[0].shoot.goalTotal)/n:null,ga:n?sum(rows,m=>m.matchInfo[1].shoot.goalTotal)/n:null,shN:sh.length,shots,finish:ratio(goals,shots),timingN:timing.length,against,forGoals,lateAgainst,lateFor,decisiveLate,earlyFirst,crossN:cr.length,cross,passes,posN:pos.length,pos:pos.length?sum(pos,m=>m.matchInfo[0].matchDetail.possession)/pos.length:null,changes:(changes||[]).filter(e=>e.changes?.filter(v=>v.type==="선수 변경"||v.type==="시즌 변경").length>=2).length,midN:mids.length,valueChange:priceComparison(changes,prices)};
+ const covered=k=>k>=10&&k>=n*.8;
+ const readPair=(get,min=30)=>{const rr=rows.map(m=>get(m.matchInfo[0],m.matchInfo[1])).filter(v=>Array.isArray(v)&&v.length===2&&v.every(finite)&&v[0]>=0&&v[1]>=v[0]&&v[1]>0);const den=sum(rr,v=>v[1]);return covered(rr.length)&&den>=min?sum(rr,v=>v[0])/den:null};
+ const mean=(get)=>{const rr=rows.map(m=>get(m.matchInfo[0],m.matchInfo[1])).filter(v=>finite(v)&&v>=0);return covered(rr.length)?sum(rr,v=>v)/rr.length:null};
+ const per=(get)=>mean(get),onTarget=readPair(x=>[x.shoot?.effectiveShootTotal,x.shoot?.shootTotal]),onFinish=readPair(x=>[x.shoot?.goalTotal,x.shoot?.effectiveShootTotal]),outside=readPair(x=>[x.shoot?.shootOutPenalty,x.shoot?.shootTotal]);
+ const passRate=readPair(x=>[x.pass?.passSuccess,x.pass?.passTry],100),throughRate=readPair(x=>[x.pass?.throughPassSuccess,x.pass?.throughPassTry]),throughShare=readPair(x=>[x.pass?.throughPassTry,x.pass?.passTry],100),longShare=readPair(x=>[x.pass?.longPassTry,x.pass?.passTry],100);
+ const tackleRate=readPair(x=>[x.defence?.tackleSuccess,x.defence?.tackleTry]),blockRate=readPair(x=>[x.defence?.blockSuccess,x.defence?.blockTry]);
+ const duelRate=readPair(x=>{const ps=x.player||[];const rr=ps.map(p=>[p.status?.ballPossesionSuccess,p.status?.ballPossesionTry]).filter(v=>v.every(finite)&&v[0]>=0&&v[1]>=v[0]);return rr.length>=8?[sum(rr,v=>v[0]),sum(rr,v=>v[1])]:null}),aerialRate=readPair(x=>{const ps=x.player||[];const rr=ps.map(p=>[p.status?.aerialSuccess,p.status?.aerialTry]).filter(v=>v.every(finite)&&v[0]>=0&&v[1]>=v[0]);return rr.length>=8?[sum(rr,v=>v[0]),sum(rr,v=>v[1])]:null});
+ const ft=x=>Math.min(...x.f),at=x=>Math.min(...x.a),led=timing.filter(x=>ft(x)<at(x)),trailed=timing.filter(x=>at(x)<ft(x)),leadAny=timing.filter(x=>x.f.some(t=>x.f.filter(v=>v<=t).length>x.a.filter(v=>v<=t).length));
+ const clean=n?sum(rows,m=>+(m.matchInfo[1].shoot.goalTotal===0))/n:null,drawRate=n?sum(rows,m=>+(m.matchInfo[0].matchDetail.matchResult==="무"))/n:null;
+ const close=rows.filter(m=>Math.abs(m.matchInfo[0].shoot.goalTotal-m.matchInfo[1].shoot.goalTotal)===1);
+ const gd=rows.map(m=>m.matchInfo[0].shoot.goalTotal-m.matchInfo[1].shoot.goalTotal),gdMean=n?sum(gd,v=>v)/n:0,volatility=n?Math.sqrt(sum(gd,v=>(v-gdMean)**2)/n):null;
+ const headRows=rows.filter(m=>Array.isArray(m.matchInfo[1].shootDetail)&&m.matchInfo[1].shootDetail.filter(x=>x.result===3).length===m.matchInfo[1].shoot.goalTotal&&m.matchInfo[1].shootDetail.filter(x=>x.result===3).every(x=>typeof x.type==="string"));
+ const headGoals=sum(headRows,m=>m.matchInfo[1].shoot.goalTotal),headAgainst=covered(headRows.length)&&headGoals>=10?sum(headRows,m=>m.matchInfo[1].shootDetail.filter(x=>x.result===3&&x.type==="header").length)/headGoals:null;
+ const contrib=new Map();let playerGoals=0,goalRows=0;for(const m of rows){const [x]=m.matchInfo;const ps=x.player||[],rr=ps.filter(p=>finite(p.status?.goal)&&p.status.goal>=0&&finite(p.spId));if(rr.length<8)continue;const total=sum(rr,p=>p.status.goal);if(total!==x.shoot.goalTotal)continue;goalRows++;playerGoals+=total;for(const p of rr){const k=p.spId+":"+p.spGrade;contrib.set(k,(contrib.get(k)||0)+p.status.goal)}}
+ const aceShare=covered(goalRows)&&playerGoals>=20?Math.max(0,...contrib.values())/playerGoals:null;
+ const recent=rows.slice().sort((a,b)=>Date.parse(b.matchDate||"")-Date.parse(a.matchDate||"")).map(m=>m.matchInfo[0].matchDetail.matchResult);let maxWin=0,maxLoss=0,wRun=0,lRun=0;for(const r of recent){wRun=r==="승"?wRun+1:0;lRun=r==="패"?lRun+1:0;maxWin=Math.max(maxWin,wRun);maxLoss=Math.max(maxLoss,lRun)}
+ const extra={onTarget,onFinish,outside,passRate,throughRate,throughShare,longShare,tackleRate,blockRate,duelRate,aerialRate,clean,drawRate,volatility,headAgainst,aceShare,maxWin,maxLoss,closeN:close.length,closeWin:close.length?sum(close,m=>+(m.matchInfo[0].matchDetail.matchResult==="승"))/close.length:null,leadN:led.length,leadWin:led.length?led.filter(x=>x.w).length/led.length:null,leadAnyN:leadAny.length,leadLoss:leadAny.length?leadAny.filter(x=>x.f.length<x.a.length).length/leadAny.length:null,trailN:trailed.length,comebackWin:trailed.length?trailed.filter(x=>x.w).length/trailed.length:null,shotsPer:covered(sh.length)?shots/sh.length:null,oppOn:per((x,o)=>o.shoot?.effectiveShootTotal),oppShots:per((x,o)=>o.shoot?.shootTotal),passesPer:per(x=>x.pass?.passTry),tacklesPer:per(x=>x.defence?.tackleTry),fouls:per(x=>x.matchDetail?.foul),yellows:per(x=>x.matchDetail?.yellowCards),reds:per(x=>x.matchDetail?.redCards),throughPer:per(x=>x.pass?.throughPassSuccess)};
+ return {...extra,n,win:n?sum(rows,m=>+(m.matchInfo[0].matchDetail.matchResult==="승"))/n:null,gf:n?sum(rows,m=>m.matchInfo[0].shoot.goalTotal)/n:null,ga:n?sum(rows,m=>m.matchInfo[1].shoot.goalTotal)/n:null,shN:sh.length,shots,finish:ratio(goals,shots),timingN:timing.length,against,forGoals,lateAgainst,lateFor,decisiveLate,earlyFirst,crossN:cr.length,cross,passes,posN:pos.length,pos:pos.length?sum(pos,m=>m.matchInfo[0].matchDetail.possession)/pos.length:null,changes:(changes||[]).filter(e=>e.changes?.filter(v=>v.type==="선수 변경"||v.type==="시즌 변경").length>=2).length,midN:mids.length,valueChange:priceComparison(changes,prices)};
+}
+// 0–100 heuristic strength, NOT probability or percentile. Mode-specific team thresholds.
+// Each feature is evaluated independently. Missing metrics do not become zero.
+const clamp=v=>Math.max(0,Math.min(100,v)),mean=xs=>xs.length?xs.reduce((a,b)=>a+b,0)/xs.length:null;
+const high=(v,lo,hi)=>finite(v)?clamp(60+40*(v-lo)/(hi-lo)):null;
+const low=(v,lo,hi)=>finite(v)?clamp(60+40*(lo-v)/(lo-hi)):null;
+const all=(...vs)=>vs.every(finite)?Math.min(...vs):null;
+const fmt=v=>finite(v)?v.toFixed(2):"—";
+function profile(d){
+ const m=d.health||{},dm=d.mode==="감독모드",r=d.reference||{},line=n=>d.lines?.find(x=>x.name===n)?.value;
+ const refScore=(k,v,dir,fallback)=>{const b=r[k];return finite(v)&&b?.n>=30&&finite(b.avg)&&b.avg>0?clamp(75+dir*(v-b.avg)/b.avg*60):fallback};
+ const scale=(v,a,b)=>finite(v)?clamp((v-a)/(b-a)*100):null;
+ const weighted=xs=>{const good=xs.filter(x=>finite(x[0]));return good.length>=2?Math.round(good.reduce((a,x)=>a+x[0]*x[1],0)/good.reduce((a,x)=>a+x[1],0)):null};
+ const timing=m.timingN>=10&&m.timingN>=m.n*.8;
+ const v=m.valueChange,rank=d.ranker;
+ const axes=[
+ ["공격력",weighted([[refScore("goals",m.gf,1,scale(m.gf,.3,dm?3.6:4)),55],[refScore("shots",m.shotsPer,1,scale(m.shotsPer,2,dm?15:16)),25],[refScore("on_target",m.onTarget,1,scale(m.onTarget,.25,.8)),20]])],
+ ["골 결정력",weighted([[refScore("finish",m.finish,1,scale(m.finish,.04,dm?.33:.36)),60],[scale(m.onFinish,.1,.65),40]])],
+ ["수비력",weighted([[refScore("against",m.ga,-1,scale(m.ga,dm?4:4.5,.2)),50],[scale(m.clean,0,.7),20],[refScore("tackle",m.tackleRate,1,scale(m.tackleRate,.25,.9)),15],[refScore("block",m.blockRate,1,scale(m.blockRate,.25,.9)),15]])],
+ ["중원 장악",weighted([[scale(m.pos,35,65),25],[refScore("pass",m.passRate,1,scale(m.passRate,.55,.96)),40],[scale(m.duelRate,.3,.8),20],[finite(line("미드"))?line("미드"):null,15]])],
+ ["공격 전개",weighted([[refScore("through",m.throughRate,1,scale(m.throughRate,.25,.85)),35],[scale(m.throughPer,0,8),25],[refScore("pass",m.passRate,1,scale(m.passRate,.55,.95)),20],[refScore("shots",m.shotsPer,1,scale(m.shotsPer,2,15)),20]])],
+ ["경기 운영",timing?weighted([[m.leadN>=5?scale(m.leadWin,.2,1):null,45],[m.leadAnyN>=5?scale(m.leadLoss,.7,0):null,35],[m.closeN>=5?scale(m.closeWin,.1,.9):null,20]]):null],
+ ["뒷심",timing&&m.against>=5?weighted([[scale(m.lateAgainst/m.against,.6,.05),55],[m.forGoals>=5?scale(m.lateFor/m.forGoals,.03,.4):null,20],[m.trailN>=5?scale(m.comebackWin,0,.65):null,25]]):null],
+ ["안정성",m.n>=10?weighted([[scale(m.volatility,4,.4),60],[scale(m.maxLoss,8,0),20],[scale(m.win,0,.85),20]]):null],
+ ["선수 활용",rank?.n>=3&&finite(rank.score)?Math.round(clamp(rank.score)):null],
+ ["스쿼드 효율",v&&[v.ratio,v.beforeWin,v.afterWin].every(finite)?Math.round(clamp(65+(v.afterWin-v.beforeWin)*100-(v.ratio-1)*22)):null]
+ ];
+ const rated=axes.map(x=>x[1]).filter(finite);
+ return {axes,overall:rated.length>=6?Math.round(mean(rated)):null,coverage:rated.length,basis:Object.values(r).some(x=>x?.n>=30&&finite(x.avg)&&x.avg>0)?"동일 등급 수집 표본 + 자체 기준":"모드별 자체 기준"};
 }
 function classify(d){
- const m=d.health||{}, style=d.style?.name, mid=d.lines?.find(x=>x.name==="미드")?.value, atk=d.lines?.find(x=>x.name==="공격")?.value,def=d.lines?.find(x=>x.name==="수비")?.value;
- const pick=(id,evidence)=>({id,name:types[id][0],quip:types[id][1],tip:types[id][2],color:types[id][3],evidence});
- if(m.n<10||![m.n,m.win,m.gf,m.ga].every(finite))return pick("pending","유효 경기 10개 이상 필요");
- const timed=m.timingN>=10&&m.timingN>=m.n*.8;
- if(m.win>=.75&&m.gf>=1.8&&m.ga<=1.3)return pick("master","승률 "+pct(m.win)+" · 경기당 실점 "+m.ga.toFixed(2));
- if(m.ga<=.8&&m.win>=.5)return pick("wall","경기당 실점 "+m.ga.toFixed(2));
- if(timed&&m.against>=10&&m.lateAgainst/m.against>=.40&&m.lateAgainst>=6)return pick("late","75분 이후 실점 "+pct(m.lateAgainst/m.against));
- if(timed&&m.earlyFirst>=5&&m.earlyFirst/m.timingN>=.45)return pick("first","15분 이내 선제 실점 "+m.earlyFirst+"/"+m.timingN+"경기");
- if(m.gf>=2.5&&m.ga>=2.2)return pick("attack","경기당 "+m.gf.toFixed(2)+"득점 / "+m.ga.toFixed(2)+"실점");
- if(m.ga>=2.7)return pick("gate","경기당 실점 "+m.ga.toFixed(2));
- if(m.shN>=10&&m.shN>=m.n*.8&&m.shots>=60&&m.finish!=null&&m.finish<=.11)return pick("finish","슈팅 "+m.shots+"회 · 득점 전환 "+pct(m.finish));
- const v=m.valueChange;
- if(v&&[v.ratio,v.beforeWin,v.afterWin].every(finite)&&m.n>=20){
-  const proof="동일 시세 환산 "+(v.ratio>=1?"+":"")+Math.round((v.ratio-1)*100)+"% · 승률 "+pct(v.beforeWin)+"→"+pct(v.afterWin);
-  if(v.ratio>=1.4&&v.beforeWin-v.afterWin>=.2-1e-9)return pick("bp",proof);
-  if(v.ratio<=.65&&v.afterWin-v.beforeWin>=.2-1e-9)return pick("value",proof);
+ const m=d.health||{},dm=d.mode==="감독모드",style=d.style?.name,line=n=>d.lines?.find(x=>x.name===n)?.value,mid=line("미드"),atk=line("공격"),def=line("수비"),q=profile(d);
+ const pick=(id,evidence,score=0)=>({id,name:types[id][0],quip:types[id][1],tip:types[id][2],color:types[id][3],evidence,score});
+ if(m.n<10||![m.n,m.win,m.gf,m.ga].every(finite))return {...pick("pending","유효 경기 10개 이상 필요"),secondary:[],profile:q};
+ const candidates=[],add=(id,v,e)=>{if(finite(v)&&v>=60)candidates.push(pick(id,e,Math.round(v)))};
+ const timed=m.timingN>=10&&m.timingN>=m.n*.8,shot=m.shN>=10&&m.shN>=m.n*.8&&m.shots>=60,hasPos=m.posN>=10&&m.posN>=m.n*.8;
+ const f=m.finish,sp=m.shotsPer,lp=m.against>=10?m.lateAgainst/m.against:null;
+ add("bombard",high(m.gf,dm?2.8:3.1,4.6),"경기당 득점 "+fmt(m.gf));
+ if(shot)add("finish",all(low(f,.11,.035),high(sp,8,14)),"슈팅 "+fmt(sp)+"회/경기 · 득점률 "+pct(f));
+ if(shot)add("off",low(m.onTarget,.40,.19),"유효슈팅 비율 "+pct(m.onTarget));
+ if(shot)add("assassin",all(low(sp,8,3),high(f,.26,.48),high(m.gf,1.3,2.8)),"슈팅 "+fmt(sp)+"회/경기 · 득점률 "+pct(f));
+ if(shot)add("longshot",high(m.outside,.45,.75),"박스 밖 슈팅 "+pct(m.outside));
+ if(m.crossN>=10&&m.crossN>=m.n*.8&&m.passes>=100)add("cross",all(high(m.cross/m.passes,.13,.29),high(m.cross/m.crossN,4,10)),"크로스 "+fmt(m.cross/m.crossN)+"회/경기");
+ if(hasPos&&style==="역습 성향")add("counter",all(low(m.pos,45,33),high(m.gf,1.3,3.0)),"점유율 "+Math.round(m.pos)+"% · 경기당 "+fmt(m.gf)+"득점");
+ add("attack",all(high(m.gf,dm?2.4:2.5,4),high(m.ga,2.2,4.2)),"경기당 "+fmt(m.gf)+"득점 / "+fmt(m.ga)+"실점");
+ add("gate",high(m.ga,dm?2.5:2.7,4.7),"경기당 실점 "+fmt(m.ga));
+ add("wall",all(low(m.ga,.85,.15),high(m.clean,.35,.75)),"실점 "+fmt(m.ga)+" · 무실점 "+pct(m.clean));
+ if(hasPos)add("bus",all(low(m.pos,45,32),low(m.ga,1.2,.2),low(sp,8,3)),"점유율 "+Math.round(m.pos)+"% · 실점 "+fmt(m.ga));
+ add("keeper",high(m.oppOn,7,13),"상대 유효슈팅 "+fmt(m.oppOn)+"회/경기");
+ add("header",high(m.headAgainst,.35,.65),"헤딩 실점 비중 "+pct(m.headAgainst));
+ add("tackle",all(high(m.tacklesPer,12,24),low(m.tackleRate,.50,.25)),"태클 "+fmt(m.tacklesPer)+"회 · 성공률 "+pct(m.tackleRate));
+ add("cards",Math.max(high(m.yellows,.7,2.0)??-1,high(m.reds,.12,.35)??-1),"경고 "+fmt(m.yellows)+" · 퇴장 "+fmt(m.reds)+"/경기");
+ if(d.enriched&&[def,mid,atk].every(finite))add("defweak",all(low(def,65,35),high(Math.min(mid,atk)-def,12,35)),"수비 평가 "+def+"점 · 다른 라인 대비 열세");
+ if(timed){
+ if(m.lateAgainst>=6)add("late",high(lp,.40,.75),"75분 이후 실점 "+pct(lp));
+ if(m.decisiveLate>=4)add("drama",high(m.decisiveLate/m.timingN,.18,.42),"75분 이후 역전·동점골 "+m.decisiveLate+"경기");
+ if(m.trailN>=6)add("comeback",high(m.comebackWin,.40,.8),"선제 실점 후 승률 "+pct(m.comebackWin)+" · "+m.trailN+"경기");
+ if(m.earlyFirst>=5)add("first",high(m.earlyFirst/m.timingN,.40,.72),"15분 이내 선제 실점 "+m.earlyFirst+"/"+m.timingN+"경기");
+ if(m.leadN>=8)add("hold",high(m.leadWin,.80,1),"선제골 이후 승률 "+pct(m.leadWin));
+ if(m.leadAnyN>=6)add("donate",high(m.leadLoss,.30,.70),"리드 후 패배 "+pct(m.leadLoss)+" · "+m.leadAnyN+"경기");
  }
- if(m.changes>=2&&m.n>=15)return pick("swap","안정된 스쿼드 변경 "+m.changes+"회");
- if(timed&&m.decisiveLate>=4&&m.decisiveLate/m.timingN>=.18)return pick("drama","75분 이후 역전·동점골 "+m.decisiveLate+"경기");
- if(m.crossN>=10&&m.crossN>=m.n*.8&&m.passes>=100&&m.cross/m.passes>=.16&&m.cross/m.crossN>=5)return pick("cross","경기당 크로스 "+(m.cross/m.crossN).toFixed(1)+"회");
- if(d.enriched&&m.midN>=10&&finite(mid)&&finite(atk)&&finite(def)&&mid<65&&Math.min(atk,def)-mid>=12)return pick("midfield","미드필더 평가 "+mid+"점 · 다른 라인보다 낮음");
- if(style==="역습 성향"&&m.posN>=10&&m.pos<=45)return pick("counter","평균 점유율 "+Math.round(m.pos)+"% · "+d.style.short);
- if(style==="점유형"&&m.posN>=10&&m.pos>=58)return pick("possess","평균 점유율 "+Math.round(m.pos)+"%");
- return pick("balanced","유효 경기 "+m.n+"개 · 진단 기준을 충족하는 유형 없음");
+ add("draw",high(m.drawRate,.30,.60),"무승부 비율 "+pct(m.drawRate));
+ if(m.closeN>=6)add("close",high(m.closeWin,.75,1),"1골 차 경기 승률 "+pct(m.closeWin)+" · "+m.closeN+"경기");
+ if(hasPos)add("possess",all(high(m.pos,57,68),low(m.gf,1.6,.5)),"점유율 "+Math.round(m.pos)+"% · 득점 "+fmt(m.gf));
+ add("passfactory",all(high(m.passesPer,75,130),high(m.passRate,.86,.97)),"패스 "+fmt(m.passesPer)+"회 · 성공률 "+pct(m.passRate));
+ add("passfail",low(m.passRate,.72,.48),"패스 성공률 "+pct(m.passRate));
+ add("through",all(high(m.throughShare,.13,.25),high(m.throughRate,.65,.95)),"침투패스 비중 "+pct(m.throughShare)+" · 성공률 "+pct(m.throughRate));
+ add("longpass",high(m.longShare,.18,.36),"롱패스 비중 "+pct(m.longShare));
+ if(d.enriched&&m.midN>=10&&[mid,atk,def].every(finite))add("midfield",all(low(mid,65,35),high(Math.min(atk,def)-mid,12,35)),"중원 평가 "+mid+"점 · 다른 라인 대비 열세");
+ add("physical",all(high(m.duelRate,.65,.85),high(m.aerialRate,.65,.85)),"볼 경합 "+pct(m.duelRate)+" · 공중볼 "+pct(m.aerialRate));
+ if(hasPos)add("tiki",all(high(m.pos,55,68),high(m.passRate,.88,.98),high(m.gf,1.8,3.5)),"점유율 "+Math.round(m.pos)+"% · 패스 "+pct(m.passRate));
+ if(m.n>=15&&m.changes>=2)add("swap",high(m.changes*30/m.n,2,5),"안정된 스쿼드 변경 "+m.changes+"회");
+ const v=m.valueChange;
+ if(v&&[v.ratio,v.beforeWin,v.afterWin].every(finite)&&m.n>=20){const e="동일 시세 환산 "+Math.round((v.ratio-1)*100)+"% · 승률 "+pct(v.beforeWin)+"→"+pct(v.afterWin);add("bp",all(high(v.ratio,1.4,2.5),high(v.beforeWin-v.afterWin,.2,.5)),e);add("value",all(low(v.ratio,.65,.3),high(v.afterWin-v.beforeWin,.2,.5)),e)}
+ add("ace",high(m.aceShare,.48,.75),"최다 득점 선수 비중 "+pct(m.aceShare));
+ if(d.ranker?.n>=3)add("ranklow",low(d.ranker.score,55,20),"동일 선수·포지션 비교 "+d.ranker.n+"명 · "+d.ranker.score+"점");
+ if(m.n>=20&&m.maxWin>=2&&m.maxLoss>=2)add("roller",high(m.volatility,2.5,4.5),"골득실 표준편차 "+fmt(m.volatility)+" · "+m.maxWin+"연승/"+m.maxLoss+"연패");
+ const axes=q.axes.slice(0,8).map(x=>x[1]).filter(finite);
+ if(axes.length>=7)add("hex",all(high(Math.min(...axes),62,82),low(Math.max(...axes)-Math.min(...axes),23,7)),"8개 핵심 평가 중 "+axes.length+"개 · 최소 "+Math.min(...axes)+"점");
+ if(axes.length>=6&&m.n>=20)add("master",all(high(m.win,.72,.95),high(m.gf,1.8,3.5),low(m.ga,1.3,.3),high(mean(axes),68,90)),"승률 "+pct(m.win)+" · 득점 "+fmt(m.gf)+" · 실점 "+fmt(m.ga));
+ // Separate closely related diagnoses so secondary tags add information.
+ const families=[["late","donate"],["gate","keeper","defweak"],["finish","off"],["passfactory","tiki"],["wall","bus"],["assassin","counter"]];
+ candidates.sort((a,b)=>b.score-a.score||a.id.localeCompare(b.id));
+ const top=candidates[0]||pick("balanced","유효 경기 "+m.n+"개 · 뚜렷한 유형 없음");
+ const duplicate=(a,b)=>families.some(g=>g.includes(a)&&g.includes(b));
+ const secondary=[];for(const x of candidates.slice(1)){if(x.score<65||duplicate(x.id,top.id)||secondary.some(y=>duplicate(x.id,y.id)))continue;secondary.push(x);if(secondary.length===2)break}
+ return {...top,secondary,profile:q,candidates};
 }
 // Original approved artwork, extracted without redrawing the character.
 // Fixed 300×210 tiles in a 4-column atlas. Use an expression or an approved full scene.

@@ -29,7 +29,7 @@ let draws=[];const nop=()=>{},ctx=new Proxy({drawImage:(...args)=>draws.push(arg
 for(const id of Object.keys(M.types)){
  const n=draws.length,src=M.sceneSource(id);assert.ok(Number.isInteger(src.tile),id);assert.notEqual(src.kind,"original",id);
  assert.equal(M.scene(ctx,id),true);assert.equal(draws.length,n+1);const a=draws.at(-1);assert.equal(a[0],src.src);assert.equal(a[1],src.sx);assert.equal(a[2],src.sy);
- assert.equal(M.heroScene(ctx,id,44,176,992,432),true);assert.equal(draws.length,n+3);const bg=draws[n+1],hero=draws[n+2];assert.equal(bg[0],src.src);assert.deepEqual(bg.slice(5),[44,176,992,432]);assert.equal(hero[0],src.src);
+ assert.equal(M.heroScene(ctx,id,44,176,992,432),true);assert.equal(draws.length,n+2);const hero=draws[n+1];assert.ok(hero[0].url.includes("gosunyang-cutouts.png"));assert.ok(hero[7]<992&&hero[8]<432);
 }
 assert.equal(M.sceneSource("late").tile,0);assert.equal(M.sceneSource("drama").tile,1);assert.equal(M.sceneSource("gate").tile,2);assert.notEqual(M.sceneSource("late").tile,M.sceneSource("drama").tile);
 const report={getContext:()=>ctx};M.draw(report,{health:{...base},n:30,win:45,record:"13승 4무 13패",mode:"공식경기",gf:1.8,ga:1.6,lines:[]});assert.equal(report.width,1080);assert.equal(report.height,1716);
@@ -39,4 +39,4 @@ const js=fs.readFileSync(path.join(__dirname,"../site/assets/js/minigames.js"),"
 const w={};vm.runInNewContext(js.replace("window.FGArcade={mount};","window.FGArcade={mount,penaltyFrame,liftPlayer};"),{window:w,Image:FakeImage});
 draws=[];w.FGArcade.penaltyFrame(ctx,0);assert.equal(draws.length,2);assert.equal(draws.every(a=>a[0].url.includes("gosunyang-pixel.webp")),true);
 draws=[];w.FGArcade.liftPlayer(ctx,128,0,0,1,1,false);assert.equal(draws.length,1);assert.equal(draws[0][0].url.includes("gosunyang-pixel.webp"),true);
-console.log("Original and new artwork checksums, 40 scored types, ten axes, 50 image routes, full-bleed report hero and both game sprite render paths passed.");
+console.log("Original and new artwork checksums, 40 scored types, ten axes, 50 image routes, transparent character report hero and both game sprite render paths passed.");

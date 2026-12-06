@@ -188,13 +188,14 @@ const newTiles=Object.fromEntries(["bombard","finish","off","assassin","longshot
 // Real short-cape illustration scenes; use the previous full-action art where it is more specific.
 const cinematicTiles={late:0,drama:1,gate:2,wall:3,finish:4,bombard:5,passfail:6,possess:7,swap:8,bp:9,value:10,master:11,comeback:12,keeper:13,longpass:14,midfield:15,first:2,hold:3,donate:0,draw:15,close:1,passfactory:14,through:12,physical:3,tiki:14,ace:5,ranklow:15,roller:0,hex:11,pending:15,balanced:15,loading:15,error:6,success:1,failure:9,rise:1,fall:9,game:12,notice:15};
 const CINEMATIC="/assets/mascot/gosunyang-cinematic-scenes.webp?v=cinematic3";
-let atlas=null,newAtlas=null,cinematicAtlas=null,loaded=false,newLoaded=false,cinematicLoaded=false;
+let atlas=null,newAtlas=null,cinematicAtlas=null,cutoutAtlas=null,loaded=false,newLoaded=false,cinematicLoaded=false,cutoutLoaded=false;
 const ready=typeof Image==="undefined"?Promise.resolve(false):Promise.all([
+ new Promise(resolve=>{cutoutAtlas=new Image();cutoutAtlas.onload=()=>{cutoutLoaded=cutoutAtlas.naturalWidth===1200&&cutoutAtlas.naturalHeight===1050;resolve(cutoutLoaded)};cutoutAtlas.onerror=()=>resolve(false);cutoutAtlas.src="/assets/mascot/gosunyang-cutouts.png?v=cutout1"}),
  new Promise(resolve=>{atlas=new Image();atlas.onload=()=>{loaded=atlas.naturalWidth===1200&&atlas.naturalHeight===1050;resolve(loaded)};atlas.onerror=()=>resolve(false);atlas.src=ART}),
  new Promise(resolve=>{newAtlas=new Image();newAtlas.onload=()=>{newLoaded=newAtlas.naturalWidth===1200&&newAtlas.naturalHeight===1200;resolve(newLoaded)};newAtlas.onerror=()=>resolve(false);newAtlas.src="/assets/mascot/gosunyang-health-scenes.webp?v=health2"}),
  new Promise(resolve=>{cinematicAtlas=new Image();cinematicAtlas.onload=()=>{cinematicLoaded=cinematicAtlas.naturalWidth===1200&&cinematicAtlas.naturalHeight===1200;resolve(cinematicLoaded)};cinematicAtlas.onerror=()=>resolve(false);cinematicAtlas.src=CINEMATIC})
 ]).then(a=>a.every(Boolean));
-const isReady=()=>loaded&&newLoaded&&cinematicLoaded;
+const isReady=()=>loaded&&newLoaded&&cinematicLoaded&&cutoutLoaded;
 function sceneSource(id){
  const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
  const cinematic=cinematicLoaded&&own(cinematicTiles,id),extra=!cinematic&&newLoaded&&own(newTiles,id);
@@ -206,26 +207,21 @@ function scene(c,id,x=0,y=0,w=300,h=210){
  const {src,sw,sh,sx,sy}=sceneSource(id),scale=Math.min(w/sw,h/sh),dw=sw*scale,dh=sh*scale;
  c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";c.fillStyle="#f4efe6";c.fillRect(x,y,w,h);c.drawImage(src,sx,sy,sw,sh,x+(w-dw)/2,y+(h-dh)/2,dw,dh);c.restore();return true;
 }
-// Full-bleed artwork: the stadium extends behind the text; the mascot retains its proportions.
+// Original expressions with transparent backgrounds, grouped by analysis mood.
+const expressionTiles={pending:9,balanced:14,late:12,gate:11,attack:11,finish:12,bp:12,swap:9,cross:15,midfield:10,counter:6,possess:9,first:10,drama:13,wall:6,value:7,master:13,bombard:13,off:12,assassin:6,longshot:9,bus:6,keeper:10,header:11,tackle:11,cards:10,defweak:10,comeback:13,hold:6,donate:12,draw:9,close:7,passfactory:7,passfail:10,through:15,longpass:15,physical:6,tiki:7,ace:13,ranklow:9,roller:10,hex:14};
 function heroScene(c,id,x,y,w,h){
- if(!isReady())return false;
- const {src,sx,sy,sw,sh}=sceneSource(id);
- c.save();c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,20);else c.rect(x,y,w,h);c.clip();
- c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";
- const wideH=Math.min(sh,sw*h/w),wideY=sy+(sh-wideH)*.28;
- c.drawImage(src,sx,wideY,sw,wideH,x,y,w,h);
- const artW=w*.565,artX=x+w-artW,cropH=Math.min(sh,sw*h/artW),cropY=sy+(sh-cropH)*.38;
- c.drawImage(src,sx,cropY,sw,cropH,artX,y,artW,h);
- const shade=c.createLinearGradient(x,y,x+w,y);
- shade.addColorStop(0,"rgba(8,25,28,.97)");shade.addColorStop(.32,"rgba(8,25,28,.94)");shade.addColorStop(.46,"rgba(8,25,28,.88)");shade.addColorStop(.58,"rgba(8,25,28,.53)");shade.addColorStop(.74,"rgba(8,25,28,.05)");shade.addColorStop(1,"rgba(8,25,28,0)");
- c.fillStyle=shade;c.fillRect(x,y,w,h);
- const floor=c.createLinearGradient(x,y+h*.63,x,y+h);floor.addColorStop(0,"rgba(8,25,28,0)");floor.addColorStop(1,"rgba(8,25,28,.38)");c.fillStyle=floor;c.fillRect(x,y,w,h);
- c.restore();c.save();c.beginPath();if(c.roundRect)c.roundRect(x+.75,y+.75,w-1.5,h-1.5,20);else c.rect(x+.75,y+.75,w-1.5,h-1.5);c.strokeStyle="#cdb779";c.lineWidth=1.5;c.stroke();c.restore();return true;
+ if(!cutoutLoaded)return false;
+ const i=expressionTiles[id]??14,sw=300,sh=210;
+ // No stadium, no full-bleed image: a single transparent character on a neutral card.
+ const dw=Math.min(w*.38,(h-34)*sw/sh),dh=dw*sh/sw;
+ c.save();c.imageSmoothingEnabled=true;c.imageSmoothingQuality="high";
+ c.drawImage(cutoutAtlas,i%4*sw,Math.floor(i/4)*sh,sw,sh,x+w-dw-20,y+(h-dh)/2,dw,dh);
+ c.restore();return true;
 }
 const cache=new Map();
 function image(id){if(!loaded||typeof document==="undefined")return "";if(!cache.has(id)){const c=document.createElement("canvas");c.width=TILE_W;c.height=TILE_H;const ctx=c.getContext("2d");if(!ctx||!scene(ctx,id))return "";cache.set(id,c.toDataURL("image/png"))}return cache.get(id)}
 function attach(el,id,cls="fg-mascot-small"){
- if(!el)return;let img=el.querySelector(":scope > img.fg-mascot-art");
+ if(!el||id==="loading"||id==="rise"||id==="fall"||id==="game"||cls==="fg-mascot-loading"||cls==="fg-mascot-cta-art")return;let img=el.querySelector(":scope > img.fg-mascot-art");
  if(!img){img=document.createElement("img");img.className="fg-mascot-art "+cls;img.alt="";img.decoding="async";img.hidden=true;el.prepend(img)}
  if(img.dataset.scene===id)return;
  img.dataset.scene=id;img.hidden=true;
@@ -234,32 +230,33 @@ function attach(el,id,cls="fg-mascot-small"){
 function draw(canvas,d){
  const c=canvas.getContext("2d");if(!c)throw Error("이미지 생성 미지원");
  const W=1080,H=1716;canvas.width=W;canvas.height=H;
- const t=classify(d),m=d.health||{},q=t.profile,fg="#213c32",muted="#64776b",base="#f5f1e6",green="#287553";
+ const t=classify(d),m=d.health||{},q=t.profile,fg="#213c32",muted="#64776b",base="#f3f5f4",green="#287553";
  function rect(x,y,w,h,color,r=18){c.fillStyle=color;c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,r);else c.rect(x,y,w,h);c.fill()}
  function text(v,x,y,size,color=fg,weight=600,align="left",max=980){c.font=weight+" "+size+"px system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif";c.fillStyle=color;c.textAlign=align;c.textBaseline="middle";let s=String(v??"—"),o=s;while(s.length>1&&c.measureText(s).width>max)s=s.slice(0,-1);c.fillText(s===o?s:s.slice(0,-1)+"…",x,y)}
  function wrap(v,x,y,size,max,lines,color=fg){c.font="700 "+size+"px system-ui, 'Malgun Gothic', sans-serif";let out=[],part="";for(const w of String(v).split(" ")){const a=part?part+" "+w:w;if(part&&c.measureText(a).width>max){out.push(part);part=w}else part=a}if(part)out.push(part);out.slice(0,lines).forEach((v,i)=>text(v,x,y+i*(size+12),size,color,700,"left",max))}
  const rule=(x,y,w)=>{c.fillStyle="#e0dfd4";c.fillRect(x,y,w,1)};
  c.fillStyle=base;c.fillRect(0,0,W,H);rect(0,0,W,104,"#153b30",0);c.fillStyle="#cdb779";c.fillRect(0,102,W,2);
  if(d.logo?.complete&&d.logo.naturalWidth){const h=50,w=Math.min(285,h*d.logo.naturalWidth/d.logo.naturalHeight);c.drawImage(d.logo,42,26,w,h)}else text("FIFAGOSU",42,52,33,"#e0d5a2",800);
- text("스쿼드 건강검진",1036,52,35,"#fff6df",850,"right");
+ text("내 스쿼드 분석 결과표",1036,52,33,"#ffffff",850,"right");
  text(d.nickname||"구단주명 비공개",44,142,27,fg,750,"left",520);text(d.mode+" · 최근 "+d.n+"경기",1036,142,25,muted,600,"right",440);
  const hx=44,hy=176,hw=992,hh=432;
- if(!heroScene(c,t.id,hx,hy,hw,hh))throw Error("진단 일러스트를 불러오지 못했습니다.");
+ rect(hx,hy,hw,hh,"#ffffff",18);
+ heroScene(c,t.id,hx,hy,hw,hh);
  rect(70,201,154,42,"#173b31",10);
  c.save();c.beginPath();if(c.roundRect)c.roundRect(70,201,154,42,10);else c.rect(70,201,154,42);c.strokeStyle="#d6be7a";c.lineWidth=1.5;c.stroke();c.restore();
  text("대표 유형",147,222,23,"#f9e9ba",850,"center");
  const titleSize=t.name.length>10?45:t.name.length>8?49:55;
- text(t.name,70,289,titleSize,"#fff9e9",900,"left",535);
+ text(t.name,70,289,titleSize,fg,900,"left",535);
  c.fillStyle=t.color;c.fillRect(70,326,85,5);
- wrap("“"+t.quip+"”",70,365,30,510,3,"#fff7e7");
- wrap(t.evidence,70,500,23,510,2,"#dce5dd");
- text(t.id==="pending"||t.id==="balanced"?"유형 판정 보류":"적합도 "+t.score+"점 · 자체 지표",70,566,22,"#eed596",750,"left",510);
- if(["late","drama"].includes(t.id)){rect(839,196,172,41,"#102922dc",9);text("75분 이후",925,216,22,"#fff0b7",850,"center")}
+ wrap("“"+t.quip+"”",70,365,28,535,3,fg);
+ wrap(t.evidence,70,500,23,535,2,muted);
+ text(t.id==="pending"||t.id==="balanced"?"유형 판정 보류":"적합도 "+t.score+"점 · 자체 지표",70,566,22,t.color,750,"left",535);
+ if(["late","drama"].includes(t.id)){rect(839,196,172,41,"#eef2ef",9);text("75분 이후",925,216,22,green,850,"center")}
  c.save();c.translate(0,56);
  rect(44,572,992,104,"#173d31",16);c.save();c.beginPath();if(c.roundRect)c.roundRect(44,572,992,104,16);else c.rect(44,572,992,104);c.strokeStyle="#cdb779";c.lineWidth=1.5;c.stroke();c.restore();
- const summary=[["종합 검진",q.overall==null?"—":q.overall+"점"],["승률",d.win+"%"],["평균 득점",d.gf+"골"],["평균 실점",d.ga+"골"]];
+ const summary=[["종합 점수",q.overall==null?"—":q.overall+"점"],["승률",d.win+"%"],["평균 득점",d.gf+"골"],["평균 실점",d.ga+"골"]];
  summary.forEach(([label,v],i)=>{const xx=168+i*248;text(label,xx,599,22,"#c9dbcc",600,"center");text(v,xx,642,39,"#fff6dd",850,"center");if(i<3){c.fillStyle="#ffffff25";c.fillRect(xx+124,587,1,72)}});
- rect(44,698,992,422,"#fffdf7",18);text("세부 평가",69,730,28,fg,850);text("평가 "+q.coverage+"/10 · "+q.basis,1009,730,20,muted,600,"right");
+ rect(44,698,992,422,"#ffffff",18);text("세부 평가",69,730,28,fg,850);text("평가 "+q.coverage+"/10 · "+q.basis,1009,730,20,muted,600,"right");
  const axes=q.axes.slice(0,8),cx=278,cy=913,R=100;
  const point=(i,r)=>[cx+Math.cos(-Math.PI/2+i*Math.PI/4)*r,cy+Math.sin(-Math.PI/2+i*Math.PI/4)*r];
  function polygon(r,color){c.beginPath();for(let i=0;i<8;i++){const [x,y]=point(i,r);if(i)c.lineTo(x,y);else c.moveTo(x,y)}c.closePath();c.strokeStyle=color;c.lineWidth=1.5;c.stroke()}
@@ -271,17 +268,17 @@ function draw(canvas,d){
  axes.forEach(([_,v],i)=>{if(!finite(v))return;const [x,y]=point(i,R*v/100);c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fillStyle=green;c.fill()});
  q.axes.forEach(([label,v],i)=>{const yy=770+i*33;text(label,529,yy,22,fg,650);rect(680,yy-5,235,10,"#e5e8de",5);if(finite(v))rect(680,yy-5,235*v/100,10,v>=70?"#348361":v<45?"#b76a4b":"#9e974d",5);text(finite(v)?v+"점":"—",1008,yy,22,muted,700,"right")});
  text("— : 비교 표본 또는 기록 부족",69,1101,19,muted,600);
- rect(44,1140,992,180,"#fffdf7",16);text("추가 발견된 특징",69,1170,28,fg,850);
+ rect(44,1140,992,180,"#ffffff",16);text("추가 발견된 특징",69,1170,28,fg,850);
  if(!t.secondary.length)text("추가로 두드러지는 유형 없음",69,1232,25,muted,600);
  t.secondary.forEach((item,i)=>{const yy=1214+i*50;text(item.name,69,yy,25,item.color,800,"left",390);text(item.evidence,1007,yy,21,muted,650,"right",540)});
- rect(44,1338,992,150,"#fffdf7",16);
+ rect(44,1338,992,150,"#ffffff",16);
  const facts=[["스쿼드 MVP",d.best?.label||"평가 보류"],["우선 점검 선수",d.review?.label||"판단 보류"],["취약 시간대",d.worstTime||"판정 보류"],["천적 팀컬러",d.nemesis||"비교 표본 부족"]];
  facts.forEach(([label,v],i)=>{const xx=69+(i%2)*482,yy=1371+Math.floor(i/2)*62;text(label,xx,yy,20,muted,650);text(v,xx,yy+26,25,fg,780,"left",455)});
- rect(44,1506,992,103,"#dce7d6",15);text("고수냥의 소견",67,1531,23,green,850);wrap(t.tip,67,1566,24,945,2);
+ rect(44,1506,992,103,"#dce7d6",15);text("분석 소견",67,1531,23,green,850);wrap(t.tip,67,1566,24,945,2);
  text("FIFAGOSU.COM",44,1630,31,"#235347",900);text("선수 비교는 동일 카드·포지션 / 강화 구분 없음",1036,1630,19,muted,600,"right");c.restore();
 }
 function boot(){
- const run=()=>{document.querySelectorAll(".mk-up > h2,.mk-up > h3").forEach(el=>attach(el,"rise"));document.querySelectorAll(".mk-down > h2,.mk-down > h3").forEach(el=>attach(el,"fall"));document.querySelectorAll(".fc-detail-prefix").forEach(el=>{if(el.textContent.trim()==="공지")attach(el,"notice")});document.querySelectorAll(".fc-mobile-notice,.fc-notice .fc-type").forEach(el=>attach(el,"notice"));const fun=document.querySelector(".arc-game-tab");if(fun)attach(fun,"game")};
+ const run=()=>{document.querySelectorAll(".fc-detail-prefix").forEach(el=>{if(el.textContent.trim()==="공지")attach(el,"notice")});document.querySelectorAll(".fc-mobile-notice,.fc-notice .fc-type").forEach(el=>attach(el,"notice"))};
  let queued=false;const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;run()})};run();if(typeof MutationObserver!=="undefined")new MutationObserver(records=>{if(records.some(r=>[...r.addedNodes].some(n=>n.nodeType===1&&!n.classList?.contains("fg-mascot-art"))||[...r.removedNodes].some(n=>n.nodeType===1&&n.classList?.contains("fg-mascot-art"))))schedule()}).observe(document.body,{subtree:true,childList:true});document.addEventListener("fg:view",schedule);
 }
 const api={types,metrics,priceComparison,classify,profile,scene,sceneSource,heroScene,image,attach,draw,tiles,newTiles,cinematicTiles,ready,isReady};if(typeof module!=="undefined"&&module.exports)module.exports=api;else{root.FGMascot=api;if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot,{once:true});else boot()}

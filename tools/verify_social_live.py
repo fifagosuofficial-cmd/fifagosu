@@ -132,7 +132,10 @@ def verify():
     assert "gosunyang-art.webp" in mascot and "gosunyang-health-scenes.webp" in mascot and "뚜렷한 유형 없음" in mascot and "function profile(" in mascot and "gosunyang-cinematic-scenes.webp" in mascot and "function heroScene(" in mascot
     assert "무림 수련형" not in mascot and "무공" not in mascot
     assert "gosunyang-pixel.webp" in games and "function person(" not in games
-    assert "내 스쿼드 건강검진 결과 보기" in app and "FGMascot.ready" in app
+    assert "내 스쿼드 분석 결과표" in app and "FGMascot.ready" in app
+    assert "gosunyang-cutouts.png" in mascot and "expressionTiles" in mascot
+    with urllib.request.urlopen(request("/assets/mascot/gosunyang-cutouts.png", "image/png"), timeout=15) as response:
+        assert response.read(8) == bytes.fromhex("89504e470d0a1a0a")
     assert "minigames.js?v=10" in fun
     print("Public original mascot report and both game sprite assets OK", flush=True)
     try:

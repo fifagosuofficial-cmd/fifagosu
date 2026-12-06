@@ -27,7 +27,9 @@
 .fg-mascot-enhance,.fg-mascot-message{width:88px;height:62px}
 .fg-mascot-small{width:49px;height:34px}
 .fc-mobile-notice .fg-mascot-small,.fc-detail-prefix .fg-mascot-small,.fc-notice .fc-type .fg-mascot-small{width:28px;height:20px}
-.arcade .arc-tile[data-game="penalty"] .arc-emoji,.arcade .arc-tile[data-game="lifting"] .arc-emoji{display:block;width:68px;height:68px;background-image:url("/assets/mascot/gosunyang-pixel.webp?v=original-1");background-size:400% 300%;background-repeat:no-repeat;font-size:0;image-rendering:pixelated;margin:0 auto 4px}
-.arcade .arc-tile[data-game="penalty"] .arc-emoji{background-position:66.6667% 50%}
-.arcade .arc-tile[data-game="lifting"] .arc-emoji{background-position:100% 50%}
+
 @media(max-width:480px){.fg-mascot-cta-art{width:66px;height:46px}.fg-mascot-small{width:42px;height:29px}}
+
+/* Remove decorative images from market titles, analysis actions, loading states and arcade navigation. */
+.mk-up>h2 .fg-mascot-art,.mk-up>h3 .fg-mascot-art,.mk-down>h2 .fg-mascot-art,.mk-down>h3 .fg-mascot-art,.fg-health-cta .fg-mascot-art,.fg-result-loading .fg-mascot-art,.sq-loading .fg-mascot-art,.arc-game-tab .fg-mascot-art{display:none!important}
+.fg-health-cta{padding:12px 16px!important;border-color:#285a47!important;border-radius:8px!important;background:#21513f!important;box-shadow:none!important;gap:12px!important;color:#fff!important}.fg-health-cta:hover{background:#2b634e!important}.fg-health-copy small{color:#d6e5dd}.fg-health-arrow{color:#fff;font-size:24px}

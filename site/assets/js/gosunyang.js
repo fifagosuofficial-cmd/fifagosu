@@ -182,15 +182,22 @@ function classify(d){
 }
 // Original football situation comics. One illustration per report type, no mascot.
 const memeTypes=["pending","balanced","late","gate","attack","finish","bp","swap","cross","midfield","counter","possess","first","drama","wall","value","master","bombard","off","assassin","longshot","bus","keeper","header","tackle","cards","defweak","comeback","hold","donate","draw","close","passfactory","passfail","through","longpass","physical","tiki","ace","ranklow","roller","hex"],memeQuips={"pending":"기록이 더 필요합니다.","balanced":"오늘도 무난하게.","late":"75분 칼퇴근.","gate":"어서 오세요.","attack":"수비는 다음 경기부터.","finish":"골대 빼고 다 맞힘.","bp":"성능은 다음 달에.","swap":"또 이사합니다.","cross":"공이 땅을 싫어함.","midfield":"중원 단체 휴가.","counter":"축구 참 쉽죠?","possess":"공 소유권 등기 완료.","first":"시작 인사는 실점으로.","drama":"쿠키영상까지 보고 가세요.","wall":"골문 출입 금지.","value":"가성비로 우승.","master":"상대도 사람입니다.","bombard":"골키퍼 야근 확정.","off":"관중석 유효슈팅 1위.","assassin":"한 발이면 충분.","longshot":"박스 안 출입 금지.","bus":"주차 완료.","keeper":"퇴사하겠습니다.","header":"공중볼 뷔페 개장.","tackle":"잔디 철거 전문.","cards":"선수 카드보다 심판 카드.","defweak":"수비수 관중석 직관 중.","comeback":"실점해야 시동 걸림.","hold":"선제골 철통 보안.","donate":"승점 무료 나눔.","draw":"승점 1점씩 사이좋게.","close":"한 골이면 됐습니다.","passfactory":"슈팅은 외주 줌.","passfail":"배송지 주소 오류.","through":"하이패스 전용.","longpass":"전국 당일배송.","physical":"몸싸움은 자신 있습니다.","tiki":"상대는 공 구경 중.","ace":"1인 기업 운영 중.","ranklow":"같은 카드, 다른 결과.","roller":"어제는 챔피언.","hex":"구멍 없는 육각형."};
-let atlas=null,loaded=false;
-const ready=typeof Image==="undefined"?Promise.resolve(false):new Promise(resolve=>{atlas=new Image();atlas.onload=()=>{loaded=atlas.naturalWidth===2880&&atlas.naturalHeight===2240;resolve(loaded)};atlas.onerror=()=>resolve(false);atlas.src="/assets/report/football-memes.svg?v=1"});
+// Approved pixel atlas: 7 columns x 6 rows, in the exact memeTypes order.
+const pixelEnabled=false; // enabled by build.py only when the verified artwork is present
+const pixelArt="/assets/report/football-pixel.webp?v=62586471";
+let atlas=null,loaded=false,pixel=false;
+const ready=typeof Image==="undefined"?Promise.resolve(false):new Promise(resolve=>{
+ function loadFallback(){atlas=new Image();atlas.onload=()=>{loaded=atlas.naturalWidth===2880&&atlas.naturalHeight===2240;resolve(loaded)};atlas.onerror=()=>resolve(false);atlas.src="/assets/report/football-memes.svg?v=1"}
+ if(!pixelEnabled){loadFallback();return}
+ atlas=new Image();atlas.onload=()=>{if(atlas.naturalWidth!==1848||atlas.naturalHeight!==1584){loadFallback();return}pixel=true;loaded=true;resolve(true)};atlas.onerror=loadFallback;atlas.src=pixelArt;
+});
 const isReady=()=>loaded;
-function sceneSource(id){const tile=Math.max(0,memeTypes.indexOf(id));return {src:atlas,tile,sw:480,sh:320,sx:tile%6*480,sy:Math.floor(tile/6)*320,kind:"football"}}
+function sceneSource(id){const tile=Math.max(0,memeTypes.indexOf(id));const cols=pixel?7:6,sw=pixel?264:480,sh=pixel?264:320;return {src:atlas,tile,sw,sh,sx:tile%cols*sw,sy:Math.floor(tile/cols)*sh,kind:pixel?"pixel":"football"}}
 function heroScene(c,id,x,y,w,h){
  c.save();c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,18);else c.rect(x,y,w,h);c.clip();
  c.fillStyle="#173b31";c.fillRect(x,y,w,h);
- if(loaded){const {src,sx,sy,sw,sh}=sceneSource(id);const aw=w*.58;c.drawImage(src,sx,sy,sw,sh,x+w-aw,y,aw,h);}
- const shade=c.createLinearGradient(x,y,x+w,y);shade.addColorStop(0,"#142d2b");shade.addColorStop(.40,"#142d2b");shade.addColorStop(.54,"rgba(20,45,43,.75)");shade.addColorStop(.68,"rgba(20,45,43,0)");c.fillStyle=shade;c.fillRect(x,y,w,h);c.restore();return loaded;
+ if(loaded){const {src,sx,sy,sw,sh}=sceneSource(id);const aw=pixel?Math.min(w*.58,h*sw/sh):w*.58;c.imageSmoothingEnabled=!pixel;c.drawImage(src,sx,sy,sw,sh,x+w-aw,y,aw,h);}
+ const shade=c.createLinearGradient(x,y,x+w,y);shade.addColorStop(0,"#142d2b");shade.addColorStop(.40,"#142d2b");shade.addColorStop(.54,"rgba(20,45,43,.75)");shade.addColorStop(pixel?.63:.68,"rgba(20,45,43,0)");c.fillStyle=shade;c.fillRect(x,y,w,h);c.restore();return loaded;
 }
 function draw(canvas,d){
  const c=canvas.getContext("2d");if(!c)throw Error("이미지 생성 미지원");

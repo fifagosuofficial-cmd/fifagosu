@@ -575,6 +575,20 @@ def main(argv=None):
     # Generate raster compatibility icons and share images from the approved logo.
     import runpy
     runpy.run_path(str(SITE / 'brand_assets.py'))['generate'](out / 'site/brand')
+    # Do not activate incomplete or incorrect report art.
+    pixel_art = out / "assets" / "report" / "football-pixel.webp"
+    if pixel_art.is_file():
+        from PIL import Image as PixelImage
+        import hashlib as PixelHash
+        assert PixelHash.sha256(pixel_art.read_bytes()).hexdigest() == "62586471772bbf99585f5282c13b539ccff25ec48d5331863c2abdcc6227bc64", "Unapproved pixel atlas"
+        with PixelImage.open(pixel_art) as art:
+            assert art.size == (1848,1584) and art.format == "WEBP", "Invalid pixel atlas"
+            art.verify()
+        report_js = out / "assets" / "js" / "gosunyang.js"
+        source = report_js.read_text(encoding="utf-8")
+        assert "const pixelEnabled=false;" in source
+        report_js.write_text(source.replace("const pixelEnabled=false;", "const pixelEnabled=true;", 1), encoding="utf-8")
+
     # Dedicated public PWA assets, independent of the historical brand directory.
     pwa_dir = out / "assets" / "pwa"
     pwa_dir.mkdir(parents=True, exist_ok=True)

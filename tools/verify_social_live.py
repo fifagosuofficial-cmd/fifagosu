@@ -120,6 +120,13 @@ def verify():
     art = get("/assets/report/football-memes.svg?fgverify=" + stamp)
     assert art.startswith("<svg") and "PASS" in art and "EXPRESS" in art
     assert "gosunyang-art.webp" not in report
+    if "const pixelEnabled=true;" in report:
+        with urllib.request.urlopen(request("/assets/report/football-pixel.webp?v=62586471", "image/webp"), timeout=30) as response:
+            raw = response.read()
+            assert hashlib.sha256(raw).hexdigest() == "62586471772bbf99585f5282c13b539ccff25ec48d5331863c2abdcc6227bc64"
+        print("Public approved 42-scene pixel atlas verified", flush=True)
+    else:
+        print("Approved pixel atlas not yet uploaded; previous report artwork retained", flush=True)
     assert "function footballer(" in games and "gosunyang-pixel.webp" not in games
     assert "minigames.js?v=11" in fun
     for grade in (0, 1, 3, 5, 8, 11, 13):

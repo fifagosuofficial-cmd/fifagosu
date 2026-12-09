@@ -34,3 +34,10 @@ const w={};vm.runInNewContext(js.replace("window.FGArcade={mount};","window.FGAr
 draws=[];w.FGArcade.penaltyFrame(ctx,0);assert.equal(draws.length,0);assert.ok(js.includes("function footballer("));
 draws=[];w.FGArcade.liftPlayer(ctx,128,0,0,1,1,false);assert.equal(draws.length,0);assert.ok(!js.includes("gosunyang-pixel.webp"));
 console.log("42 football scenes, 40 scored types, ten axes and both human player game render paths passed.");
+
+const reportSource=fs.readFileSync(path.join(__dirname,"../site/assets/js/gosunyang.js"),"utf8");
+class PixelImage {set src(v){this.url=v;this.naturalWidth=1848;this.naturalHeight=1584;this.onload?.()}}
+const sandbox={module:{exports:{}},Image:PixelImage};
+vm.runInNewContext(reportSource.replace("const pixelEnabled=false;","const pixelEnabled=true;"),sandbox);
+const PM=sandbox.module.exports;assert.equal(PM.isReady(),true);
+for(let i=0;i<42;i++){const id=PM.memeTypes[i],src=PM.sceneSource(id);assert.equal(src.kind,"pixel");assert.equal(src.tile,i);assert.equal(src.sx,i%7*264);assert.equal(src.sy,Math.floor(i/7)*264)}

@@ -131,14 +131,14 @@ def test_floating_chat_is_shared_and_minimal():
     assert '_social.html' in build
 
 
-def test_mobile_nav_keeps_ten_links_without_extra_callout_row():
+def test_mobile_nav_keeps_nine_links_without_extra_callout_row():
     import re
     css = (ROOT / "site/assets/css/main.css").read_text("utf-8")
     welcome = (ROOT / "site/assets/css/welcome.css").read_text("utf-8")
     for name in ("base.html", "index.html"):
         html = (ROOT / "site/templates" / name).read_text("utf-8")
         menu = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', html, re.S).group(1)
-        assert len(re.findall(r'<a\s', menu)) == 10
+        assert len(re.findall(r'<a\s', menu)) == 9
         assert "내 약점 찾기!" in menu and 'class="nav-fun"' in menu
     assert "gap:2px;margin-top:2px;padding:0 0 4px!important" in css
     assert "min-height:30px;height:30px;box-sizing:border-box" in css

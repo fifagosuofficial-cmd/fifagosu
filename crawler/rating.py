@@ -30,11 +30,6 @@ import sys
 import time
 from pathlib import Path
 
-try:
-    from .weekly import OFFICIAL_SEEDS, clean_match, match_key, record
-except ImportError:
-    from weekly import OFFICIAL_SEEDS, clean_match, match_key, record
-
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("FG_DATA", ROOT / "data"))
 API = os.environ.get("FG_API", "https://fifagosu.com/api")
@@ -287,7 +282,7 @@ def collect(api, mt, seeds, cap):
             heapq.heappush(heap, (9998, len(queued), o))     # 시드는 등급을 몰라도 먼저 방문
             queued.add(o)
     used_matches = taken = 0
-    ranker_matches, weekly_matches = {}, {}
+    ranker_matches = {}
     while heap and taken < cap:
         _, _, ouid = heapq.heappop(heap)
         if ouid in visited:
@@ -314,9 +309,6 @@ def collect(api, mt, seeds, cap):
                 continue
             seen.add(mid)
             if mt == "50":
-                cleaned = clean_match(d)
-                if cleaned:
-                    weekly_matches[match_key(str(mid))] = cleaned
                 cards = champion_cards(d)
                 if cards:
                     match_date = d.get("matchDate") or ""
@@ -333,7 +325,7 @@ def collect(api, mt, seeds, cap):
                     queued.add(o)
                     heapq.heappush(heap, (div, len(queued), o))
     return agg, {"users": len(visited), "matches": len(seen), "used": used_matches,
-                 "ranker_matches": ranker_matches, "weekly_matches": weekly_matches}
+                 "ranker_matches": ranker_matches}
 
 
 def save_ranker_usage(data, fresh_matches, today=None):
@@ -368,7 +360,7 @@ def save_ranker_usage(data, fresh_matches, today=None):
     return cards
 
 
-def run(api, seeds, data=DATA, out_name="rating.json", save=True, official_seeds=()):
+def run(api, seeds, data=DATA, out_name="rating.json", save=True):
     data = Path(data)
     path = data / out_name
     try:
@@ -378,17 +370,15 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True, official_seeds
     out = {"updated": dt.datetime.now(KST).isoformat(timespec="seconds"), "src": {"users": 0, "matches": 0}}
     per = max(1, api.max_details // len(MATCH_TYPES))
     changed = False
-    ranker_matches, weekly_matches = {}, {}
+    ranker_matches = {}
     for mt in MATCH_TYPES:
         try:
-            pool = list(dict.fromkeys([*seeds, *official_seeds])) if mt == "50" else seeds
-            agg, st = collect(api, mt, pool, per)
+            agg, st = collect(api, mt, seeds, per)
         except Exception as e:  # noqa: BLE001 — 한 종류가 실패해도 다른 종류·이전 값은 지켜요
             log(f"{mt} 수집 실패:", e.__class__.__name__, str(e)[:160])
             agg, st = None, {"users": 0, "matches": 0, "used": 0, "ranker_matches": {}}
         if mt == "50":
             ranker_matches = st.get("ranker_matches") or {}
-            weekly_matches = st.get("weekly_matches") or {}
         res = agg.result() if agg else {"groups": {}}
         if st["used"] >= MIN_MATCHES and res["groups"]:
             out[mt] = res
@@ -402,7 +392,6 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True, official_seeds
         out["src"]["matches"] += st["matches"]
     out["src"]["calls"] = api.calls
     if save:
-        record(data, weekly_matches)
         cards = save_ranker_usage(data, ranker_matches)
         if cards:
             log(f"챔피언스 이상 공식경기 사용 카드: {len(cards)}종 · 최근 7일")
@@ -480,7 +469,7 @@ def main(argv=None):
         return 0
     api = Api(a.api, delay=a.delay, max_details=a.max_details)
     try:
-        run(api, seeds, a.data, official_seeds=OFFICIAL_SEEDS)
+        run(api, seeds, a.data)
     except Exception as e:  # noqa: BLE001 — 평점 기준은 없어도 사이트가 동작(이전 파일 유지)
         log("실패(이전 파일 유지):", e.__class__.__name__, str(e)[:200])
     try:

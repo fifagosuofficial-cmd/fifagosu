@@ -1,0 +1,13 @@
+body[data-view="mypage"]>.wrap>.fg-community{width:100%;min-width:0;box-sizing:border-box}
+.fg-value-up{color:#bf2732}.fg-value-down{color:#155bb8}
+.fg-asset-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.fg-asset-metrics>div{border:1px solid var(--line,#dce7df);background:var(--surface,#fff);padding:12px;border-radius:6px}
+.fg-asset-metrics strong,.fg-asset-metrics small{display:block}
+.fg-asset-actions{display:flex;gap:8px;flex-wrap:wrap}
+.fg-asset-scroll{max-width:100%;overflow:auto;margin:12px 0}
+.fg-asset-scroll table{width:100%;border-collapse:collapse;font-size:.89rem}
+.fg-asset-scroll th,.fg-asset-scroll td{text-align:left;border-bottom:1px solid var(--line,#dce7df);padding:8px;white-space:nowrap}
+.fg-asset-scroll form{display:flex;align-items:center;gap:5px}
+#fgAssets input[name="paid"]{width:125px}
+#fgAssets input[type="checkbox"]{width:auto}
+.fg-value-figure{margin:12px 0}.fg-value-figure canvas{width:100%;max-width:720px}.fg-value-figure figcaption{color:var(--muted,#53675c);font-size:.88rem}

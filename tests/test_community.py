@@ -60,7 +60,7 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
     out.mkdir()
     (out / "calc.html").write_text("old", encoding="utf-8")
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["홈", "소식", "위클리", "전적 진단", "선수 거래소", "AI 스쿼드", "게시판", "카드 검색", "강화·현질 효율", "킥킥"]
+    expected = ["홈", "소식", "전적 진단", "선수 거래소", "AI 스쿼드", "게시판", "카드 검색", "강화·현질 효율", "킥킥"]
     for file in ("index.html", "board/index.html", "news/index.html", "press/index.html", "patch/index.html", "sim/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         bubble = doc.select_one("nav.menu > a.nav-diag-feature .fg-diag-bubble")
@@ -296,7 +296,7 @@ def test_primary_menu_links_survive_spa_path_changes(tmp_path):
     from urllib.parse import urljoin
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["/", "/news/", "/weekly/", "/diag", "/trade/", "/squad/", "/board/", "/cards", "/sim/", "/fun/"]
+    expected = ["/", "/news/", "/diag", "/trade/", "/squad/", "/board/", "/cards", "/sim/", "/fun/"]
     for file in ("index.html", "diag.html", "sim/index.html", "trade/index.html", "guide/index.html", "board/index.html", "news/index.html", "squad/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         hrefs = [a["href"] for a in doc.select("nav.menu > a")]

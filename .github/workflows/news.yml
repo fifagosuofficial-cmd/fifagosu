@@ -63,6 +63,8 @@ jobs:
           python site/build.py --data data --out dist
           cp -r functions dist/
           cp -r data dist/
+          rm -f dist/data/weekly-samples.json
+          rm -rf dist/data/weekly
           rm -f dist/data/state.json
 
       - name: Check Pages asset sizes

@@ -139,7 +139,7 @@ test("cat rank caps activity, excludes self votes, hides private identifiers",as
 
 test("seven enhancement ranks preserve XP and report grade boundaries",async()=>{
  const {sql,env}=fixture();
- const r=await callFixture(env,"me",null,"a");assert.equal(r.status,200);assert.equal(r.data.member.rank.grade,0);assert.equal(r.data.member.rank.name,"0강냥");
+ const r=await callFixture(env,"me",null,"a");assert.equal(r.status,200);assert.equal(r.data.member.rank.grade,0);assert.equal(r.data.member.rank.name,"0강");
  await callFixture(env,"comment-vote",{id:1,value:1},"b");
  assert.equal((await callFixture(env,"me",null,"a")).data.member.rank.points,11);
  const src=source.match(/const LEVELS=(\[.*?\]);/);assert.ok(src);

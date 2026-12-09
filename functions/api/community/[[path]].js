@@ -17,7 +17,7 @@ const str=(v,max,min=1)=>{check(typeof v==="string"&&v.trim().length>=min&&v.tri
 const integer=(v,min=1,max=Number.MAX_SAFE_INTEGER)=>{check(Number.isSafeInteger(v)&&v>=min&&v<=max,"잘못된 번호입니다.");return v};
 const adminFor=(env,m)=>Boolean(m&&String(env.COMMUNITY_ADMIN_SUBS||"").split(",").map(x=>x.trim()).includes(m.subject));
 // Author verification is calculated on the server. Never return the Google subject.
-const LEVELS=[[0,"0강냥",0],[30,"1강냥",1],[100,"3강냥",3],[500,"5강냥",5],[2000,"8강냥",8],[8000,"11강냥",11],[16000,"13강냥",13]];
+const LEVELS=[[0,"0강",0],[30,"1강",1],[100,"3강",3],[500,"5강",5],[2000,"8강",8],[8000,"11강",11],[16000,"13강",13]];
 function rankFor(points){points=Math.max(0,Number(points)||0);let i=LEVELS.length-1;while(i>0&&points<LEVELS[i][0])i--;return {level:i+1,grade:LEVELS[i][2],name:LEVELS[i][1],points,next:LEVELS[i+1]?.[0]??null,floor:LEVELS[i][0]}}
 const publicAuthor=(env,{author_subject,author_id,...row},ranks=new Map())=>({...row,verified:!!author_subject&&adminFor(env,{subject:author_subject}),rank:author_id?ranks.get(author_id)||rankFor(0):null});
 // Daily activity is capped per UTC day; positive votes from other members count only on visible content.

@@ -11,17 +11,22 @@ const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
 const rect=(c,x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))};
 function poly(c,points,color){c.fillStyle=color;c.beginPath();points.forEach(([x,y],i)=>i?c.lineTo(Math.round(x),Math.round(y)):c.moveTo(Math.round(x),Math.round(y)));c.closePath();c.fill()}
 function pixelBall(c,x,y,size=4){x=Math.round(x);y=Math.round(y);const d=size;rect(c,x-d,y-d+1,d*2+1,d*2-1,"#17252d");rect(c,x-d+1,y-d,d*2-1,d*2+1,"#17252d");rect(c,x-d+1,y-d+1,d*2-1,d*2-1,"#fff8e8");rect(c,x-1,y-1,3,3,"#263945");rect(c,x-d+1,y,2,2,"#65757e");rect(c,x+1,y-d+1,2,2,"#263945")}
-// Real transparent 4×3 sprite atlas, taken from the approved pixel Gosunyang artwork.
-const spriteAtlas=new Image(),spriteReady=new Promise(resolve=>{spriteAtlas.onload=()=>resolve(spriteAtlas.naturalWidth===512&&spriteAtlas.naturalHeight===384);spriteAtlas.onerror=()=>resolve(false)});
-spriteAtlas.src="/assets/mascot/gosunyang-pixel.webp?v=original-1";
-async function requireSprite(game){if((game==="penalty"||game==="lifting")&&!await spriteReady)throw Error("고수냥 게임 이미지를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.")}
-function mascot(c,frame,x,floor,size=48,flip=false,angle=0){
- if(!spriteAtlas.complete||spriteAtlas.naturalWidth!==512)return;
- const i=Math.max(0,Math.min(11,frame|0)),sx=i%4*128,sy=Math.floor(i/4)*128;
- // The live game ball is rendered by the physics engine; crop the decorative ball from the source pose.
- const sw=i===6?114:i===7?106:128,dh=size,dw=size*sw/128;
- c.save();c.translate(Math.round(x),Math.round(floor-dh/2));if(angle)c.rotate(angle);if(flip)c.scale(-1,1);
- c.imageSmoothingEnabled=false;c.drawImage(spriteAtlas,sx,sy,sw,128,Math.round(-dw/2),Math.round(-dh/2),Math.round(dw),Math.round(dh));c.restore();
+// Human footballers, drawn as pixel sprites; no external assets or game-start dependency.
+async function requireSprite(){return true}
+function footballer(c,frame,x,floor,size=48,flip=false,angle=0,keeper=false){
+ const i=frame|0,kit=keeper?"#e6b846":"#e9eee6",trim=keeper?"#8e6825":"#176548",skin="#dca57e",shadow="#172b36";
+ c.save();c.translate(Math.round(x),Math.round(floor-size/2));if(angle)c.rotate(angle);c.scale((flip?-1:1)*size/48,size/48);
+ const stride=i===3?4:i===4?-4:0,kick=i===6||i===7;
+ // Outline, hair, skin, jersey, shorts, socks and boots.
+ rect(c,-8,-23,16,15,shadow);rect(c,-6,-21,12,12,skin);rect(c,-7,-23,14,5,"#382e29");rect(c,4,-17,3,4,skin);rect(c,3,-16,2,2,shadow);
+ rect(c,-11,-9,22,20,shadow);rect(c,-9,-7,18,16,kit);rect(c,-9,-7,18,3,trim);rect(c,-3,-4,6,7,trim);rect(c,-8,8,16,8,"#183947");
+ if(i===11){rect(c,-15,-18,5,15,kit);rect(c,10,-18,5,15,kit);rect(c,-15,-22,5,5,skin);rect(c,10,-22,5,5,skin)}
+ else if(keeper){rect(c,-18,-8,9,5,kit);rect(c,9,-8,9,5,kit);rect(c,-21,-9,5,7,"#f2eee2");rect(c,16,-9,5,7,"#f2eee2")}
+ else{rect(c,-15,-4+stride,6,11,kit);rect(c,9,-4-stride,6,11,kit);rect(c,-15,5+stride,5,5,skin);rect(c,10,5-stride,5,5,skin)}
+ rect(c,-8,15,6,7,kit);rect(c,-9,21,9,3,shadow);
+ if(kick){rect(c,2,15,8,5,kit);rect(c,8,12,10,5,kit);rect(c,17,11,5,7,shadow)}
+ else{rect(c,3,15-stride,6,7,kit);rect(c,3,21-stride,10,3,shadow)}
+ c.restore();
 }
 function crowd(c,w=256){rect(c,0,0,w,17,"#17273d");rect(c,0,17,w,18,"#31455e");rect(c,0,35,w,6,"#536a76");for(let j=0;j<3;j++)for(let i=0;i<43;i++){let x=i*6+((j%2)*3),y=10+j*8;rect(c,x,y,3,3,["#d8b498","#b7d8d1","#ec7580","#7c9bb6","#eef2d4"][(i*7+j*3)%5]);rect(c,x-1,y+3,5,3,["#536d9a","#b14a62","#389a83","#e4c46a"][(i+j*2)%4])}rect(c,0,39,w,5,"#f0e5c7");for(let i=0;i<8;i++)rect(c,i*32,40,29,3,i%2?"#568fba":"#d36e72")}
 function pitch(c){crowd(c);rect(c,0,44,256,100,"#398b61");for(let i=0;i<6;i++){const y=44+i*16;rect(c,0,y,256,16,i%2?"#429967":"#388b5e")}poly(c,[[90,47],[166,47],[248,143],[8,143]],"#4da86f");for(let i=0;i<4;i++){const y=56+i*23,half=38+(y-44)*.82;poly(c,[[128-half,y],[128+half,y],[128+half+9,y+9],[128-half-9,y+9]],"#469d66")}poly(c,[[79,57],[177,57],[215,105],[41,105]],"#e1f2d7");poly(c,[[81,59],[175,59],[210,103],[46,103]],"#4a9f68");poly(c,[[104,58],[152,58],[165,78],[91,78]],"#e1f2d7");poly(c,[[106,60],[150,60],[162,76],[94,76]],"#4a9f68");rect(c,125,106,6,3,"#f3f5dc")}
@@ -40,12 +45,12 @@ function penaltyFrame(c,t=0,shot=null,keeper=null,scored=null){
  if(ripple)for(let y=25;y<55;y+=6){for(let x=90;x<168;x+=7)rect(c,x+Math.round(ripple*Math.sin(y*.2)),y,2,1,"#d6e8d4")}
  const kx=128+side*32*d,ky=43-7*Math.sin(Math.PI*d);
  rect(c,kx-11,57,22,2,"#285c49");
- mascot(c,d>.1?3:0,kx,ky+15,38,side<0,side*d*.82);
+ footballer(c,d>.1?3:0,kx,ky+15,38,side<0,side*d*.82,true);
  const stride=active&&run<1?Math.sin(t/48)*Math.sin(Math.PI*run):0,px=104+run*19,py=126-run*17;
  const swing=active?Math.sin(Math.PI*clamp((t-280)/330)):0;
  rect(c,px-12,py+15,26,3,"#286a45");
  const frame=scored!==null&&t>920?(scored?11:10):swing>.28?6:active&&run<1?(Math.floor(t/85)%2?3:4):2;
- mascot(c,frame,px-5,py+15,52,false);
+ footballer(c,frame,px-5,py+15,52,false);
  const end=shot===null?128:99+29*shot;
  let bx=128+(end-128)*fly,by=108-63*fly-12*Math.sin(Math.PI*fly);
  if(scored===false&&fly===1){bx=kx+side*8;by=ky-5}
@@ -81,7 +86,7 @@ function liftPlayer(c,x,walk,anticip,kick,dir,miss=false){
  const px=Math.round(x),bob=Math.round(Math.abs(walk)*3),bend=Math.round(anticip*(1-kick)*2);
  rect(c,px-16,132,33,3,"#286a45");rect(c,px-11,131,23,1,"#286a45");
  const frame=miss?10:kick>.35?7:Math.abs(walk)>.15?(walk>0?3:4):anticip>.5?2:0;
- mascot(c,frame,px,132+bend-bob,64,dir<0);
+ footballer(c,frame,px,132+bend-bob,64,dir<0);
 }
 function liftFrame(c,elapsed,q,combo,pose="normal",pressed=q.direction){
  crowd(c);rect(c,0,44,256,100,"#388b5e");for(let i=0;i<5;i++)rect(c,0,44+i*20,256,10,"#419967");rect(c,0,129,256,2,"#e4f3db");rect(c,0,131,256,13,"#367b55");
@@ -108,7 +113,7 @@ function mount(app,layout){
   if(!alive||!status)return;
   const d=status,points=d.member.rank.points,practice=d.used>=d.limit||d.fee>points,fee=practice?"무료 연습":d.fee===0?"무료":"2 포인트";
   round=null;
-  render('<section class="hub-hero"><h1>미니게임</h1><p>축구 실력으로 포인트를 모아 고양이를 성장시켜 보세요.</p></section><div class="arc-summary"><div><small>보유 포인트</small><div class="arc-xp">'+points.toLocaleString("ko-KR")+' 포인트</div></div><div><small>오늘 포인트 보상 '+d.used+'/'+d.limit+'판</small><br><b>다음 참가 '+fee+'</b></div></div>'+
+  render('<section class="hub-hero"><h1>미니게임</h1><p>축구 실력으로 포인트를 모아 등급을 올려 보세요.</p></section><div class="arc-summary"><div><small>보유 포인트</small><div class="arc-xp">'+points.toLocaleString("ko-KR")+' 포인트</div></div><div><small>오늘 포인트 보상 '+d.used+'/'+d.limit+'판</small><br><b>다음 참가 '+fee+'</b></div></div>'+
    (d.pending?'<button class="cta" id="arcResume">진행 중인 '+G[d.pending.game][0]+' 이어하기</button>':'')+
    '<div class="arc-grid">'+Object.entries(G).map(([id,[name,emoji,desc]])=>'<button type="button" class="arc-tile" data-game="'+id+'" '+(d.pending?'disabled':'')+'><span class="arc-emoji" aria-hidden="true">'+emoji+'</span><b>'+name+'</b><small>'+desc+'</small><em>'+(practice?"무료 연습 · 포인트 없음":id==="lifting"?"최대 +100 포인트":"최대 +12 포인트")+'</em></button>').join("")+'</div>'+
    '<div class="arc-panel"><h2>포인트 보상</h2><p class="arc-notice">하루 첫 판 무료 · 이후 2 포인트 · 포인트 보상 최대 5판<br>이후에는 무료 연습으로 무제한 플레이할 수 있습니다.<br>다른 게임: 성공 0~4개는 개당 2 포인트 · 5개 성공 12 포인트<br>리프팅: 횟수 제한 없음 · 5/10/15/20/30/50콤보부터 12/20/35/50/70/100 포인트. 4콤보 이하는 개당 2 포인트.<br>포인트는 현금·BP로 교환할 수 없는 활동 점수입니다. 중단한 게임은 10분 이내 이어할 수 있으며 만료 시 참가비를 환급합니다(참가 횟수는 차감).</p></div>'+
@@ -123,8 +128,8 @@ function mount(app,layout){
   const q=r.question,game=r.game,action=game==="penalty"||game==="lifting";
   const feedbackText=feedback?(feedback.correct?"성공! ":"아쉽네요. ")+(game==="price"&&feedback.prices?feedback.prices.map(bp).join(" / "):game==="player"?"정답: "+feedback.answer:""):"";
   let answers="";
-  if(game==="penalty")answers='<canvas id="arcCanvas" class="arc-pixel" width="256" height="144" role="img" aria-label="고수냥과 골키퍼의 승부차기"></canvas><div class="arc-shot-controls">'+q.choices.map((name,i)=>'<button type="button" data-answer="'+i+'"><span aria-hidden="true">'+["↖","↑","↗"][i]+'</span>'+name+'</button>').join("")+'</div><p class="arc-muted">방향을 고르면 선수가 슛합니다. 골키퍼의 방향은 매번 무작위입니다.</p>';
-  else if(game==="lifting")answers='<canvas id="arcCanvas" class="arc-pixel" width="256" height="144" role="img" aria-label="축구공을 차 올리는 픽셀 고수냥"></canvas><div class="arc-lift-controls"><button type="button" class="arc-lift-button" data-answer="0">◀ 왼쪽</button><button type="button" class="arc-lift-button" data-answer="1">오른쪽 ▶</button></div><p class="arc-muted">공이 날아가는 쪽의 버튼을 발끝에 닿을 때 누르세요. 방향이나 타이밍을 놓치면 종료!</p>';
+  if(game==="penalty")answers='<canvas id="arcCanvas" class="arc-pixel" width="256" height="144" role="img" aria-label="선수와 골키퍼의 승부차기"></canvas><div class="arc-shot-controls">'+q.choices.map((name,i)=>'<button type="button" data-answer="'+i+'"><span aria-hidden="true">'+["↖","↑","↗"][i]+'</span>'+name+'</button>').join("")+'</div><p class="arc-muted">방향을 고르면 선수가 슛합니다. 골키퍼의 방향은 매번 무작위입니다.</p>';
+  else if(game==="lifting")answers='<canvas id="arcCanvas" class="arc-pixel" width="256" height="144" role="img" aria-label="축구공을 차 올리는 픽셀 선수"></canvas><div class="arc-lift-controls"><button type="button" class="arc-lift-button" data-answer="0">◀ 왼쪽</button><button type="button" class="arc-lift-button" data-answer="1">오른쪽 ▶</button></div><p class="arc-muted">공이 날아가는 쪽의 버튼을 발끝에 닿을 때 누르세요. 방향이나 타이밍을 놓치면 종료!</p>';
   else answers='<div class="arc-answers">'+q.choices.map((x,i)=>'<button class="arc-choice" type="button" data-answer="'+i+'">'+esc(x)+'</button>').join("")+'</div>'+(game==="price"?'<p class="arc-muted">피파고수 일일 시세 스냅샷 '+esc(q.date||"")+' 기준</p>':'');
   render('<div class="arc-game-head"><b>'+G[game][0]+(r.practice?" · 연습":"")+'</b><small>'+(game==="lifting"?r.score+' 콤보 · '+esc(q.tier):(r.step+1)+' / 5 · '+r.score+' 성공')+'</small></div>'+(game==="lifting"?'<div class="arc-lift-record"><span>기록 도전 · 무제한</span><b>'+ (r.practice?"연습 모드":'현재 보상 '+liftReward(r.score)+' 포인트')+'</b></div>':'<div class="arc-progress"><i style="width:'+r.step*20+'%"></i></div>')+'<div class="arc-panel'+(action?' arc-pixel-panel':'')+'"><div class="arc-feedback" id="arcFeedback" role="status">'+esc(feedbackText)+'</div><h2>'+esc(q.prompt)+'</h2>'+answers+err+'</div><button class="ghost" id="arcBack">미니게임 목록 (나중에 이어하기)</button>');
   $("arcBack").onclick=refresh;

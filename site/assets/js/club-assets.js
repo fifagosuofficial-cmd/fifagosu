@@ -106,7 +106,7 @@
       escape(clock(current.match_date)) + " · 가격 확인 " + escape(clock(current.checked_at)) + '</p><div class="fc-tabs" aria-label="조회 기간">' +
       periods.map(([n,label]) => '<button type="button" data-asset-range="' + n + '" aria-pressed="' + (range === n) + '">' + label + '</button>').join("") +
       '</div>' + chart(history,current) +
-      '<div class="fg-asset-scroll"><table><thead><tr><th>선수</th><th>현재 시세</th><th>기간 변동률</th><th>최초 확인 시세</th><th>실제 매입가 (BP)</th></tr></thead><tbody>' +
+      '<div class="fg-asset-scroll"><table><thead><tr><th>선수</th><th>현재 시세</th><th>기간 변동률</th><th>최초 등록 시세</th><th>실제 매입가 (BP)</th></tr></thead><tbody>' +
       table + '</tbody></table></div><details><summary>선발 스쿼드 교체 이력</summary>' +
       (swaps ? '<p class="fc-note">추가 카드의 현재 시세에서 제외 카드의 직전 시세를 뺍니다.</p><ul>' + swaps + '</ul>' : '<p>기록된 교체가 없습니다.</p>') + '</details>';
     drawChart(history,current);

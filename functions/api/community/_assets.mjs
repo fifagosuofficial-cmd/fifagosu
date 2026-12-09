@@ -145,10 +145,8 @@ export async function refresh(context, id, nickname, daily = false) {
         "INSERT OR IGNORE INTO asset_changes VALUES(?,?,?,?)", id, squad.date, day, JSON.stringify(delta)));
     }
     for (const p of cards) statements.push(query(db, `INSERT INTO asset_cards(member_id,card_key,initial_price,initial_date)
-      VALUES(?,?,?,?) ON CONFLICT(member_id,card_key) DO UPDATE
-      SET initial_price=COALESCE(asset_cards.initial_price,excluded.initial_price),
-      initial_date=COALESCE(asset_cards.initial_date,excluded.initial_date)`,
-      id, key(p), p.price, p.price === null ? null : manifest.date));
+      VALUES(?,?,?,?) ON CONFLICT(member_id,card_key) DO NOTHING`,
+      id, key(p), p.price, manifest.date));
     await db.batch(statements);
   } finally {
     await query(db,"UPDATE asset_clubs SET lease_until=0 WHERE member_id=? AND lease_until=?",id,now + 90000).run();

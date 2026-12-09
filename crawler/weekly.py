@@ -8,6 +8,8 @@ import json
 KST = timezone(timedelta(hours=9))
 MIN_MATCHES = 20
 MIN_ROW = 5
+# Public 1v1 daily leaderboard starters; can be supplemented with RATING_SEEDS.
+OFFICIAL_SEEDS = ("dong3959", "Vixii486", "맨유더비맨", "카리나")
 POSITIONS = "GK SW RWB RB RCB CB LCB LB LWB RDM CDM LDM RM RCM CM LCM LM RAM CAM LAM RF CF LF RW RS ST LS LW".split()
 
 
@@ -167,6 +169,38 @@ def publish(data, today=None):
     save(target, {"start": start, "end": end, **report})
 
 
+def backfill(data):
+    """One bounded pass over older public official results for the first edition."""
+    from os import environ
+    from urllib.parse import urlencode
+    from rating import Api
+
+    today = datetime.now(KST).date()
+    if (data / f"weekly/{last_week(today)[0]}.json").exists():
+        return
+    api = Api(max_details=160)
+    seeds = dict.fromkeys((*OFFICIAL_SEEDS, *environ.get("RATING_SEEDS", "").split(",")))
+    seen, collected = set(), {}
+    for nick in list(seeds)[:4]:
+        if not nick.strip() or not (ouid := api.ouid(nick.strip())):
+            continue
+        ids = api.get("/fconline/v1/user/match?" + urlencode(
+            {"ouid": ouid, "matchtype": 50, "offset": 10, "limit": 40}))
+        pending = [mid for mid in ids if mid not in seen]
+        seen.update(pending)
+        for match in api.match_details(pending, 40):
+            if match.get("matchId") and (cleaned := clean_match(match)):
+                collected[match_key(str(match["matchId"]))] = cleaned
+    record(data, collected, today)
+    print(f"Weekly backfill collected {len(collected)} valid official matches.")
+
+
 if __name__ == "__main__":
-    import sys
-    publish(Path(sys.argv[1]))
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("data", type=Path)
+    parser.add_argument("--backfill", action="store_true")
+    args = parser.parse_args()
+    if args.backfill:
+        backfill(args.data)
+    publish(args.data)

@@ -9,6 +9,10 @@ on:
       minutes:
         description: "전체 카드 일일 스냅샷 수집 시간(분)"
         default: "300"
+      weekly_only:
+        description: "기존 시세로 위클리만 발행 (첫 발행용 공식경기 제한 수집)"
+        type: boolean
+        default: false
   push:
     branches: [main, renewal]    # 사이트 코드를 고치면 수집 없이 배포만 (renewal은 미리보기 주소로)
 
@@ -44,7 +48,7 @@ jobs:
           python-version: "3.12"
 
       - name: 수집
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && !inputs.weekly_only
         run: |
           pip install -q -r crawler/requirements.txt
           python crawler/fgcrawl.py daily --minutes "${{ github.event.inputs.minutes || vars.CRAWL_MINUTES || '300' }}"
@@ -56,7 +60,7 @@ jobs:
           python crawler/fgcrawl.py repair-season --season 881 --minutes 15
 
       - name: 챔피언스 평균 평점 (전적 진단 '평점 낮음' 기준)
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && !inputs.weekly_only
         continue-on-error: true      # 실패해도 이전 data/rating.json 을 그대로 두고 다음 단계 진행
         timeout-minutes: 15
         env:
@@ -64,11 +68,17 @@ jobs:
         run: python crawler/rating.py --api https://fifagosu.com/api
 
       - name: FG INDEX 장기 이력 누적 (전체 스냅샷만 사용)
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' && !inputs.weekly_only
         run: python crawler/fg_index.py data
 
       - name: 피파고수 위클리 발행
-        run: python crawler/weekly.py data
+        run: |
+          if [ "${{ inputs.weekly_only }}" = "true" ]; then
+            pip install -q -r crawler/requirements.txt
+            python crawler/weekly.py data --backfill
+          else
+            python crawler/weekly.py data
+          fi
 
       - name: data 브랜치에 저장 (기록 없이 최신 1개만 유지)
         if: github.event_name != 'push' || (github.ref_name == 'main' && contains(github.event.head_commit.message, '[repair-dr]'))

@@ -1,9 +1,10 @@
+body[data-view="mypage"]>.wrap>.fg-community{width:100%;min-width:0;box-sizing:border-box}
 .fg-value-up{color:#bf2732}.fg-value-down{color:#155bb8}
 .fg-asset-metrics,.fg-week-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
 .fg-asset-metrics>div,.fg-week-box{border:1px solid var(--line,#dce7df);background:var(--surface,#fff);padding:12px;border-radius:6px}
 .fg-asset-metrics strong,.fg-asset-metrics small{display:block}
 .fg-asset-actions{display:flex;gap:8px;flex-wrap:wrap}
-.fg-asset-scroll{overflow:auto;margin:12px 0}
+.fg-asset-scroll{max-width:100%;overflow:auto;margin:12px 0}
 .fg-asset-scroll table,.fg-week table{width:100%;border-collapse:collapse;font-size:.89rem}
 .fg-asset-scroll th,.fg-asset-scroll td,.fg-week th,.fg-week td{text-align:left;border-bottom:1px solid var(--line,#dce7df);padding:8px;white-space:nowrap}
 .fg-asset-scroll form{display:flex;align-items:center;gap:5px}

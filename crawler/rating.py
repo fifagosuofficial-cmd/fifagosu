@@ -31,9 +31,9 @@ import time
 from pathlib import Path
 
 try:
-    from .weekly import clean_match, match_key, record
+    from .weekly import OFFICIAL_SEEDS, clean_match, match_key, record
 except ImportError:
-    from weekly import clean_match, match_key, record
+    from weekly import OFFICIAL_SEEDS, clean_match, match_key, record
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("FG_DATA", ROOT / "data"))
@@ -368,7 +368,7 @@ def save_ranker_usage(data, fresh_matches, today=None):
     return cards
 
 
-def run(api, seeds, data=DATA, out_name="rating.json", save=True):
+def run(api, seeds, data=DATA, out_name="rating.json", save=True, official_seeds=()):
     data = Path(data)
     path = data / out_name
     try:
@@ -381,7 +381,8 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True):
     ranker_matches, weekly_matches = {}, {}
     for mt in MATCH_TYPES:
         try:
-            agg, st = collect(api, mt, seeds, per)
+            pool = list(dict.fromkeys([*seeds, *official_seeds])) if mt == "50" else seeds
+            agg, st = collect(api, mt, pool, per)
         except Exception as e:  # noqa: BLE001 — 한 종류가 실패해도 다른 종류·이전 값은 지켜요
             log(f"{mt} 수집 실패:", e.__class__.__name__, str(e)[:160])
             agg, st = None, {"users": 0, "matches": 0, "used": 0, "ranker_matches": {}}
@@ -479,7 +480,7 @@ def main(argv=None):
         return 0
     api = Api(a.api, delay=a.delay, max_details=a.max_details)
     try:
-        run(api, seeds, a.data)
+        run(api, seeds, a.data, official_seeds=OFFICIAL_SEEDS)
     except Exception as e:  # noqa: BLE001 — 평점 기준은 없어도 사이트가 동작(이전 파일 유지)
         log("실패(이전 파일 유지):", e.__class__.__name__, str(e)[:200])
     try:

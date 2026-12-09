@@ -1,10 +1,8 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),crypto=require("node:crypto"),path=require("node:path");
-class FakeImage {set src(v){this.url=v;this.complete=true;this.naturalWidth=v.includes("pixel")?512:1200;this.naturalHeight=v.includes("pixel")?384:v.includes("health-scenes")||v.includes("cinematic-scenes")?1200:1050;this.onload?.()}}
+class FakeImage {set src(v){this.url=v;this.complete=true;this.naturalWidth=2880;this.naturalHeight=2240;this.onload?.()}}
 global.Image=FakeImage;
 const M=require("../site/assets/js/gosunyang.js");
-const expected={"gosunyang-cinematic-scenes.webp":"a5bf395c293929167a2aac6f6a60964068445aa457c129a8ef3d3a1318c85700","gosunyang-health-scenes.webp":"a93478628e0120340a5b9a1a5c77d0a157ed935f1394777fa7513df3f6261cd3","gosunyang-art.webp":"e80536c366ca41babb2809491504f6babb10449ea71122ab269672cbd6e8ee0f","gosunyang-pixel.webp":"9bebdbee5744d14f4ba3f4597ce9227ac0e6af7c7c6a065c1d441306c673d36d"};
-for(const [name,sha] of Object.entries(expected)){const bytes=fs.readFileSync(path.join(__dirname,"../site/assets/mascot",name));assert.equal(bytes.toString("ascii",0,4),"RIFF");assert.equal(bytes.toString("ascii",8,12),"WEBP");assert.equal(crypto.createHash("sha256").update(bytes).digest("hex"),sha)}
 assert.equal(M.isReady(),true);
 const base={n:30,win:.45,gf:1.8,ga:1.6,shN:30,shots:240,shotsPer:8,finish:.225,onTarget:.55,onFinish:.40,outside:.25,passRate:.81,posN:30,pos:50,duelRate:.52,aerialRate:.52,throughRate:.50,throughShare:.08,longShare:.1,clean:.2,tackleRate:.65,blockRate:.65,throughPer:3,passesPer:60,tacklesPer:10,oppOn:4,oppShots:8,yellows:.2,reds:0,drawRate:.16,volatility:1.5,maxWin:2,maxLoss:2,closeN:10,closeWin:.5,leadN:12,leadWin:.65,leadAnyN:15,leadLoss:.20,trailN:12,comebackWin:.25,timingN:30,against:48,forGoals:54,lateAgainst:10,lateFor:10,decisiveLate:2,earlyFirst:5,midN:30,crossN:30,cross:60,passes:1800,changes:0};
 const good={gf:2.8,shotsPer:12,finish:.29,onTarget:.68,onFinish:.54,ga:1.3,clean:.51,tackleRate:.73,blockRate:.73,pos:57,passRate:.9,duelRate:.7,throughRate:.73,throughPer:5.5,leadWin:.88,leadLoss:.12,closeWin:.8,lateAgainst:6,lateFor:16,comebackWin:.45,volatility:1.2,maxLoss:2,win:.75};
@@ -26,12 +24,8 @@ const comparison=M.priceComparison(changes,prices);assert.equal(comparison.ratio
 const m=M.metrics([...games(7),...games(3)],changes,prices);assert.equal(m.n,20);assert.equal(m.timingN,20);assert.equal(m.lateAgainst,20);assert.equal(m.win,.5);assert.equal(m.valueChange.ratio,2);
 assert.equal(M.classify({health:{...base,timingN:3,against:10,lateAgainst:10}}).id,"balanced");
 let draws=[];const nop=()=>{},ctx=new Proxy({drawImage:(...args)=>draws.push(args),createLinearGradient:()=>({addColorStop:nop}),measureText:v=>({width:String(v).length*18}),roundRect:nop},{get:(o,k)=>k in o?o[k]:nop,set:(o,k,v)=>(o[k]=v,true)});
-for(const id of Object.keys(M.types)){
- const n=draws.length,src=M.sceneSource(id);assert.ok(Number.isInteger(src.tile),id);assert.notEqual(src.kind,"original",id);
- assert.equal(M.scene(ctx,id),true);assert.equal(draws.length,n+1);const a=draws.at(-1);assert.equal(a[0],src.src);assert.equal(a[1],src.sx);assert.equal(a[2],src.sy);
- assert.equal(M.heroScene(ctx,id,44,176,992,432),true);assert.equal(draws.length,n+2);const hero=draws[n+1];assert.ok(hero[0].url.includes("gosunyang-cutouts.png"));assert.ok(hero[7]<992&&hero[8]<432);
-}
-assert.equal(M.sceneSource("late").tile,0);assert.equal(M.sceneSource("drama").tile,1);assert.equal(M.sceneSource("gate").tile,2);assert.notEqual(M.sceneSource("late").tile,M.sceneSource("drama").tile);
+assert.equal(M.memeTypes.length,42);assert.equal(new Set(M.memeTypes).size,42);
+for(const id of ["pending","balanced",...cases.map(c=>c[0])]){assert.ok(M.memeTypes.includes(id),id);assert.ok(M.memeQuips[id],id);const n=draws.length;assert.equal(M.heroScene(ctx,id,44,176,992,432),true);assert.equal(draws.length,n+1);assert.ok(draws.at(-1)[0].url.includes("football-memes.svg"))}
 const report={getContext:()=>ctx};M.draw(report,{health:{...base},n:30,win:45,record:"13승 4무 13패",mode:"공식경기",gf:1.8,ga:1.6,lines:[]});assert.equal(report.width,1080);assert.equal(report.height,1716);
 assert.equal(M.types.balanced[0],"뚜렷한 유형 없음");
 assert.equal(M.classify({health:{...base,timingN:30,forGoals:50,lateFor:30,decisiveLate:0}}).candidates.some(x=>x.id==="drama"),false);

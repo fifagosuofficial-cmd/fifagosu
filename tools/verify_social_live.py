@@ -114,30 +114,13 @@ def verify():
         assert e.code == 401, e.code
     print("Public points gift and member management assets OK")
     # Verify the real illustration bytes served by Cloudflare, not just source code.
-    mascot_files = {
-        "gosunyang-cinematic-scenes.webp": "a5bf395c293929167a2aac6f6a60964068445aa457c129a8ef3d3a1318c85700",
-        "gosunyang-health-scenes.webp": "a93478628e0120340a5b9a1a5c77d0a157ed935f1394777fa7513df3f6261cd3",
-        "gosunyang-art.webp": "e80536c366ca41babb2809491504f6babb10449ea71122ab269672cbd6e8ee0f",
-        "gosunyang-pixel.webp": "9bebdbee5744d14f4ba3f4597ce9227ac0e6af7c7c6a065c1d441306c673d36d",
-    }
-    for name, expected_sha in mascot_files.items():
-        asset = "/assets/mascot/" + name + "?v=original-1"
-        with urllib.request.urlopen(request(asset, "image/webp"), timeout=20) as res:
-            raw = res.read()
-            assert res.headers.get_content_type() == "image/webp", asset
-            assert raw[:4] == b"RIFF" and raw[8:12] == b"WEBP", asset
-            assert hashlib.sha256(raw).hexdigest() == expected_sha, asset
-        print("Public original mascot artwork checksum OK:", name, flush=True)
-    mascot = get("/assets/js/gosunyang.js?fgverify=" + stamp)
-    assert "gosunyang-art.webp" in mascot and "gosunyang-health-scenes.webp" in mascot and "뚜렷한 유형 없음" in mascot and "function profile(" in mascot and "gosunyang-cinematic-scenes.webp" in mascot and "function heroScene(" in mascot
-    assert "무림 수련형" not in mascot and "무공" not in mascot
-    assert "gosunyang-pixel.webp" in games and "function person(" not in games
-    assert "내 스쿼드 분석 결과표" in app and "FGMascot.ready" in app
-    assert "gosunyang-cutouts.png" in mascot and "expressionTiles" in mascot
-    with urllib.request.urlopen(request("/assets/mascot/gosunyang-cutouts.png", "image/png"), timeout=15) as response:
-        assert response.read(8) == bytes.fromhex("89504e470d0a1a0a")
-    assert "minigames.js?v=10" in fun
-    print("Public original mascot report and both game sprite assets OK", flush=True)
+    report = get("/assets/js/gosunyang.js?fgverify=" + stamp)
+    assert "football-memes.svg" in report and "function profile(" in report and "function heroScene(" in report
+    assert "내 스쿼드 분석 결과표" in app
+    art = get("/assets/report/football-memes.svg?fgverify=" + stamp)
+    assert art.startswith("<svg") and "PASS" in art and "EXPRESS" in art
+    assert "gosunyang-art.webp" not in report
+    print("Public football meme report artwork OK", flush=True)
     try:
         ads = get("/ads.txt?fgverify=" + stamp)
         print("Public ads.txt publisher entry:", "present" if "google.com, pub-2025317658537963, DIRECT" in ads else "missing")

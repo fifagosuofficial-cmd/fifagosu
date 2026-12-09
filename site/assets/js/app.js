@@ -1199,7 +1199,7 @@ async function runDiag(nick){
     runDiag.ctrl=typeof AbortController==='function'?new AbortController():null;DIAG_SIGNAL=runDiag.ctrl&&runDiag.ctrl.signal;
     $('dBoard').innerHTML=`<div><div class="nick">${esc(nick)}</div><div class="fg-result-loading" role="status"><span class="fg-load-spinner" aria-hidden="true"></span><strong>전적진단 진행 중</strong><span class="fg-load-detail">최근 ${dCount}경기 기록을 불러오는 중입니다.</span></div></div>`;
     try{await loadSeasons();d=await realData(nick,dMode,dCount,fetchJSON,names,4)}
-    catch(err){if(seq!==diagSeq||(err&&err.name==='AbortError'))return;window.FGMetric?.(metricKey,err?.code==='http_404'?'empty':'error',Date.now()-diagStarted);$('dBoard').innerHTML=`<div><div class="nick">${esc(nick)}</div><div class="meta" style="color:var(--crit)">${esc(err&&err.message||'불러오지 못했어요. 잠시 후 다시 시도해 주세요.')}</div></div>`;window.FGMascot?.attach($('dBoard').querySelector('.meta'),'error','fg-mascot-message');dClear();return}
+    catch(err){if(seq!==diagSeq||(err&&err.name==='AbortError'))return;window.FGMetric?.(metricKey,err?.code==='http_404'?'empty':'error',Date.now()-diagStarted);$('dBoard').innerHTML=`<div><div class="nick">${esc(nick)}</div><div class="meta" style="color:var(--crit)">${esc(err&&err.message||'불러오지 못했어요. 잠시 후 다시 시도해 주세요.')}</div></div>`;dClear();return}
     if(seq!==diagSeq)return;
     if(d.matches.length<5){window.FGMetric?.(metricKey,'empty',Date.now()-diagStarted);$('dBoard').innerHTML=`<div><div class="nick">${esc(nick)}</div><div class="meta">${dMode==='52'?'감독모드':'공식경기'} 경기가 ${d.matches.length}경기뿐이라 진단하기에 부족해요. 5경기 이상부터 진단해요.</div></div>`;dClear();return}
   }else{

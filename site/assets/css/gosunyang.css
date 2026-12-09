@@ -1,35 +1,19 @@
 /* Compact reusable mascot surfaces, no changes to gameplay or score layout. */
-.fg-mascot-art{display:inline-block;object-fit:cover;border-radius:8px;vertical-align:middle;flex:none;max-width:100%;height:auto}
-.fg-mascot-small{width:56px;height:31px;margin-right:7px}
 .mk-up>h2,.mk-up>h3,.mk-down>h2,.mk-down>h3{display:flex;align-items:center;gap:4px}
-.fc-mobile-notice .fg-mascot-small,.fc-detail-prefix .fg-mascot-small{width:30px;height:17px;margin-right:4px;border-radius:4px}
 .fg-health-cta{display:flex!important;align-items:center;gap:12px;justify-content:space-between;width:100%!important;min-width:0;margin:0!important;padding:9px 12px!important;border:1px solid #b7a16a!important;border-radius:12px!important;background:linear-gradient(110deg,#173c31,#28634a)!important;color:#fff6dd!important;text-align:left!important;box-shadow:0 3px 9px #0a3b3025;cursor:pointer;line-height:1.25!important}
 .fg-health-cta:hover{background:linear-gradient(110deg,#23503e,#347759)!important}
 .fg-health-cta:focus-visible{outline:3px solid #d5ad60;outline-offset:2px}
-.fg-mascot-cta-art{width:86px;height:49px;border:1px solid #ddc99480}
 .fg-health-copy{min-width:0;flex:1;display:grid;gap:4px}
 .fg-health-copy strong{font-size:15px;font-weight:850;word-break:keep-all}
 .fg-health-copy small{font-size:11px;color:#d7e6d6;font-weight:500;word-break:keep-all}
 .fg-health-arrow{font-size:30px;line-height:1;font-weight:500;color:#e6c978;flex:none}
-.fg-mascot-loading{width:148px;height:82px}
-.fg-mascot-message,.fg-mascot-enhance{width:88px;height:49px;margin-right:9px}
-.arc-game-tab .fg-mascot-small{width:36px;height:20px;margin-right:4px}
-@media(max-width:480px){.fg-health-cta{padding:8px!important;gap:8px}.fg-mascot-cta-art{width:68px;height:40px}.fg-health-copy strong{font-size:13px}.fg-health-copy small{font-size:10px}.fg-health-arrow{font-size:24px}.fg-mascot-small{width:45px;height:25px}}
 @media(prefers-reduced-motion:reduce){.fg-health-cta{transition:none}}
 
-.fc-notice .fc-type .fg-mascot-small{width:24px;height:14px;margin-right:2px;border-radius:3px}
 
 /* Use actual cropped illustration tiles without stretching or exposing unused atlas cells. */
-.fg-mascot-art[hidden]{display:none!important}
-.fg-mascot-art{object-fit:contain;background:#f4efe6}
-.fg-mascot-loading{width:132px;height:93px}
-.fg-mascot-cta-art{width:80px;height:56px;border-radius:8px}
-.fg-mascot-enhance,.fg-mascot-message{width:88px;height:62px}
-.fg-mascot-small{width:49px;height:34px}
-.fc-mobile-notice .fg-mascot-small,.fc-detail-prefix .fg-mascot-small,.fc-notice .fc-type .fg-mascot-small{width:28px;height:20px}
 
-@media(max-width:480px){.fg-mascot-cta-art{width:66px;height:46px}.fg-mascot-small{width:42px;height:29px}}
 
 /* Remove decorative images from market titles, analysis actions, loading states and arcade navigation. */
-.mk-up>h2 .fg-mascot-art,.mk-up>h3 .fg-mascot-art,.mk-down>h2 .fg-mascot-art,.mk-down>h3 .fg-mascot-art,.fg-health-cta .fg-mascot-art,.fg-result-loading .fg-mascot-art,.sq-loading .fg-mascot-art,.arc-game-tab .fg-mascot-art{display:none!important}
 .fg-health-cta{padding:12px 16px!important;border-color:#285a47!important;border-radius:8px!important;background:#21513f!important;box-shadow:none!important;gap:12px!important;color:#fff!important}.fg-health-cta:hover{background:#2b634e!important}.fg-health-copy small{color:#d6e5dd}.fg-health-arrow{color:#fff;font-size:24px}
+
+.fg-health-copy{min-width:0;flex:1;display:grid;gap:4px}.fg-health-copy strong{font-size:15px;font-weight:850}.fg-health-copy small{font-size:11px;color:#d6e5dd}.fg-health-cta{padding:12px 16px!important;border-color:#285a47!important;border-radius:8px!important;background:#21513f!important;box-shadow:none!important;gap:12px!important;color:#fff!important}.fg-health-arrow{color:#fff;font-size:24px}

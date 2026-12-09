@@ -129,7 +129,7 @@ def test_forum_detail_list_and_rank_assets(tmp_path):
     assert admin.select_one("#fcAdminRefresh")
     assert admin.select_one(".fc-admin-layout #fcAdminTabs")
     for grade in (0,1,3,5,8,11,13):
-        svg = (out / f"assets/ranks/cat-{grade}.svg").read_text("utf-8")
+        svg = (out / f"assets/ranks/grade-{grade}.svg").read_text("utf-8")
         assert f"+{grade}</text>" in svg
         assert 'shape-rendering="crispEdges"' in svg
 

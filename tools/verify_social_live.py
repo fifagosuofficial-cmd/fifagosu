@@ -120,7 +120,12 @@ def verify():
     art = get("/assets/report/football-memes.svg?fgverify=" + stamp)
     assert art.startswith("<svg") and "PASS" in art and "EXPRESS" in art
     assert "gosunyang-art.webp" not in report
-    print("Public football meme report artwork OK", flush=True)
+    assert "function footballer(" in games and "gosunyang-pixel.webp" not in games
+    assert "minigames.js?v=11" in fun
+    for grade in (0, 1, 3, 5, 8, 11, 13):
+        rank = get(f"/assets/ranks/grade-{grade}.svg?fgverify=" + stamp)
+        assert f"+{grade}</text>" in rank and "강냥" not in rank
+    print("Public football meme report, human game players and rank badges OK", flush=True)
     try:
         ads = get("/ads.txt?fgverify=" + stamp)
         print("Public ads.txt publisher entry:", "present" if "google.com, pub-2025317658537963, DIRECT" in ads else "missing")

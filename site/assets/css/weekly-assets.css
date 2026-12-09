@@ -11,9 +11,10 @@ body[data-view="mypage"]>.wrap>.fg-community{width:100%;min-width:0;box-sizing:b
 #fgAssets input[name="paid"]{width:125px}
 #fgAssets input[type="checkbox"]{width:auto}
 .fg-value-figure{margin:12px 0}.fg-value-figure canvas{width:100%;max-width:720px}.fg-value-figure figcaption,.fg-week-meta{color:var(--muted,#53675c);font-size:.88rem}
-.fg-week{max-width:1090px;margin:16px auto;padding:0 14px}
+.fg-week{width:100%;min-width:0;max-width:1090px;box-sizing:border-box;margin:16px auto;padding:0 14px}
 .fg-week-header{display:flex;align-items:center;flex-wrap:wrap;gap:12px;justify-content:space-between}
 .fg-week h1{font-size:1.7rem;margin:.35em 0}.fg-week h2{font-size:1rem;margin:.3em 0}
 .fg-week-box{min-width:0;overflow:auto}.fg-week-grid{margin:12px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 .fg-week ol,.fg-week ul{padding-left:22px}.fg-week li{margin:5px 0}.fg-week-label{font-size:.83rem;color:var(--muted,#53675c)}
 .fg-week button,.fg-week-link{background:#155c37;color:white;border:0;border-radius:4px;padding:8px 12px;font:inherit;text-decoration:none;cursor:pointer}
+.fg-week td:last-child{white-space:normal;overflow-wrap:anywhere}

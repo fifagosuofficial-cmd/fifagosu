@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block head %}<link rel="stylesheet" href="{{ root }}assets/css/community.css?v={{ ver }}">{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ root }}assets/css/community.css?v={{ ver }}">{% if view=="mypage" %}<link rel="stylesheet" href="/assets/css/weekly-assets.css?v={{ ver }}">{% endif %}{% endblock %}
 {% block content %}
 <main class="fg-community" data-screen="{{ view }}">
 <header class="fc-heading"><div>{% if view!="mypage" %}<small>FIFAGOSU COMMUNITY</small>{% endif %}<h1>{{ '마이페이지' if view=='mypage' else '관리자' if view=='admin' else '피파고수 게시판' }}</h1></div>{% if view=="admin" %}<a id="fcAccountLink" href="/mypage/">내 계정</a>{% endif %}</header>
@@ -27,4 +27,4 @@
 
 </main>
 {% endblock %}
-{% block scripts %}{% if view=="admin" %}<script defer src="{{ root }}assets/js/market-report.js?v={{ ver }}"></script>{% endif %}<script defer src="{{ root }}assets/js/community.js?v={{ ver }}"></script>{% endblock %}
+{% block scripts %}{% if view=="admin" %}<script defer src="{{ root }}assets/js/market-report.js?v={{ ver }}"></script>{% endif %}{% if view=="mypage" %}<script defer src="/assets/js/club-assets.js?v={{ ver }}"></script>{% endif %}<script defer src="{{ root }}assets/js/community.js?v={{ ver }}"></script>{% endblock %}

@@ -67,6 +67,9 @@ jobs:
         if: github.event_name != 'push'
         run: python crawler/fg_index.py data
 
+      - name: 피파고수 위클리 발행
+        run: python crawler/weekly.py data
+
       - name: data 브랜치에 저장 (기록 없이 최신 1개만 유지)
         if: github.event_name != 'push' || (github.ref_name == 'main' && contains(github.event.head_commit.message, '[repair-dr]'))
         env:
@@ -108,7 +111,7 @@ jobs:
             mkdir -p dist/site/brand && cp site/brand/fifagosu-logo-480.* dist/site/brand/
           fi
           cp -r functions dist/
-          if [ -d data ]; then cp -r data dist/ && rm -f dist/data/state.json; fi
+          if [ -d data ]; then cp -r data dist/ && rm -f dist/data/state.json dist/data/weekly-samples.json; fi
 
       - name: Check Pages asset sizes
         if: env.CF_TOKEN != ''

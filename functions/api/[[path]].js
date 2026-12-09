@@ -33,7 +33,7 @@ const json = (status, body, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
 
 /** 넥슨 호출 + Cache API. 같은 주소는 일반 중계·묶음 경로가 캐시를 함께 써요. */
-async function cachedFetch(env, waitUntil, pathWithQuery) {
+export async function cachedFetch(env, waitUntil, pathWithQuery) {
   const path = pathWithQuery.split('?')[0];
   const target = NEXON + pathWithQuery;
   const cache = caches.default;

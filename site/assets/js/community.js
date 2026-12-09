@@ -164,18 +164,20 @@ if(screen==="mypage"){
  $("fcPointHistory").ontoggle=act(async()=>{if($("fcPointHistory").open)await refreshPointHistory()});
  $("fcGiftForm").onsubmit=async e=>{e.preventDefault();if(giftBusy)return;const f=e.target,body={nickname:f.nickname.value.trim(),amount:Number(f.amount.value)},key=JSON.stringify(body);if(!giftRequest||giftRequest.key!==key){if(!confirm(body.nickname+"님에게 "+body.amount+" 포인트를 선물하시겠습니까?"))return;giftRequest={key,id:crypto.randomUUID()}}giftBusy=true;f.querySelector('button[type="submit"]').disabled=true;try{const d=await post("points/gift",{...body,request_id:giftRequest.id});giftRequest=null;f.reset();member.rank=d.rank;rankPanel(d.rank,member.nickname);document.dispatchEvent(new CustomEvent("fg:member",{detail:member}));$("fcGiftBalance").textContent="보유 "+d.rank.points.toLocaleString()+" 포인트";$("fcGiftStatus").textContent="선물을 보냈습니다.";try{await refreshPointHistory()}catch{}}catch(err){$("fcGiftStatus").textContent=err.message}finally{giftBusy=false;f.querySelector('button[type="submit"]').disabled=false}};
 }
-const mineLabels={squads:"내 스쿼드",favorites:"관심 선수",diagnoses:"전적 진단",posts:"내 게시글",bookmarks:"스크랩",feedback:"건의·오류 신고"};
+const mineLabels={assets:"구단 자산 관리",squads:"내 스쿼드",favorites:"관심 선수",diagnoses:"전적 진단",posts:"내 게시글",bookmarks:"스크랩",feedback:"건의·오류 신고"};
 function entries(arr,render){return arr?.length?arr.map(render).join(""):"<p>저장된 정보가 없습니다.</p>"}
 function entry(title,sub,actions=""){return '<div class="fc-entry"><div><b>'+esc(title)+'</b><small class="fc-text">'+esc(sub)+'</small></div>'+actions+'</div>'}
 async function loadMine(){mine=await get("mine");renderMine()}
 function renderMine(){
  tabs($("fcMineTabs"),mineLabels,mineTab);for(const b of $("fcMineTabs").querySelectorAll("button")){const n=mine[b.dataset.tab];if(Array.isArray(n)){const count=document.createElement("small");count.className="fc-my-count";count.textContent=n.length;b.append(count)}}let h="<h2>"+mineLabels[mineTab]+"</h2>";
+ if(mineTab==="assets")h+='<div id="fgAssets" aria-live="polite">구단 자산을 불러오는 중입니다.</div>';
  if(mineTab==="squads")h+='<form id="fcSaveSquad"><label>스쿼드 이름<input name="name" required maxlength="60" placeholder="스쿼드 이름"></label><button>최근 스쿼드 저장</button></form>'+entries(mine.squads,s=>entry(s.name,date(s.created)+(mine.history.filter(x=>x.squad_id===s.id).length?" · "+mine.history.filter(x=>x.squad_id===s.id).slice(0,5).map(x=>date(x.observed)+" "+x.bp.toLocaleString()+" BP").join(" / "):""),'<a href="'+esc(squadLink(s.payload))+'">불러오기</a> '+btn("현재 가치 기록","data-value",s.id)+btn("삭제","data-delete-squad",s.id)));
  if(mineTab==="favorites")h+=entries(mine.favorites,x=>entry(x.name,x.grade+"강 · 카드 "+x.card_id,'<a href="/board/?category=review&card='+x.card_id+'">후기</a> '+btn("삭제","data-delete-favorite",x.card_id+":"+x.grade)));
  if(mineTab==="diagnoses")h+=entries(mine.diagnoses,x=>entry(x.nickname,date(x.created)+"\n"+x.body,btn("삭제","data-delete-diagnosis",x.id)));
  if(mineTab==="posts"||mineTab==="bookmarks")h+=entries(mine[mineTab],x=>entry(x.title,"",'<a href="/board/?id='+x.id+'">보기</a>'));
  if(mineTab==="feedback")h+='<form id="fcFeedback"><label>구분<select name="kind"><option value="suggestion">건의</option><option value="bug">오류 신고</option><option value="rights">권리침해</option><option value="privacy">개인정보 문의</option></select></label><label>내용<textarea name="body" required maxlength="5000"></textarea></label><button>접수</button></form>'+entries(mine.feedback,x=>entry(x.kind+" · "+(x.status==="closed"?"답변 완료":"접수"),x.body+(x.reply?"\n답변: "+x.reply:"")));
  $("fcMineBody").innerHTML=h;
+ if(mineTab==="assets")document.dispatchEvent(new Event("fg:assets-open"));
  if($("fcSaveSquad"))$("fcSaveSquad").onsubmit=act(async e=>{const squad=recentSquad();if(!squad)throw Error("AI 스쿼드에서 먼저 저장해 주세요.");await post("squad",{...form(e.target),squad});await loadMine()});
  if($("fcFeedback"))$("fcFeedback").onsubmit=act(async e=>{await post("feedback",form(e.target));await loadMine()});
 }

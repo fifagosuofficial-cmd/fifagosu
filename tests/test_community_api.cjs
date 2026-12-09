@@ -1,6 +1,6 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const source=fs.readFileSync(path.join(__dirname,"../functions/api/community/[[path]].js"),"utf8");
-const load=()=>import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));
+const load=()=>import("../functions/api/community/[[path]].js");
 const origin="https://example.test",enabled={COMMUNITY_ENABLED:"1",COMMUNITY_POLICY_VERSION:"2026-11-v2",GOOGLE_CLIENT_ID:"test",GOOGLE_CLIENT_SECRET:"test",COMMUNITY_ORIGIN:origin,COMMUNITY_DB:{}};
 test("missing configuration fails closed",async()=>{
  const {onRequest}=await load();const r=await onRequest({request:new Request(origin+"/api/community/me"),env:{}});
@@ -450,4 +450,66 @@ test("install manual fallback is available without a native prompt",async()=>{
  const vm=require("node:vm"),code=fs.readFileSync(path.join(__dirname,"../site/assets/js/install.js"),"utf8"),button={hidden:true,addEventListener(k,fn){this[k]=fn}},help={},dialog={open:false,showModal(){this.open=true}};
  vm.runInNewContext(code,{navigator:{userAgent:"Chrome/130"},location:{origin:"https://fifagosu.com"},matchMedia:()=>({matches:false,addEventListener(){}}),document:{readyState:"complete",querySelectorAll:()=>[button],getElementById:id=>id==="fgInstallHelp"?help:dialog},window:{addEventListener(){}}});
  assert.equal(button.hidden,false);await button.click();assert.ok(dialog.open);assert.match(help.textContent,/Chrome/);
+});
+
+test("squad assets enforce authentication, isolate records and delete on withdrawal", async () => {
+ const {sql,env}=fixture();
+ const a=await import("../functions/api/community/_assets.mjs");
+ const db=env.COMMUNITY_DB;
+ assert.equal((await callFixture(env,"assets")).status,401);
+ assert.equal((await callFixture(env,"assets/daily",{})).status,403);
+ await a.migrate(db);
+ const day=a.kstDay();
+ const cards=Array.from({length:11},(_,i)=>({id:1000000+i,grade:2,pos:i,price:null}));
+ const fixtureFetch = (missing, id=0) => {
+   const old=globalThis.fetch;
+   globalThis.fetch=async url=>{
+     const p=new URL(url).pathname;
+     assert.match(p,/^\/data\/assets-market\//);
+     const bucket=Number(p.split("/").at(-1).split(".")[0]);
+     return Response.json({date:day,cards:Object.fromEntries(cards.filter(c=>c.id%200===bucket).map(c=>[
+       c.id, [String(c.id), "시즌", null, c.id===missing?null:100+c.pos+id, null, null]
+     ]).concat([[1000200,["신규","시즌",null,500]]]))});
+   };
+   return old;
+ };
+ const context={db,url:origin,nexon:async p=>{
+   if(p.startsWith("/fconline/v1/id?"))return Response.json({ouid:"club"});
+   if(p.includes("user/basic"))return Response.json({nickname:"구단주"});
+   if(p.includes("user/match"))return Response.json(["abcdef0123456789"]);
+   const suffix=context.second ? "02" : "01";
+   return Response.json({matchDate:"2026-12-"+suffix+"T12:00:00+09:00",matchInfo:[{
+     ouid:"club",matchDetail:{matchEndType:0,matchResult:"승"},player:cards.map((c,i)=>({
+       spId:context.second&&i===0?1000200:c.id,spPosition:c.pos,spGrade:c.grade
+     })).concat([{spId:9,spPosition:28,spGrade:8}])
+   }]});
+ }};
+ const oldFetch=fixtureFetch(1000001);
+ try {
+   await a.writeAssets(context,"a",{action:"link",nickname:"구단주",confirmed:true});
+   let result=(await callFixture(env,"assets",null,"a")).data;
+   assert.equal(result.history[0].cards.length,11);
+   assert.equal(result.history[0].cards[1].price,null);
+   assert.equal(result.peak,null);
+   assert.equal(result.costs.find(c=>c.card_key==="1000000:2").initial_price,100);
+   assert.equal((await callFixture(env,"assets",null,"b")).data.history.length,0);
+   await callFixture(env,"assets",{action:"paid",card:"1000000:2",paid:450},"a");
+   await callFixture(env,"assets",{action:"paid",card:"1000000:2",paid:999},"b");
+   await assert.rejects(a.refresh(context,"a"),e=>e.status===429);
+   sql.exec("UPDATE asset_clubs SET retry_at=0");
+   fixtureFetch(null,10);
+   context.second=true;
+   await a.refresh(context,"a");
+   result=(await callFixture(env,"assets",null,"a")).data;
+   assert.equal(result.history.length,1);
+   assert.equal(result.history[0].cards[0].id,1000200);
+   assert.equal(result.changes[0].comparison.swaps,"400");
+   assert.equal(result.changes[0].comparison.market,"90");
+   assert.equal(result.changes[0].comparison.heldCount,9);
+   assert.equal(result.costs.find(c=>c.card_key==="1000000:2").paid,450);
+   assert.equal(result.costs.find(c=>c.card_key==="1000000:2").initial_price,100);
+   assert.ok(result.peak);
+   assert.equal((await callFixture(env,"withdraw",{confirm:"탈퇴"},"a")).status,200);
+   assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM asset_days").get().n,0);
+ } finally { globalThis.fetch=oldFetch; }
 });

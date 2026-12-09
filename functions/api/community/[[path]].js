@@ -1,3 +1,6 @@
+import {validJob} from "./_asset-job.mjs";
+import {cachedFetch} from "../[[path]].js";
+import {AssetError,migrate,readAssets,runDaily,writeAssets} from "./_assets.mjs";
 // Community API. Disabled unless operator explicitly configures reviewed policies and bindings.
 // Deployment gate retains v1 compatibility; v2 is the new member consent revision.
 const POLICY="2026-11-v2", LEGACY_POLICY="2026-11-v1";
@@ -197,7 +200,7 @@ async function arcadeApi({p,b,m,db,env,u,received=Date.now()}){
 const socialDDL=["CREATE TABLE IF NOT EXISTS live_chat(id INTEGER PRIMARY KEY AUTOINCREMENT,author TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,body TEXT NOT NULL,created INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)","CREATE INDEX IF NOT EXISTS live_chat_author_time ON live_chat(author,created)","CREATE INDEX IF NOT EXISTS live_chat_time ON live_chat(created)","CREATE TABLE IF NOT EXISTS live_chat_blocks(member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,blocked TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,PRIMARY KEY(member_id,blocked))","CREATE TABLE IF NOT EXISTS live_chat_reports(member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,chat_id INTEGER NOT NULL REFERENCES live_chat(id) ON DELETE CASCADE,created INTEGER NOT NULL,PRIMARY KEY(member_id,chat_id))","CREATE TABLE IF NOT EXISTS private_contact(id INTEGER PRIMARY KEY AUTOINCREMENT,member_id TEXT REFERENCES members(id) ON DELETE CASCADE,kind TEXT NOT NULL,body TEXT NOT NULL,page TEXT NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'new',reply TEXT)","CREATE INDEX IF NOT EXISTS private_contact_owner ON private_contact(member_id,created)","CREATE INDEX IF NOT EXISTS private_contact_status ON private_contact(status,created)","CREATE TABLE IF NOT EXISTS contact_limits(bucket TEXT PRIMARY KEY,expires INTEGER NOT NULL,n INTEGER NOT NULL)","CREATE TABLE IF NOT EXISTS reported_chat(id TEXT PRIMARY KEY,author_key TEXT NOT NULL,nickname TEXT NOT NULL,body TEXT NOT NULL,created INTEGER NOT NULL,hidden INTEGER NOT NULL DEFAULT 0)","CREATE INDEX IF NOT EXISTS reported_chat_created ON reported_chat(created)","CREATE TABLE IF NOT EXISTS reported_chat_votes(chat_id TEXT NOT NULL REFERENCES reported_chat(id) ON DELETE CASCADE,member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,created INTEGER NOT NULL,PRIMARY KEY(chat_id,member_id))"];
 const socialReady=new WeakMap();
 async function ensureSocial(db){if(!socialReady.has(db)){const job=(async()=>{const r=await db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name IN ('live_chat','live_chat_blocks','live_chat_reports','private_contact','contact_limits','reported_chat','reported_chat_votes')").first();if(r?.n!==7)await db.batch([...socialDDL.map(s=>db.prepare(s)),db.prepare("DELETE FROM live_chat WHERE NOT EXISTS(SELECT 1 FROM live_chat_reports r WHERE r.chat_id=live_chat.id)")])})().catch(e=>{socialReady.delete(db);throw e});socialReady.set(db,job)}await socialReady.get(db)}
-export async function onRequest({request,env}){
+export async function onRequest({request,env,waitUntil}){
  const received=Date.now();
  const u=new URL(request.url),p=u.pathname.replace(/^\/api\/community\/?/,"").replace(/\/$/,""),db=env.COMMUNITY_DB;
  const enabled=env.COMMUNITY_ENABLED==="1"&&[POLICY,LEGACY_POLICY].includes(env.COMMUNITY_POLICY_VERSION)&&!!db&&!!env.GOOGLE_CLIENT_ID&&!!env.GOOGLE_CLIENT_SECRET&&env.COMMUNITY_ORIGIN===u.origin&&u.protocol==="https:";
@@ -225,8 +228,17 @@ export async function onRequest({request,env}){
  const pointHistory=async id=>all("SELECT e.kind,e.amount,e.created,CASE WHEN e.sender=? THEN -e.amount ELSE e.amount END delta,CASE WHEN e.kind='adjust' THEN '운영자' WHEN e.sender=? THEN COALESCE(r.nickname,'탈퇴 회원') ELSE COALESCE(s.nickname,'탈퇴 회원') END nickname FROM point_events e LEFT JOIN members s ON s.id=e.sender LEFT JOIN members r ON r.id=e.recipient WHERE e.sender=? OR e.recipient=? ORDER BY e.created DESC,e.id DESC LIMIT 100",id,id,id,id);
  const pointId=(id,value)=>{check(typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),"전송 번호가 올바르지 않습니다.");return value.toLowerCase()};
  const audit=async(action,target,reason)=>run("INSERT INTO audit(actor,action,target,reason,created) VALUES(?,?,?,?,?)",member.id,action,String(target),reason,now());
+ const assets={db,url:u,nexon:path=>cachedFetch(env,waitUntil,path)};
  try{
+ if(p==="assets/daily"){
+   check(request.method==="POST","허용되지 않는 요청입니다.",405);
+   check(await validJob(request.headers.get("Authorization")),"접근이 제한됩니다.",403);
+   await migrate(db);
+   return json(await runDaily(assets,POLICY));
+ }
  if(request.method==="GET"){
+   if(p==="assets"){const m=active();await migrate(db);return json(await readAssets(db,m.id))}
+
    if(p==="live-chat/socket"||p==="live-chat/socket-v2"){check(request.headers.get("Origin")===u.origin,"요청 출처가 올바르지 않습니다.",403);check(request.headers.get("Upgrade")?.toLowerCase()==="websocket","WebSocket 연결이 필요합니다.",426);check(hub(),"실시간 채팅 서버를 준비 중입니다.",503);return await hub().fetch("https://chat.internal/socket-v2",{headers:{Upgrade:"websocket"}})}
    if(p==="live-chat"){
      await ensureSocial(db);
@@ -317,6 +329,7 @@ export async function onRequest({request,env}){
  check(request.headers.get("Origin")===u.origin,"요청 출처가 올바르지 않습니다.",403);
  check(request.headers.get("content-type")?.includes("application/json"),"잘못된 요청입니다.",415);
  const raw=await request.text();check(raw.length<=40000,"요청이 너무 큽니다.",413);let b;try{b=JSON.parse(raw)}catch{throw new Err("잘못된 요청입니다.")}
+ if(p==="assets"){const m=active();await migrate(db);return json(await writeAssets(assets,m.id,b))}
  if(p==="contact/send"){
    check(b&&typeof b==="object"&&!Array.isArray(b),"문의 내용을 확인해 주세요.");
    check(["suggestion","bug","improvement","other"].includes(b.kind),"문의 유형을 확인해 주세요.");
@@ -453,5 +466,5 @@ export async function onRequest({request,env}){
    if(p==="admin/feedback"||p==="admin/report"){const id=integer(b.id);if(p==="admin/feedback")await run("UPDATE feedback SET status='closed',reply=? WHERE id=?",reason,id);else await run("UPDATE reports SET status='closed' WHERE id=?",id);await audit(p,id,reason);return json({ok:true})}
  }
  throw new Err("페이지를 찾을 수 없습니다.",404);
- }catch(e){return json({message:e instanceof Err?e.message:"처리 중 오류가 발생했습니다."},e instanceof Err?e.status:500)}
+ }catch(e){return json({message:(e instanceof Err||e instanceof AssetError)?e.message:"처리 중 오류가 발생했습니다."},(e instanceof Err||e instanceof AssetError)?e.status:500)}
 }

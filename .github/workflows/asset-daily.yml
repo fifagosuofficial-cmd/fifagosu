@@ -1,0 +1,42 @@
+name: squad-asset-snapshots
+on:
+  schedule:
+    - cron: "43 0,3,6,9,12 * * *"
+  workflow_dispatch:
+permissions:
+  id-token: write
+concurrency:
+  group: squad-asset-snapshots
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Refresh due squads with bounded requests
+        env:
+          URL: https://fifagosu.com/api/community/assets/daily
+        run: |
+          set -euo pipefail
+          token=""
+          successful=0
+          failures=0
+          for attempt in $(seq 1 60); do
+            if [ $((attempt % 10)) -eq 1 ]; then
+              token=$(curl --max-time 15 -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$URL" | jq -er .value)
+              echo "::add-mask::$token"
+            fi
+            result=$(curl --max-time 50 --retry 2 --retry-delay 3 -fsS -X POST -H "Authorization: Bearer $token" "$URL")
+            if jq -e .done <<< "$result" >/dev/null; then break; fi
+            if jq -e .rateLimited <<< "$result" >/dev/null; then
+              echo 'Nexon limit reached. The next scheduled job will retry.'
+              break
+            fi
+            if jq -e .updated <<< "$result" >/dev/null; then
+              successful=$((successful + 1))
+            else
+              failures=$((failures + 1))
+            fi
+            sleep 1
+          done
+          echo "Snapshots updated: $successful. Refresh failures: $failures."

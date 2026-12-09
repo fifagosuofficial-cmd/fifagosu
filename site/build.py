@@ -29,6 +29,7 @@ KST = dt.timezone(dt.timedelta(hours=9))
 sys.path.insert(0, str(ROOT / "crawler"))
 from market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves  # noqa: E402
 from news_classify import clean_news_items  # noqa: E402
+from weekly import market_shards  # noqa: E402
 from fg_index import build_index  # noqa: E402
 
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
@@ -694,6 +695,18 @@ def main(argv=None):
                active=fname.split("/")[0] if fname.startswith(("news/", "press/", "patch/")) else "",
                view=fname.split("/")[0] if fname in ("squad/index.html","board/index.html","mypage/index.html","admin/index.html") else "",
                bkind="press" if fname.startswith("press/") else "official")
+    archive = [_load(path) for path in sorted((data_dir / "weekly").glob("????-??-??.json"), reverse=True)]
+    archive = [r for r in archive if r]
+    desc = "FC온라인 공식경기 선수 사용률, 강화 단계와 FG INDEX 주간 변화"
+    render("weekly/index.html", "weekly.html", "/weekly/", "피파고수 위클리 | FC온라인 주간 메타", desc,
+           True, root="/", active="weekly", archive=archive, report=None)
+    for item in archive:
+        period = item["start"] + " ~ " + item["end"]
+        render(f"weekly/{item['start']}/index.html", "weekly.html", f"/weekly/{item['start']}/",
+               f"{period} FC온라인 주간 메타 | 피파고수 위클리",
+               f"{period} 공식경기 {item['matches']}건 표본과 이적시장 주간 리포트",
+               True, root="/", active="weekly", report=item)
+    market_shards(data_dir, out / "data" / "assets-market")
     if (out / "fun" / "index.html").exists():
         sitemap.append(site_url + "/fun/")
 

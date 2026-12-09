@@ -23,6 +23,9 @@ def test_kst_week_boundaries_and_dedup(tmp_path):
     today = date(2026, 12, 7)
     weekly.record(tmp_path, {"example": before}, today)
     weekly.record(tmp_path, {"example": before, "next": after}, today)
+    cache = weekly.load(tmp_path / "weekly-samples.json", {})
+    assert cache["daily"]["2026-12-06"]["dedup"] == ["example"]
+    assert "lineups" not in cache["daily"]["2026-12-06"]["positions"]
     weekly.publish(tmp_path, today)
     path = tmp_path / "weekly/2026-11-30.json"
     report = weekly.load(path, {})
@@ -35,7 +38,8 @@ def test_kst_week_boundaries_and_dedup(tmp_path):
 
 def test_minimum_sample_and_no_substitutes():
     sample = weekly.clean_match(match("2026-12-06T09:00:00"))
-    summary = weekly.summarize({str(i): sample for i in range(20)}, "2026-11-30", "2026-12-06", {}, {})
+    days = weekly.combine_days({}, {str(i): sample for i in range(20)}, "2026-11-30", "2026-12-06")
+    summary = weekly.summarize(days, "2026-11-30", "2026-12-06", {}, {})
     assert len(summary["positions"]) == 11
     assert summary["grades"] == [{"grade": 5, "n": 440, "pct": 100.0}]
     assert summary["popular"][0]["pct"] == 100

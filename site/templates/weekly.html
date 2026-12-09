@@ -17,7 +17,7 @@
       {% if report.popular %}<ol>{% for p in report.popular %}<li>{{ player(p) }} · {{ p.n }}회 ({{ p.pct }}%)</li>{% endfor %}</ol>{% else %}<p>미집계 · 표본 부족</p>{% endif %}
     </section>
     <section class="fg-week-box" data-image-section><h2>강화 단계</h2><p class="fg-week-label">강화 단계가 확인된 선발 카드 대비</p>
-      {% if report.grades %}<ul>{% for g in report.grades %}<li>{{ g.grade }}강 · {{ g.n }}장 ({{ g.pct }}%)</li>{% endfor %}</ul>{% else %}<p>미집계 · 표본 부족</p>{% endif %}
+      {% if report.grades %}<ul>{% for g in report.grades %}<li>{{ g.grade }}강 · {{ g.n }}장 ({{ g.pct }}%){% if g.change is defined %} · <span class="{{ 'fg-value-up' if g.change > 0 else 'fg-value-down' if g.change < 0 else '' }}">전주 대비 {{ '%+.1f'|format(g.change) }}%p</span>{% endif %}</li>{% endfor %}</ul>{% else %}<p>미집계 · 표본 부족</p>{% endif %}
     </section>
     <section class="fg-week-box" data-image-section><h2>FG INDEX</h2>
       {% if report.index %}<p><strong>{{ report.index.value }}</strong> · {{ pct(report.index.pct) }}</p><p class="fg-week-label">{{ report.index.from }} ~ {{ report.index.to }} 시세 기준</p>

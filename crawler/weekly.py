@@ -81,16 +81,44 @@ def clean_match(match):
     return {"date": day.isoformat(), "lineups": sides}
 
 
+def daily_totals():
+    return {"dedup": [], "lineups": 0, "positions": {}, "grades": {}}
+
+
+def count_match(day, match, key):
+    day["dedup"].append(key)
+    for lineup in match["lineups"]:
+        if lineup is None:
+            continue
+        day["lineups"] += 1
+        for pos, card, grade in lineup:
+            counts = day["positions"].setdefault(POSITIONS[pos], {})
+            card = str(card)
+            counts[card] = counts.get(card, 0) + 1
+            if grade is not None:
+                grade = str(grade)
+                day["grades"][grade] = day["grades"].get(grade, 0) + 1
+
+
+def combine_days(stored, matches, first, last):
+    days = {day: counts for day, counts in stored.items() if first <= day <= last}
+    seen = {key for row in days.values() for key in row["dedup"]}
+    for key, match in matches.items():
+        day = match["date"]
+        if first <= day <= last and key not in seen:
+            count_match(days.setdefault(day, daily_totals()), match, key)
+            seen.add(key)
+    return days
+
+
 def record(data, matches, today=None):
     today = today or datetime.now(KST).date()
     path = data / "weekly-samples.json"
-    stored = load(path, {})
+    cache = load(path, {})
     cutoff = (today - timedelta(days=20)).isoformat()
-    stored = {key: m for key, m in stored.items() if m["date"] >= cutoff}
-    for key, match in matches.items():
-        if cutoff <= match["date"] <= today.isoformat():
-            stored.setdefault(key, match)
-    save(path, stored)
+    # Persist daily marginal counts only. Fingerprints are never associated with lineups.
+    stored = combine_days(cache.get("daily", {}), matches, cutoff, today.isoformat())
+    save(path, {"daily": stored})
 
 
 def match_key(match_id):
@@ -102,31 +130,32 @@ def last_week(today):
     return monday - timedelta(days=7), monday - timedelta(days=1)
 
 
-def summarize(samples, start, end, names, seasons):
-    matches = [m for m in samples.values() if start <= m["date"] <= end]
-    lineups = [side for match in matches for side in match["lineups"] if side is not None]
+def summarize(daily, start, end, names, seasons):
+    week = [counts for day, counts in daily.items() if start <= day <= end]
+    matches = sum(len(day["dedup"]) for day in week)
+    lineups = sum(day["lineups"] for day in week)
     by_position, grades, all_players = defaultdict(Counter), Counter(), Counter()
-    for lineup in lineups:
-        for pos, card, grade in lineup:
-            by_position[POSITIONS[pos]][card] += 1
-            all_players[card] += 1
-            if grade is not None:
-                grades[grade] += 1
+    for day in week:
+        grades.update({int(grade): n for grade, n in day["grades"].items()})
+        for position, counts in day["positions"].items():
+            by_position[position].update({int(card): n for card, n in counts.items()})
+    for counts in by_position.values():
+        all_players.update(counts)
 
     def ranked(counts, limit=5, denominator=None):
-        if len(matches) < MIN_MATCHES:
+        if matches < MIN_MATCHES:
             return []
         denominator = denominator or sum(counts.values())
         return [{"name": names.get(card, str(card)), "season": seasons.get(card // 1000000, ""),
                  "n": n, "pct": round(100 * n / denominator, 1)}
                 for card, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))[:limit] if n >= MIN_ROW]
 
-    return {"matches": len(matches), "lineups": len(lineups), "gradesKnown": sum(grades.values()),
-            "popular": ranked(all_players, 10, len(lineups)),
+    return {"matches": matches, "lineups": lineups, "gradesKnown": sum(grades.values()),
+            "popular": ranked(all_players, 10, lineups),
             "positions": [{"position": pos, "n": sum(by_position[pos].values()), "cards": ranked(by_position[pos], 3)}
                           for pos in POSITIONS if ranked(by_position[pos], 3)],
             "grades": [{"grade": g, "n": n, "pct": round(100 * n / sum(grades.values()), 1)}
-                       for g, n in sorted(grades.items()) if len(matches) >= MIN_MATCHES and n >= MIN_ROW]}
+                       for g, n in sorted(grades.items()) if matches >= MIN_MATCHES and n >= MIN_ROW]}
 
 
 def weekly_market(data, start, end, names, seasons):
@@ -163,8 +192,14 @@ def publish(data, today=None):
     if target.exists():
         return
     names, seasons = labels(data)
-    samples = load(data / "weekly-samples.json", {})
+    samples = load(data / "weekly-samples.json", {}).get("daily", {})
     report = summarize(samples, start, end, names, seasons)
+    prior = load(data / f"weekly/{first - timedelta(days=7)}.json", {})
+    old_share = {row["grade"]: row["pct"] for row in prior.get("grades", [])}
+    for grade in report["grades"]:
+        previous = old_share.get(grade["grade"])
+        if previous is not None:
+            grade["change"] = round(grade["pct"] - previous, 1)
     report.update(weekly_market(data, start, end, names, seasons))
     save(target, {"start": start, "end": end, **report})
 

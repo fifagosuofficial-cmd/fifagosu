@@ -255,7 +255,8 @@
     dateFact.title = period(current);
     facts.replaceChildren(
       dateFact,
-      fact('피파고수 표본 / 선발', fmt(current.matches) + '경기 / ' + fmt(current.lineups) + '팀'),
+      fact('피파고수 표본', fmt(current.matches) + '경기'),
+      fact('넥슨 데일리차트', official?.current ? fmt(official.current.records) + '건' : '집계 없음'),
       fact('최근 경기 수집', time(updated)),
     );
     renderAttack(finish, official);

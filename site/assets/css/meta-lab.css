@@ -36,7 +36,7 @@
   gap:10px;
 }
 .lab-facts {
-  grid-template-columns:repeat(3,minmax(0,1fr));
+  grid-template-columns:repeat(4,minmax(0,1fr));
   margin-top:8px;
 }
 .lab-fact {
@@ -118,7 +118,6 @@
   .lab-grid {grid-template-columns:minmax(0,1fr)}
   .lab-facts {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
   .lab-fact {padding:4px 6px}
-  .lab-fact:last-child {grid-column:1/-1}
   .lab-fact strong {font-size:12px}
   .trait-bars {display:block}
 }

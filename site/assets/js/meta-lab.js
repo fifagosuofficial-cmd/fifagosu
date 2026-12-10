@@ -93,8 +93,8 @@
     const section = tag('article', '', 'research-panel finish-panel');
     const threshold = data.finishMinimum;
     const eligible = rows => rows.filter(row => row.shots >= threshold);
-    const latest = eligible(finish.rows);
-    const before = eligible(finish.before);
+    const latest = finish.matches >= data.minimum ? eligible(finish.rows) : [];
+    const before = finish.beforeMatches >= data.minimum ? eligible(finish.before) : [];
     const historical = !latest.length && before.length > 0;
     const current = historical ? before : latest;
     const matches = historical ? finish.beforeMatches : finish.matches;
@@ -110,8 +110,9 @@
     section.append(tag('p', (historical ? '패치 전 참고 · ' : finish.patchAt ? '패치 후 · ' : '최근 7일 · ') +
       fmt(matches) + '경기 슛 상세 표본', 'finish-scope'));
     if (historical || !current.length) {
-      section.append(tag('p', '아직 ' + (finish.patchAt ? '패치 후 ' : '') + '유형별 ' +
-        threshold + '회 기준을 충족한 슛 표본이 없습니다.', 'research-muted finish-note'));
+      const scope = finish.patchAt ? '패치 후 확보 ' : '최근 7일 확보 ';
+      section.append(tag('p', scope + fmt(finish.matches) + '경기 · 비교 기준 ' + data.minimum +
+        '경기 및 유형별 ' + threshold + '슛', 'research-muted finish-note'));
     }
     if (!current.length) return section;
     const byRate = [...current].sort((a,b) => b.goals / b.shots - a.goals / a.shots || b.shots - a.shots);

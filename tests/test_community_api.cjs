@@ -327,7 +327,7 @@ test("traffic records SPA navigation and activity on the current menu without du
  const sandbox={location:{protocol:"https:",pathname:"/",hostname:"example.test"},navigator:{userAgent:"iPhone"},window:{},document,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},crypto:{getRandomValues:x=>x.fill(7)},fetch:(url,o)=>{sent.push(JSON.parse(o.body));return Promise.resolve({})},setInterval:fn=>{interval=fn},Date,URL};
  vm.runInNewContext(code,sandbox);events["fg:view"]({detail:"home"});events["fg:view"]({detail:"diag"});events["fg:view"]({detail:"diag"});events["fg:view"]({detail:"sim"});
  document.visibilityState="hidden";events["fg:view"]({detail:"cards"});document.visibilityState="visible";events.visibilitychange();
- assert.deepEqual(sent.filter(x=>x.type==="page").map(x=>[x.page,x.kind]),[["home",1],["diag",1],["sim",1],["cards",1]]);assert.equal(new Set(sent.map(x=>x.token)).size,1);assert.equal(sent[1].device,"mobile");assert.ok(interval);
+ assert.deepEqual(sent.filter(x=>x.type==="page").map(x=>[x.page,x.kind]),[["home",1],["diag",1],["sim_win",1],["cards",1]]);assert.equal(new Set(sent.map(x=>x.token)).size,1);assert.equal(sent[1].device,"mobile");assert.ok(interval);
 });
 
 

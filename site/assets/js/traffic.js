@@ -42,7 +42,7 @@ window.FGMetric=(feature,outcome,ms=0)=>{try{
  const t=Date.now(),k=feature+":"+outcome;if(t-(metricLast.get(k)||0)<700)return;metricLast.set(k,t);
  fetch("/api/community/ops-event",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({feature,outcome,ms:Math.min(300000,Math.max(0,Math.round(ms)||0))}),keepalive:true}).catch(()=>{});
 }catch{}};
-document.addEventListener("fg:view",e=>{const next=e.detail==="home"?"home":e.detail==="sim"?currentPage():Object.hasOwn(pages,e.detail)?pages[e.detail]:null;if(!next||next===page)return;flushActive();page=next;sendPage()});
+document.addEventListener("fg:view",e=>{const next=e.detail==="home"?"home":e.detail==="sim"?(location.pathname.startsWith("/sim")?currentPage():"sim_win"):Object.hasOwn(pages,e.detail)?pages[e.detail]:null;if(!next||next===page)return;flushActive();page=next;sendPage()});
 if(visible)sendPage();
 document.addEventListener("visibilitychange",()=>{flushActive();visible=document.visibilityState==="visible";activeAt=Date.now();if(visible){lastInput=Date.now();if(lastDay!==dayNow()||lastPage!==page||!session||Date.now()-session.at>=1800000)sendPage()}});
 for(const name of ["pointerdown","keydown","scroll"]){document.addEventListener(name,()=>{const now=Date.now();if(now-lastInput>300000)activeAt=now;lastInput=now;if(!session||now-session.at>=1800000||lastDay!==dayNow())sendPage()},{passive:true})}

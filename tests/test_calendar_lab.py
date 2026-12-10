@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "crawler"))
 from event_calendar import collect, detail_dates, official_url, parse_list
 from meta_lab import build_payload, compact_match, save_samples
 from meta_rank import parse_rank
+from meta_traits import normalize
 
 
 EVENT = """
@@ -52,9 +53,11 @@ def test_calendar_refresh_keeps_verified_dates():
 def test_match_unique_kst_windows_and_missing_fields(tmp_path):
     def side(result):
         return {"matchDetail": {"matchEndType": 0, "matchResult": result},
-                "player": [{"spPosition": p, "spId": 100000000 + p}
+                "player": [{"spPosition": p, "spId": 100000000 + p,
+                            "status": {"dribbleTry": 2, "dribbleSuccess": 1}}
                            for p in (0, 3, 4, 6, 7, 9, 11, 17, 18, 19, 25)],
-                "shoot": {"goalInPenalty": 1, "goalOutPenalty": 0}}
+                "shoot": {"goalInPenalty": 1, "goalOutPenalty": 0,
+                          "shootInPenalty": 4, "shootOutPenalty": 2}}
 
     match = {"matchId": "raw-id", "matchDate": "2026-12-08T17:00:00", "matchType": 50,
              "matchInfo": [side("승"), side("패")]}
@@ -75,6 +78,11 @@ def test_match_unique_kst_windows_and_missing_fields(tmp_path):
     assert current["matches"] == 1
     assert current["formations"] == [{"label": "4-2-3-1", "value": 2, "total": 2, "wins": 1}]
     assert current["goalTeams"] == 1
+    assert current["attack"] == {"distanceTeams": 1, "dribbleTeams": 2, "outside": 2,
+                                 "shots": 6, "outsideGoals": 0, "dribbles": 44, "dribbleSuccess": 22}
+    assert current["daily"][-1]["shots"] == 6
+    assert current["daily"][-2]["distanceTeams"] == 0
+    assert "players" not in current and "seasons" not in current
     assert current["goalTypes"] == [{"label": "헤더", "value": 1, "total": 1}]
     assert data["modes"]["52"]["current"]["matches"] == 0
 
@@ -91,3 +99,10 @@ def test_rank_snapshot_counts_reported_colors_only():
     assert result["at"] == "2026-12-10T09:00:00+09:00"
     assert result["teams"] == [{"label": "아스널", "value": 1, "total": 1}]
     assert seeds == ["구단주"]
+
+def test_trait_rank_retains_source_counts_and_empty_grades():
+    row = {"name": "낮은 슛", "count": 214, "ratio": 0.2561}
+    result = normalize({"updatedate": "2026-12-10T10:00:00+09:00", "TraitList_5": [],
+                        "TraitList_8": [row, {**row, "ratio": 1.5}], "TraitList_11": []})
+    assert result["grades"]["8"] == [{"label": "낮은 슛", "count": 214, "ratio": 0.2561, "description": ""}]
+    assert result["grades"]["11"] == []

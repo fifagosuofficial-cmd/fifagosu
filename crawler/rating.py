@@ -25,7 +25,8 @@ import argparse
 import datetime as dt
 import heapq
 
-from meta_lab import compact_match, save_samples
+from meta_lab import compact_match, read as read_lab, save_samples
+from meta_traits import refresh as refresh_traits
 from meta_rank import fetch_rank
 import json
 import os
@@ -406,7 +407,14 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True, live_rank=Fals
         out["src"]["matches"] += st["matches"]
     out["src"]["calls"] = api.calls
     if save:
-        save_samples(data, meta_samples, snapshots=snapshots)
+        traits = None
+        if live_rank:
+            try:
+                previous_traits = read_lab(data / "meta-lab-samples.json", {}).get("traits", {})
+                traits = refresh_traits(previous_traits)
+            except Exception as error:
+                log(f"신특 공식 통계 조회 실패: {type(error).__name__}")
+        save_samples(data, meta_samples, snapshots=snapshots, traits=traits)
     if lab_only:
         return None
     if save:

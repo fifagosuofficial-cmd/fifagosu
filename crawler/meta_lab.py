@@ -43,7 +43,12 @@ def compact_match(match, mode):
         if detail.get("matchEndType") != 0 or result not in ("승", "무", "패"):
             return None
         lineup = {}
+        dribbles = []
         for player in side.get("player") or []:
+            stats = player.get("status") or {}
+            tries, success = stats.get("dribbleTry"), stats.get("dribbleSuccess")
+            if type(tries) is int and type(success) is int and 0 <= success <= tries:
+                dribbles.append((tries, success))
             pos, card = player.get("spPosition"), player.get("spId")
             if type(pos) is int and 0 <= pos < len(POSITIONS) and type(card) is int and card > 0:
                 lineup.setdefault(pos, []).append(card)
@@ -59,13 +64,19 @@ def compact_match(match, mode):
             if shot.get("result") == 3 and type(shot.get("goalTime")) is int
             and 0 <= shot["goalTime"] < (4 << 24)
         )
-        rows.append({"goalTypes": goal_types, "positions": positions, "cards": [lineup[p][0] for p in positions],
-                     "win": result == "승", "goals": goals})
+        outside, inside, outside_goals = (shoot.get(key) for key in
+                                           ("shootOutPenalty", "shootInPenalty", "goalOutPenalty"))
+        distance = [outside, inside, outside_goals] if (
+            all(type(n) is int and n >= 0 for n in (outside, inside, outside_goals)) and outside_goals <= outside
+        ) else None
+        dribble = [sum(pair[0] for pair in dribbles), sum(pair[1] for pair in dribbles)] if len(dribbles) >= 11 else None
+        rows.append({"goalTypes": goal_types, "positions": positions, "win": result == "승",
+                     "goals": goals, "distance": distance, "dribble": dribble})
     key = hashlib.sha256(f"{mode}:{match['matchId']}".encode()).hexdigest()[:32]
     return key, {"day": day.isoformat(), "mode": mode, "sides": rows}
 
 
-def save_samples(data, fresh, now=None, snapshots=None):
+def save_samples(data, fresh, now=None, snapshots=None, traits=None):
     data = Path(data)
     path = data / "meta-lab-samples.json"
     now = now or dt.datetime.now(KST)
@@ -79,7 +90,7 @@ def save_samples(data, fresh, now=None, snapshots=None):
             updated[row["mode"]] = now.isoformat(timespec="seconds")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"version": 2, "matches": samples, "updated": updated, "rank": {**old.get("rank", {}), **(snapshots or {})}}, separators=(",", ":")), "utf-8")
+    tmp.write_text(json.dumps({"version": 3, "matches": samples, "updated": updated, "rank": {**old.get("rank", {}), **(snapshots or {})}, "traits": traits or old.get("traits", {})}, separators=(",", ":")), "utf-8")
     tmp.replace(path)
     print(f"[meta-lab] retained {len(samples)} completed matches")
 
@@ -94,14 +105,24 @@ def ranked(counts, total, label=str, limit=8):
             sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]]
 
 
-def summarize(matches, start, end, card_label, season_label):
+def attack(sides):
+    distance = [s["distance"] for s in sides if s.get("distance") is not None]
+    dribble = [s["dribble"] for s in sides if s.get("dribble") is not None]
+    outside = sum(row[0] for row in distance)
+    return {
+        "distanceTeams": len(distance), "dribbleTeams": len(dribble),
+        "outside": outside, "shots": outside + sum(row[1] for row in distance),
+        "outsideGoals": sum(row[2] for row in distance),
+        "dribbles": sum(row[0] for row in dribble), "dribbleSuccess": sum(row[1] for row in dribble),
+    }
+
+
+def summarize(matches, start, end):
     selected = [m for m in matches if str(start) <= m["day"] <= str(end)]
     sides = [s for m in selected for s in m["sides"]]
     valid = [s for s in sides if s["positions"]]
     forms = Counter(formation(s["positions"]) for s in valid)
     wins = Counter(formation(s["positions"]) for s in valid if s["win"])
-    cards = Counter(c for s in valid for c in s["cards"])
-    seasons = Counter(c // 1_000_000 for s in valid for c in s["cards"])
     goals, goal_types = Counter(), Counter()
     goal_teams = 0
     for side in sides:
@@ -114,8 +135,9 @@ def summarize(matches, start, end, card_label, season_label):
         "start": str(start), "end": str(end), "matches": len(selected), "lineups": len(valid),
         "allFormations": forms,
         "formations": [{**row, "wins": wins[row["label"]]} for row in ranked(forms, len(valid))],
-        "players": ranked(cards, cards.total(), card_label),
-        "seasons": ranked(seasons, seasons.total(), season_label),
+        "attack": attack(sides),
+        "daily": [{"day": str(day), **attack([s for m in selected if m["day"] == str(day) for s in m["sides"]])}
+                  for day in (start + dt.timedelta(days=i) for i in range((end - start).days + 1))],
         "goals": ranked(goals, goals.total(), limit=2) if goals.total() else [],
         "goalTeams": goal_teams,
         "goalTypes": ranked(goal_types, goal_types.total(),
@@ -126,18 +148,6 @@ def summarize(matches, start, end, card_label, season_label):
 
 def build_payload(data, today):
     raw = read(data / "meta-lab-samples.json", {})
-    cards = {row["id"]: row["name"] for row in read(data / "meta/spid.json", [])}
-    seasons = {row["seasonId"]: row["className"] for row in read(data / "meta/seasonid.json", [])}
-
-    def season(key):
-        return seasons.get(key, f"시즌 {key}")
-
-    def player(key):
-        return f"{cards.get(key, f'카드 {key}')} · {season(key // 1_000_000)}"
-
-    def group(matches, start, end):
-        return summarize(matches, start, end, player, season)
-
     # Fully completed KST days. Compare equal-length windows and omit patch day.
     end = today - dt.timedelta(days=1)
     start = end - dt.timedelta(days=6)
@@ -145,19 +155,19 @@ def build_payload(data, today):
     patch = next((row for row in read(data / "news/patch.json", {}).get("items", [])
                   if row.get("date") and str(today - dt.timedelta(days=21)) <= row["date"] < str(today)
                   and "UPDATE" in row.get("title", "").upper()), None)
-    result = {"minimum": MIN_MATCHES, "modes": {}}
+    result = {"minimum": MIN_MATCHES, "modes": {}, "traits": raw.get("traits", {})}
     for mode in MODES:
         matches = [row for row in raw.get("matches", {}).values() if row["mode"] == mode]
-        current = group(matches, start, end)
-        prior = group(matches, previous, start - dt.timedelta(days=1))
+        current = summarize(matches, start, end)
+        prior = summarize(matches, previous, start - dt.timedelta(days=1))
         patch_window = None
         if patch:
             day = dt.date.fromisoformat(patch["date"])
             length = min(7, (end - day).days)
             if length >= 1:
                 patch_window = {"title": patch["title"], "date": str(day),
-                                "before": group(matches, day - dt.timedelta(days=length), day - dt.timedelta(days=1)),
-                                "after": group(matches, day + dt.timedelta(days=1), day + dt.timedelta(days=length))}
+                                "before": summarize(matches, day - dt.timedelta(days=length), day - dt.timedelta(days=1)),
+                                "after": summarize(matches, day + dt.timedelta(days=1), day + dt.timedelta(days=length))}
         result["modes"][mode] = {"updated": raw.get("updated", {}).get(mode), "current": current,
                                  "prior": prior, "patch": patch_window,
                                  "rank": raw.get("rank", {}).get(mode)}

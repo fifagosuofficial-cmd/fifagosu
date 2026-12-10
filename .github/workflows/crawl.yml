@@ -81,12 +81,12 @@ jobs:
           RATING_SEEDS: ${{ vars.RATING_SEEDS }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f data/news/calendar.json ] && grep -q '"version":2' data/meta-lab-samples.json 2>/dev/null; then exit 0; fi
+          if [ -f data/news/calendar.json ] && grep -q '"version":3' data/meta-lab-samples.json 2>/dev/null; then exit 0; fi
           if [ ! -f data/news/calendar.json ]; then
             pip install -q -r crawler/requirements.txt
             PYTHONPATH=crawler python -c 'import news; news.refresh_calendar()' || true
           fi
-          if ! grep -q '"version":2' data/meta-lab-samples.json 2>/dev/null; then
+          if ! grep -q '"version":3' data/meta-lab-samples.json 2>/dev/null; then
             pip install -q -r crawler/requirements.txt
             python crawler/rating.py --lab-only --max-details 200
           fi

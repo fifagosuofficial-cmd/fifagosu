@@ -1,23 +1,63 @@
 
 {% extends "base.html" %}
-{% block head %}<link rel="stylesheet" href="/assets/css/research.css?v={{ ver }}">{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="/assets/css/research.css?v={{ ver }}">
+<link rel="stylesheet" href="/assets/css/meta-lab.css?v={{ ver }}">
+{% endblock %}
 {% block content %}
-<main class="research lab" id="meta-lab">
-  <header class="research-title lab-title">
-    <div><h1>META LAB <span>메타 연구소</span></h1><p>FC온라인 경기 표본으로 보는 전술과 선수 기용</p></div>
+<main class="research lab meta-dashboard" id="meta-lab">
+  <header class="lab-masthead">
+    <div>
+      <h1>META LAB</h1>
+      <p>이번 주 FC온라인 공격 메타</p>
+    </div>
     <div class="research-switch" id="lab-mode" role="group" aria-label="경기 모드">
       <button type="button" data-mode="50" aria-pressed="true">공식경기 1대1</button>
       <button type="button" data-mode="52" aria-pressed="false">감독모드</button>
     </div>
   </header>
   <div class="lab-facts" id="lab-facts" aria-live="polite"></div>
-  <div class="lab-grid" id="lab-charts"></div>
+
+  <section class="lab-section" aria-labelledby="attack-title">
+    <div class="lab-section-head"><h2 id="attack-title">이번 주 공격 트렌드</h2><span>최근 7일 · KST</span></div>
+    <div class="attack-grid" id="attack-trends"></div>
+  </section>
+
+  <section class="lab-section" aria-labelledby="traits-title">
+    <div class="lab-section-head"><h2 id="traits-title">포지션별 인기 신특</h2><a href="https://fconline.nexon.com/datacenter/coachhelper" target="_blank" rel="noopener noreferrer">넥슨 공식 통계 ↗</a></div>
+    <div class="research-panel lab-traits">
+      <div class="trait-controls">
+        <label for="trait-position">포지션 <select id="trait-position">
+          <option>ST</option><option>CF</option><option>LW</option><option>RW</option><option>CAM</option><option>CM</option>
+          <option>CDM</option><option>LM</option><option>RM</option><option>LB</option><option>CB</option><option>RB</option><option>GK</option>
+        </select></label>
+        <div class="research-switch" id="trait-grade" role="group" aria-label="강화 단계">
+          <button type="button" data-grade="5" aria-pressed="false">5강</button>
+          <button type="button" data-grade="8" aria-pressed="true">8강</button>
+          <button type="button" data-grade="11" aria-pressed="false">11강</button>
+        </div>
+      </div>
+      <div id="trait-chart" aria-live="polite"></div>
+      <p class="research-muted" id="trait-source">1대1 공식경기 · 슈퍼챔피언스~월드클래스3</p>
+    </div>
+  </section>
+
+  <section class="lab-section" aria-labelledby="detail-title">
+    <div class="lab-section-head">
+      <h2 id="detail-title">상세 분석</h2>
+      <div class="research-switch" id="lab-detail" role="group" aria-label="상세 분석 항목">
+        <button type="button" data-detail="goals" aria-pressed="true">득점</button>
+        <button type="button" data-detail="tactics" aria-pressed="false">전술</button>
+        <button type="button" data-detail="changes" aria-pressed="false">주간·패치</button>
+      </div>
+    </div>
+    <div class="lab-grid" id="lab-charts"></div>
+  </section>
   <details class="research-notes">
-    <summary>데이터 출처 및 집계 방법</summary>
-    <p>데이터센터 상위 랭커와 수집 시작 계정의 최근 경기 및 상대 경기에서 정상 종료된 경기를 중복 제거합니다. 상위권에 치우친 표본으로 전체 이용자 추세와 차이가 있을 수 있습니다.</p>
-    <p>경기 포메이션은 기록된 11개 포지션을 수비·수비형 미드필드·미드필드·공격형 미드필드·공격 라인으로 묶어 추정합니다. 카드와 시즌 비중은 확인된 선발 슬롯 기준입니다. 비교 기간은 완료된 KST 날짜만 포함합니다. 득점 유형은 슛 상세에 기록된 골을 기준으로 집계하므로 위치별 득점 합계와 다를 수 있습니다.</p>
-    <p>팀컬러는 공식 데이터센터 상위 20명의 최근 사용 스쿼드 중 팀컬러가 표시된 구단주 기준입니다. 이 표본은 경기 상세 표본과 집계 단위가 다릅니다.</p>
-    <p><a href="https://openapi.nexon.com/ko/game/fconline/?id=3" target="_blank" rel="noopener noreferrer">넥슨 Open API 경기 상세 ↗</a> · <a href="https://fconline.nexon.com/datacenter/rank" target="_blank" rel="noopener noreferrer">FC온라인 데이터센터 랭킹 ↗</a></p>
+    <summary>데이터 출처와 집계 기준</summary>
+    <p>경기 표본은 상위 랭커와 수집 시작 계정 및 상대의 정상 종료 경기입니다. 비교는 완료된 한국 시간 날짜를 사용합니다. 중거리는 페널티킥을 제외한 박스 밖 슛입니다. 드리블은 선수별 시도와 성공 기록을 확인한 팀 기준입니다.</p>
+    <p>포메이션은 선발 포지션을 묶어 추정합니다. 팀컬러는 데이터센터 상위 20명의 최근 스쿼드 기준입니다. 신특 비중은 넥슨 공식 표기이며, 장착별 경기 효과는 공개 데이터로 확인하기 어렵습니다.</p>
+    <p><a href="https://openapi.nexon.com/ko/game/fconline/?id=3" target="_blank" rel="noopener noreferrer">넥슨 Open API ↗</a> · <a href="https://fconline.nexon.com/datacenter/rank" target="_blank" rel="noopener noreferrer">데이터센터 랭킹 ↗</a></p>
   </details>
   <noscript>통계 차트를 보려면 JavaScript를 켜 주세요.</noscript>
   <script type="application/json" id="lab-data">{{ lab_data | tojson }}</script>

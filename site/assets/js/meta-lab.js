@@ -88,32 +88,127 @@
     section.append(list);
   }
 
-  function render(mode) {
-    const {current, prior, updated, patch, rank} = data.modes[mode];
-    facts.replaceChildren(
-      fact('집계 기간 · KST', period(current)),
-      fact('경기 표본 / 선발 확인', fmt(current.matches) + '경기 / ' + fmt(current.lineups) + '팀'),
-      fact('최근 경기 수집', time(updated)),
-    );
+  const attackTrends = document.getElementById('attack-trends');
+  const attackMetrics = [
+    {className: 'distance', title: '중거리', caption: '박스 밖 슛 비중', denominator: 'distanceTeams',
+      unit: '%', deltaUnit: '%p', primary: a => a.shots ? pct(a.outside, a.shots) : null,
+      secondary: '중거리 득점률', value: a => a.outside ? rate(a.outsideGoals, a.outside) : '—'},
+    {className: 'dribble', title: '드리블', caption: '팀당 드리블 시도', denominator: 'dribbleTeams',
+      unit: '회', deltaUnit: '회', primary: a => a.dribbleTeams ? a.dribbles / a.dribbleTeams : null,
+      secondary: '드리블 성공률', value: a => a.dribbles ? rate(a.dribbleSuccess, a.dribbles) : '—'},
+  ];
+
+  function attackChart(metric, current, prior) {
+    const section = tag('article', '', 'research-panel attack-card ' + metric.className);
+    section.append(tag('h3', metric.title));
+    const valid = group => enough(group) && group.attack[metric.denominator] >= data.minimum;
+    const value = valid(current) ? metric.primary(current.attack) : null;
+    const previous = valid(prior) ? metric.primary(prior.attack) : null;
+    section.append(tag('strong', value === null ? '—' : value.toFixed(1) + metric.unit, 'attack-number'),
+      tag('span', metric.caption, 'attack-caption'));
+    const delta = value === null || previous === null ? null : value - previous;
+    const rounded = delta === null ? 0 : Number(delta.toFixed(1));
+    section.append(tag('span', delta === null ? '전주 비교 표본 부족' :
+      '전주 ' + (rounded > 0 ? '+' : '') + rounded.toFixed(1) + metric.deltaUnit,
+      'attack-delta' + (rounded > 0 ? ' up' : rounded < 0 ? ' down' : '')));
+    const figure = tag('figure', '', 'attack-daily');
+    const bars = tag('div', '', 'attack-daily-rows');
+    const values = current.daily.map(day => day[metric.denominator] >= 4 ? metric.primary(day) : null);
+    const scale = Math.ceil(Math.max(1, ...values.filter(n => n !== null)) / 10) * 10;
+    for (const [index, day] of current.daily.entries()) {
+      const item = tag('div', '', 'attack-day');
+      const count = values[index];
+      if (count === null) {
+        const gap = tag('span', '','attack-gap');
+        gap.setAttribute('aria-label', day.day + ' 표본 부족');
+        gap.title = '표본 부족';
+        item.append(gap);
+      } else {
+        const meter = tag('meter');
+        meter.max = scale;
+        meter.value = count;
+        meter.title = day.day + ' ' + count.toFixed(1) + metric.unit;
+        meter.setAttribute('aria-label', meter.title);
+        item.append(meter);
+      }
+      item.append(tag('span', day.day.slice(-2) + '일'));
+      bars.append(item);
+    }
+    figure.append(bars, tag('figcaption', values.some(n => n !== null) ? '일별 · 0–' + scale + metric.unit : '일별 표본 부족', 'attack-scale'));
+    section.append(figure);
+    const support = tag('div', '', 'attack-secondary');
+    support.append(tag('span', metric.secondary), tag('strong', value === null ? '—' : metric.value(current.attack)),
+                   tag('span', fmt(current.attack[metric.denominator]) + '팀 집계'));
+    section.append(support);
+    return section;
+  }
+
+  function renderAttack(current, prior) {
+    const cross = tag('article', '', 'research-panel attack-card cross');
+    cross.append(tag('h3', '크로스'), tag('p', '시도·성공 데이터 미제공', 'attack-unavailable'));
+    attackTrends.replaceChildren(...attackMetrics.map(metric => attackChart(metric, current, prior)), cross);
+  }
+
+  const position = document.getElementById('trait-position');
+  const grades = document.getElementById('trait-grade');
+  const traitChart = document.getElementById('trait-chart');
+  let grade = '8';
+
+  function renderTraits() {
+    const group = data.traits[position.value];
+    const rows = group?.grades[grade] || [];
+    const info = '1대1 공식경기 · 슈퍼챔피언스~월드클래스3';
+    document.getElementById('trait-source').textContent = group ? info + ' · ' + time(group.updated) : info;
+    if (!rows.length) {
+      traitChart.replaceChildren(tag('p', '이 포지션과 강화 단계의 공개 통계가 없습니다.', 'lab-empty'));
+      return;
+    }
+    const list = tag('ol', '', 'lab-bars trait-bars');
+    for (const [index, row] of rows.entries()) {
+      const item = tag('li');
+      const header = tag('div', '', 'lab-bar-heading');
+      header.append(tag('span', (index + 1) + '. ' + row.label), tag('strong', rate(row.ratio, 1)));
+      item.append(header, bar(row.ratio, 1, row.label));
+      if (Number.isInteger(row.count)) item.append(tag('small', fmt(row.count) + '회'));
+      list.append(item);
+    }
+    traitChart.replaceChildren(list);
+  }
+
+  position.addEventListener('change', renderTraits);
+  grades.addEventListener('click', ({target}) => {
+    if (!target.dataset.grade) return;
+    grade = target.dataset.grade;
+    for (const button of grades.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button === target));
+    }
+    renderTraits();
+  });
+
+  const detailButtons = document.getElementById('lab-detail');
+  let activeMode = '50';
+  let activeDetail = 'goals';
+
+  function renderDetails() {
+    const {current, prior, patch, rank} = data.modes[activeMode];
     charts.replaceChildren();
-    const weekly = panel('주간 메타 변화',
+    if (activeDetail === 'goals') {
+      draw(panel('득점 위치', '페널티 박스 안·밖 · 기록 확인 ' + fmt(current.goalTeams) + '팀'),
+        enough(current) ? current.goals : [], enough(current) ? '집계 가능한 득점이 없습니다.' : insufficient);
+      draw(panel('득점 유형', '슛 상세에 기록된 득점 · 승부차기 제외'),
+        enough(current) ? current.goalTypes : [], enough(current) ? '확인 가능한 슛 상세가 없습니다.' : insufficient);
+      return;
+    }
+    if (activeDetail === 'tactics') {
+      draw(panel('포메이션 사용률과 승률', '포지션으로 추정 · 선발 확인 ' + fmt(current.lineups) + '팀'),
+        enough(current) ? current.formations : [], enough(current) ? '분류 가능한 선발 정보가 없습니다.' : insufficient, true);
+      draw(panel('팀컬러', rank ? '랭킹 상위 ' + rank.total + '명 · ' + time(rank.at) : '공식 데이터센터 상위 랭킹'),
+        rank?.teams || [], '표시된 팀컬러 표본이 없습니다.');
+      return;
+    }
+    const weekly = panel('주간 포메이션 변화',
       period(prior) + ' (' + fmt(prior.matches) + '경기) → ' + period(current) + ' (' + fmt(current.matches) + '경기)');
     compare(weekly, prior, current);
-
-    draw(panel('포메이션 사용률과 승률', '포지션으로 추정 · 선발 확인 ' + fmt(current.lineups) + '팀'),
-      enough(current) ? current.formations : [], enough(current) ? '분류 가능한 선발 정보가 없습니다.' : insufficient, true);
-    draw(panel('팀컬러', rank ? '랭킹 상위 ' + rank.total + '명 · ' + time(rank.at) : '공식 데이터센터 상위 랭킹'),
-      rank?.teams || [], '표시된 팀컬러 표본이 없습니다.');
-    draw(panel('선수 카드 사용률', '선발 출전 슬롯 기준'),
-      enough(current) ? current.players : [], enough(current) ? '선발 카드 정보가 없습니다.' : insufficient);
-    draw(panel('시즌 사용률', '선발 출전 슬롯 기준'),
-      enough(current) ? current.seasons : [], enough(current) ? '시즌 정보가 없습니다.' : insufficient);
-    draw(panel('득점 위치', '득점 위치 통계를 제공한 ' + fmt(current.goalTeams) + '팀 · 페널티 박스 기준'),
-      enough(current) ? current.goals : [], enough(current) ? '집계 가능한 득점이 없습니다.' : insufficient);
-
-    draw(panel('득점 유형', '슛 상세에 기록된 득점 · 승부차기 제외'),
-      enough(current) ? current.goalTypes : [], enough(current) ? '확인 가능한 슛 상세가 없습니다.' : insufficient);
-
     const patchPanel = panel('업데이트 전후 포메이션',
       patch ? patch.title + ' · ' + patch.date + ' KST' : 'FC온라인 공식 업데이트 기준');
     if (patch) {
@@ -125,12 +220,34 @@
     }
   }
 
+  function renderMode() {
+    const {current, prior, updated} = data.modes[activeMode];
+    facts.replaceChildren(
+      fact('집계 기간 · KST', period(current)),
+      fact('경기 표본 / 선발 확인', fmt(current.matches) + '경기 / ' + fmt(current.lineups) + '팀'),
+      fact('최근 경기 수집', time(updated)),
+    );
+    renderAttack(current, prior);
+    renderDetails();
+  }
+
+  detailButtons.addEventListener('click', ({target}) => {
+    if (!target.dataset.detail) return;
+    activeDetail = target.dataset.detail;
+    for (const button of detailButtons.querySelectorAll('button')) {
+      button.setAttribute('aria-pressed', String(button === target));
+    }
+    renderDetails();
+  });
+
   modeButtons.addEventListener('click', ({target}) => {
     if (!target.dataset.mode) return;
     for (const button of modeButtons.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button === target));
     }
-    render(target.dataset.mode);
+    activeMode = target.dataset.mode;
+    renderMode();
   });
-  render('50');
+  renderTraits();
+  renderMode();
 })();

@@ -35,12 +35,21 @@ export async function saveKakaoSettings(db, input) {
 async function locked(db, action) {
   const lease = crypto.randomUUID();
   const time = Math.floor(Date.now()/1000);
-  const acquired = await db.prepare("UPDATE kakao_ops SET lease=?,lease_until=? WHERE id=1 AND lease_until<=? RETURNING id").bind(lease,time+90,time).first();
-  if (!acquired) throw new KakaoError("다른 카카오 요청이 진행 중입니다. 잠시 후 다시 시도해 주세요.",409);
+  let acquired;
+  try {
+    acquired = await db.prepare("UPDATE kakao_ops SET lease=?,lease_until=? WHERE id=1 AND lease_until<=? RETURNING id").bind(lease,time+90,time).first();
+  } catch {
+    throw new KakaoError("D1 카카오 발송 잠금을 확인할 수 없습니다.",503,"lease");
+  }
+  if (!acquired) throw new KakaoError("다른 카카오 요청이 진행 중입니다. 잠시 후 다시 시도해 주세요.",409,"busy");
   try {
     return await action(await row(db));
   } finally {
-    await db.prepare("UPDATE kakao_ops SET lease=NULL,lease_until=0 WHERE id=1 AND lease=?").bind(lease).run();
+    try {
+      await db.prepare("UPDATE kakao_ops SET lease=NULL,lease_until=0 WHERE id=1 AND lease=?").bind(lease).run();
+    } catch {
+      console.warn("Kakao D1 lease release failed");
+    }
   }
 }
 
@@ -58,38 +67,48 @@ async function tokenRequest(env, params) {
   try {
     response = await fetch("https://kauth.kakao.com/oauth/token", {
       method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
-      body:new URLSearchParams({...params,client_id:env.KAKAO_REST_KEY,client_secret:env.KAKAO_CLIENT_SECRET})
+      headers:{"Content-Type":"application/x-www-form-urlencoded;charset=utf-8"},
+      body:new URLSearchParams({...params,client_id:env.KAKAO_REST_KEY,client_secret:env.KAKAO_CLIENT_SECRET}).toString()
     });
   } catch {
-    throw new KakaoError("카카오 토큰 서버에 연결할 수 없습니다.");
+    throw new KakaoError("카카오 토큰 서버에 연결할 수 없습니다.",502,"network");
   }
   if (!response.ok) {
     const failure = await response.json().catch(() => null);
     const code = /^KOE[0-9]{3}$/.test(failure?.error_code || "") ? failure.error_code : "token";
     throw new KakaoError("카카오 토큰 발급에 실패했습니다 (" + code + ").",502,code);
   }
-  const data = await response.json();
-  if (typeof data.access_token !== "string" || !data.access_token) throw new KakaoError("카카오 토큰 응답이 올바르지 않습니다.");
+  const data = await response.json().catch(() => null);
+  if (typeof data?.access_token !== "string" || !data.access_token) throw new KakaoError("카카오 토큰 응답이 올바르지 않습니다.",502,"response");
   return data;
 }
 
 function tokenKey(env) {
-  return crypto.subtle.importKey("raw",Uint8Array.from(env.KAKAO_TOKEN_KEY.match(/../g),hex=>parseInt(hex,16)),"AES-GCM",false,["encrypt","decrypt"]);
+  return crypto.subtle.importKey("raw",Uint8Array.from(env.KAKAO_TOKEN_KEY.match(/../g),hex=>parseInt(hex,16)),{name:"AES-GCM"},false,["encrypt","decrypt"]);
 }
 
 async function storeToken(db, env, token) {
-  if (typeof token !== "string" || !token) throw new KakaoError("카카오 갱신 토큰을 발급받지 못했습니다.");
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const encrypted = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await tokenKey(env),bytes.encode(token)));
-  const sealed = btoa(String.fromCharCode(...iv,...encrypted));
-  await db.prepare("UPDATE kakao_ops SET token=? WHERE id=1").bind(sealed).run();
+  if (typeof token !== "string" || !token) throw new KakaoError("카카오 갱신 토큰을 발급받지 못했습니다.",502,"response");
+  let sealed;
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const encrypted = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await tokenKey(env),bytes.encode(token)));
+    sealed = btoa(String.fromCharCode(...iv,...encrypted));
+  } catch {
+    throw new KakaoError("카카오 토큰을 암호화하지 못했습니다.",503,"encryption");
+  }
+  try {
+    await db.prepare("UPDATE kakao_ops SET token=? WHERE id=1").bind(sealed).run();
+  } catch {
+    throw new KakaoError("D1에 카카오 토큰을 저장하지 못했습니다.",503,"storage");
+  }
 }
 
 export async function connectKakao(db, env, code) {
   requireConfig(env);
   await locked(db, async () => {
     const data = await tokenRequest(env,{grant_type:"authorization_code",redirect_uri:CALLBACK,code});
-    if (!data.scope?.split(/\s+/).includes("talk_message")) {
+    if (typeof data.scope !== "string" || !data.scope.split(/\s+/).includes("talk_message")) {
       throw new KakaoError("카카오톡 메시지 전송에 동의해 주세요.",403,"permission");
     }
     await storeToken(db,env,data.refresh_token);

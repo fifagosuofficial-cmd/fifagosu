@@ -326,16 +326,19 @@ export async function onRequest({request,env,waitUntil}){
      const state=u.searchParams.get("state"),code=u.searchParams.get("code");
      const result=reason=>redirect("/admin/?kakao="+reason,{"Referrer-Policy":"no-referrer"});
      if(!state||!/^[a-f0-9]{64}$/.test(state))return result("state");
+     let stage="state_check";
      try{
        const pending=await first("DELETE FROM kakao_oauth_states WHERE id=? AND expires>? RETURNING id",await sha(state+reqToken),now());
        if(!pending)return result("state");
        if(u.searchParams.get("error")==="access_denied")return result("permission");
        if(!code||code.length>2048)return result("authorization");
+       stage="db_init";
        await openKakao(db);
+       stage="service";
        await connectKakao(db,env,code);
        return result("connected");
      }catch(e){
-       return result(e instanceof KakaoError?e.reason:"service");
+       return result(e instanceof KakaoError?e.reason:stage);
      }
    }
    if(p==="admin/traffic"){requireAdmin();return json(await trafficSummary(db,u))}

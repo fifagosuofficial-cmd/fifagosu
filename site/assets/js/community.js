@@ -319,6 +319,14 @@ if(screen==="admin"){
    state:"카카오 연결 요청이 만료됐거나 요청한 브라우저와 다릅니다. 다시 연결해 주세요.",
    authorization:"카카오 인증이 완료되지 않았습니다. 다시 연결해 주세요.",
    token:"카카오 토큰을 발급받지 못했습니다.",
+   network:"카카오 토큰 서버에 연결할 수 없습니다.",
+   response:"카카오에서 올바른 토큰 응답을 받지 못했습니다.",
+   state_check:"D1에서 카카오 연결 요청을 확인하지 못했습니다.",
+   db_init:"D1 카카오 설정을 초기화하지 못했습니다.",
+   lease:"D1 카카오 발송 잠금을 확인하지 못했습니다.",
+   busy:"다른 카카오 요청이 진행 중입니다. 잠시 후 다시 시도해 주세요.",
+   encryption:"카카오 토큰을 암호화하지 못했습니다.",
+   storage:"D1에 카카오 토큰을 저장하지 못했습니다.",
    service:"카카오 연결을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."
  };
  const kakaoMessage=Object.hasOwn(kakaoResultText,kakaoResult)?kakaoResultText[kakaoResult]:

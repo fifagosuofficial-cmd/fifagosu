@@ -535,8 +535,9 @@ test("Kakao report compares complete KST days, rotates encrypted refresh tokens,
  const messages=[],refreshes=[];
  t.mock.method(globalThis,"fetch",async (url,{body})=>{
   if(url==="https://kauth.kakao.com/oauth/token"){
-   if(body.get("grant_type")==="authorization_code")return Response.json({access_token:"access",refresh_token:"refresh-first",scope:"talk_message"});
-   refreshes.push(body.get("refresh_token"));
+   const params=new URLSearchParams(body);
+   if(params.get("grant_type")==="authorization_code")return Response.json({access_token:"access",refresh_token:"refresh-first",scope:"talk_message"});
+   refreshes.push(params.get("refresh_token"));
    return Response.json({access_token:"access",refresh_token:"refresh-rotated"});
   }
   assert.equal(url,"https://kapi.kakao.com/v2/api/talk/memo/default/send");

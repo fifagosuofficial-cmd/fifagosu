@@ -1,14 +1,16 @@
 (()=>{"use strict";
 if(location.protocol!=="https:")return;
 const blocked=()=>navigator.globalPrivacyControl||navigator.doNotTrack==="1"||window.doNotTrack==="1"||navigator.webdriver;
-const keys={choice:"fg-traffic-off",daily:"fg-traffic-day"},pages={diag:"diag",market:"market",trade:"trade",squad:"squad",cards:"cards",sim:"sim",calc:"sim",news:"news",press:"news",patch:"news",board:"board",fun:"fun",guide:"guide"};
+const keys={choice:"fg-traffic-off",daily:"fg-traffic-day"},pages={diag:"diag",market:"market",trade:"trade",squad:"squad",cards:"cards",sim:"sim_win",calc:"sim_win",news:"news",press:"press",patch:"patch",events:"events","meta-lab":"meta_lab",board:"board",fun:"fun",guide:"guide"};
 let storage;try{storage=localStorage;storage.getItem(keys.choice)}catch{return}
 const toggle=document.querySelector("[data-fg-traffic-toggle]");
 function update(){if(toggle){toggle.disabled=!!blocked();toggle.textContent=blocked()?"브라우저 추적 거부 적용 중":storage.getItem(keys.choice)==="1"?"방문 통계 수집 허용":"방문 통계 수집 거부";toggle.setAttribute("aria-pressed",String(!!blocked()||storage.getItem(keys.choice)==="1"))}}
 if(toggle){update();toggle.addEventListener("click",()=>{try{if(storage.getItem(keys.choice)==="1"){storage.removeItem(keys.choice);storage.removeItem(keys.daily)}else{storage.setItem(keys.choice,"1");storage.removeItem(keys.daily)}try{window.sessionStorage?.removeItem("fg-traffic-session-v2");if(page)clearSession()}catch{}update()}catch{}})}
 if(blocked()){try{storage.removeItem(keys.daily)}catch{}return}
-const segment=location.pathname.split("/").filter(Boolean)[0]?.replace(/\.html$/,"")||"";
-let page=segment?(segment==="index"?"home":pages[segment]||null):"home";
+function currentPage(){const parts=location.pathname.split("/").filter(Boolean),segment=parts[0]?.replace(/\.html$/,"")||"";
+ if(segment==="sim"){const sub=parts[1]?.replace(/\.html$/,"");return ({return:"sim_top",enhance:"sim_enh",pack:"sim_pack",cash:"sim_cash"})[sub]||"sim_win"}
+ return segment?(segment==="index"?"home":pages[segment]||null):"home"}
+let page=currentPage();
 if(!page)return;
 function source(){try{const h=new URL(document.referrer).hostname.toLowerCase(),is=d=>h===d||h.endsWith("."+d);
 if(h===location.hostname)return null;
@@ -40,7 +42,7 @@ window.FGMetric=(feature,outcome,ms=0)=>{try{
  const t=Date.now(),k=feature+":"+outcome;if(t-(metricLast.get(k)||0)<700)return;metricLast.set(k,t);
  fetch("/api/community/ops-event",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({feature,outcome,ms:Math.min(300000,Math.max(0,Math.round(ms)||0))}),keepalive:true}).catch(()=>{});
 }catch{}};
-document.addEventListener("fg:view",e=>{const next=e.detail==="home"?"home":Object.hasOwn(pages,e.detail)?pages[e.detail]:null;if(!next||next===page)return;flushActive();page=next;sendPage()});
+document.addEventListener("fg:view",e=>{const next=e.detail==="home"?"home":e.detail==="sim"?currentPage():Object.hasOwn(pages,e.detail)?pages[e.detail]:null;if(!next||next===page)return;flushActive();page=next;sendPage()});
 if(visible)sendPage();
 document.addEventListener("visibilitychange",()=>{flushActive();visible=document.visibilityState==="visible";activeAt=Date.now();if(visible){lastInput=Date.now();if(lastDay!==dayNow()||lastPage!==page||!session||Date.now()-session.at>=1800000)sendPage()}});
 for(const name of ["pointerdown","keydown","scroll"]){document.addEventListener(name,()=>{const now=Date.now();if(now-lastInput>300000)activeAt=now;lastInput=now;if(!session||now-session.at>=1800000||lastDay!==dayNow())sendPage()},{passive:true})}

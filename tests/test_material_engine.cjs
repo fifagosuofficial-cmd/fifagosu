@@ -61,7 +61,7 @@ test("efficiency ranking subtracts verified cost and recomputes return, profit a
 
 test("efficiency defaults to verified costs with two rankings and bounded concurrent lookups",()=>{
  const fs=require("node:fs"),path=require("node:path"),s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8");
- assert.match(h,/id="effMat" checked/);assert.match(h,/data-em="win" aria-selected="true"/);assert.match(h,/data-em="top" aria-selected="false"/);assert.ok(!h.includes('data-em="budget"'));
+ assert.match(h,/id="effMat" checked/);assert.match(h,/href="\/sim\/" data-em="win"/);assert.match(h,/href="\/sim\/return\/" data-em="top"/);assert.ok(!h.includes('data-em="budget"'));
  assert.ok(s.includes('EFF_PARALLEL=1'));assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('function effRankPlan(r)'));assert.ok(s.includes('verifiedEngine?.hasRule(r.ovr,r.g'));assert.ok(!s.includes('ctx.candidates.length)effStart(ctx)'));
 });
 test("cached boost endpoint returns only verified recent plans and never calls upstream",async()=>{

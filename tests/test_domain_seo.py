@@ -15,7 +15,7 @@ def test_domain_metadata_and_sitemap(tmp_path):
     build.main(["--data", str(tmp_path / "empty-data"), "--out", str(out)])
     for name, route in [("index.html", "/"), ("diag.html", "/diag"),
                         ("cards.html", "/cards"), ("press/index.html", "/press/"),
-                        ("sim/index.html", "/sim/"), ("fun/index.html", "/fun/")]:
+                        ("sim/index.html", "/sim/"), ("sim/return/index.html", "/sim/return/"), ("sim/enhance/index.html", "/sim/enhance/"), ("sim/pack/index.html", "/sim/pack/"), ("sim/cash/index.html", "/sim/cash/"), ("fun/index.html", "/fun/")]:
         doc = BeautifulSoup((out / name).read_text("utf-8"), "html.parser")
         assert doc.select_one('link[rel="canonical"]')["href"] == DOMAIN + route
         assert doc.select_one('meta[property="og:url"]')["content"] == DOMAIN + route

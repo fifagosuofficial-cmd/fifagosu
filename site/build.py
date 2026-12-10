@@ -53,6 +53,13 @@ VIEW_PAGES = [
     ("guide/index.html", "/guide/", "guide", "FC온라인 게임 가이드 — 등급·감독모드·강화·팀컬러 | 피파고수",
      "FC온라인 공식경기 등급, 감독모드, 강화, 팀컬러, 시즌, 급여·이적시장 규칙을 정리했어요."),
 ]
+# Genuine standalone calculators; the default efficiency ranking remains /sim/.
+SIM_PAGES = [
+    ("return", "top", "FC온라인 강화 회수율 TOP", "성공·실패 확률, 시세와 재료비로 강화 회수율을 비교하세요."),
+    ("enhance", "enh", "FC온라인 강화 시뮬레이터", "선수와 강화 단계를 선택하고 재료비, 성공 확률과 예상 손익을 확인하세요."),
+    ("pack", "pack", "FC온라인 팩 오픈 시뮬레이터", "판매 중인 팩의 공개 확률표와 예상 선수 가치로 팩 열기를 체험하세요."),
+    ("cash", "cash", "FC온라인 현질 효율 계산기", "상점 상품의 기대 BP와 1,000 FC당 기대 실수령액을 비교하세요."),
+]
 GUIDE_PAGES = [
     ("official", "FC온라인 공식경기 등급 정리 — 승급 점수·시즌 보상", "유망주부터 슈퍼 챔피언스까지 FC온라인 공식경기 등급과 승급 점수, 시즌 규칙을 정리했어요."),
     ("manager", "FC온라인 감독모드 공략 — 전술·선수 고르기", "FC온라인 감독모드 상위권 전술 경향, 포지션별 신체 기준, 순위 보상을 정리했어요."),
@@ -677,6 +684,9 @@ def main(argv=None):
 
     for fname, path, view, title, desc in VIEW_PAGES:
         render(fname, MAIN_T, path, title, desc, True, view=view, root="../" if "/" in fname else "")
+    for slug, tab, title, desc in SIM_PAGES:
+        render(f"sim/{slug}/index.html", MAIN_T, f"/sim/{slug}/", title + " | 피파고수",
+               desc, True, view="sim", sim_tab=tab, sim_title=title, root="/")
     for slug, title, desc in GUIDE_PAGES:
         render(f"guide/{slug}.html", MAIN_T, f"/guide/{slug}", title + " | 피파고수", desc, True,
                root="../", view="guide", guide_only="g-" + slug)

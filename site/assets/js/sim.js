@@ -15,6 +15,11 @@ const gchip=g=>`<span class="gchip g-${gcls(g)}">${g}</span>`;
 const feeRate=()=>40*Math.max(0,1-(($('smfTop').checked?20:0)+($('smfPc').checked?30:0)+(+$('smfCoupon').value||0))/100)/100;
 const onFee=[];
 function feeChanged(){$('smfRate').textContent=(feeRate()*100).toFixed(feeRate()*100%1?1:0)+'%';onFee.forEach(f=>{try{f()}catch(e){}})}
+const simStateKey='fg-sim-prefs-v1';
+function readSimState(){try{return JSON.parse(sessionStorage.getItem(simStateKey)||'{}')||{}}catch{return {}}}
+const simPrefs=readSimState();
+$('smfTop').checked=simPrefs.top===true;$('smfPc').checked=simPrefs.pc===true;
+if(['0','10','20','30','40','50'].includes(simPrefs.coupon))$('smfCoupon').value=simPrefs.coupon;
 ['smfTop','smfPc','smfCoupon'].forEach(id=>$(id).addEventListener('change',feeChanged));
 
 /* ================= 공용 데이터: 시세 풀 · 재료비 추정 ================= */
@@ -36,15 +41,17 @@ function setTab(t){
   Object.entries(PANELS).forEach(([k,id])=>$(id).hidden=k!==t);
   document.dispatchEvent(new CustomEvent("fg:ad-layout"));
   if(t==='eff')effInit();if(t==='enh'){void loadMaterialData();void loadCachedPlans();void loadPool().then(()=>{refreshMaterialEngines();if(SEL){matShow();drawEv()}})}if(t==='pack')loadShelf();if(t==='cash')cashRun();
-  try{history.replaceState(history.state,'',location.pathname+location.search+(t==='eff'?'':'#'+t))}catch(e){}
+  if(!window.FG_LIVE)try{history.replaceState(history.state,'',location.pathname+location.search+(t==='eff'?'':'#'+t))}catch(e){}
 }
-tabs.addEventListener('click',e=>{const b=e.target.closest('[data-sim]');if(b)setTab(b.dataset.sim)});
+const liveSim=()=>window.FG_LIVE&&/^\/sim(?:\/|$)/.test(location.pathname);
+function simNav(e,b,preview){if(!b||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button!==0)return;if(liveSim()){if(new URL(b.href).pathname===location.pathname)e.preventDefault();return}if(window.FG_LIVE)return;e.preventDefault();preview()}
+tabs.addEventListener('click',e=>{const b=e.target.closest('[data-sim]');simNav(e,b,()=>setTab(b.dataset.sim))});
 
 /* ================= 강화 효율 ================= */
-let effMode='win', effStep=0, effReady=false,effInitP=null,effBudget=Infinity,effSort='score';
+let effMode=window.FG_SIM_PAGE==='top'?'top':'win', effStep=0, effReady=false,effInitP=null,effBudget=Infinity,effSort='score';
 $('effSteps').innerHTML=`<button type="button" data-s="0" aria-pressed="true">전체</button>`+Array.from({length:12},(_,i)=>`<button type="button" data-s="${i+1}" aria-pressed="false">${i+1}→${i+2}</button>`).join('');
 $('effSteps').addEventListener('click',e=>{const b=e.target.closest('[data-s]');if(!b)return;effStep=+b.dataset.s;$('effSteps').querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',x===b));effRender()});
-document.querySelector('.eff-mode').addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(!b)return;effMode=b.dataset.em;document.querySelectorAll('.eff-mode [data-em]').forEach(x=>x.setAttribute('aria-selected',x===b));effRender()});
+document.querySelector('.eff-mode').addEventListener('click',e=>{const b=e.target.closest('[data-em]');simNav(e,b,()=>{effMode=b.dataset.em;document.querySelectorAll('.eff-mode [data-em]').forEach(x=>x.setAttribute('aria-selected',x===b));effRender()})});
 $('effSort').addEventListener('click',e=>{const b=e.target.closest('[data-order]');if(!b||b.dataset.order===effSort)return;effSort=b.dataset.order;$('effSort').querySelectorAll('[data-order]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));effRender()});
 ['effMat','effFail'].forEach(id=>$(id).addEventListener('change',effRender));
 function applyEffBudget(){
@@ -210,7 +217,7 @@ function effPaint(ctx,baseRows){
 }
 $('effMore').addEventListener('click',()=>{if(effCtx){effCtx.started=true;effStart(effCtx)}});
 $('effRetry').addEventListener('click',()=>{if(effCtx){effCtx.started=true;effStart(effCtx,true)}});
-$('effOut').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;setTab('enh');pickPlayer(+b.dataset.pick,+b.dataset.g)});
+$('effOut').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b)return;if(liveSim()){const q=new URLSearchParams({player:b.dataset.pick,grade:b.dataset.g});location.assign('/sim/enhance/?'+q);return}setTab('enh');pickPlayer(+b.dataset.pick,+b.dataset.g)});
 
 /* ================= 강화 시뮬 ================= */
 const fill=(el,from,to,sel)=>{el.innerHTML='';for(let i=from;i<=to;i++)el.add(new Option(i+'강',i,false,i===sel))};
@@ -625,12 +632,35 @@ function cashRender(){
   </button>`).join('');
 }
 onFee.push(cashRender);
-$('cashOut').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b||b.classList.contains('off'))return;setTab('pack');loadShelf().then(()=>{const t=document.querySelector(`#smPShelf .sim-pack[data-pid="${b.dataset.pid}"]`);if(t)t.click()})});
+$('cashOut').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b||b.classList.contains('off'))return;if(liveSim()){const q=new URLSearchParams({product:b.dataset.pid});location.assign('/sim/pack/?'+q);return}setTab('pack');loadShelf().then(()=>{const t=[...document.querySelectorAll('#smPShelf .sim-pack[data-pid]')].find(x=>x.dataset.pid===b.dataset.pid);if(t)t.click()})});
 
 /* 시작 탭: #enh·#pack·#cash (맨 끝에서 호출 — 위에서 부르면 아직 선언 전인 변수에 닿아 멈춰요) */
 feeChanged();
 const startTab=location.hash.replace('#','');
-function boot(){if(PANELS[startTab])setTab(startTab);else if(!$('v-sim').hidden)effInit()}
+function restoreEffPrefs(){
+  if(Number.isInteger(simPrefs.step)&&simPrefs.step>=0&&simPrefs.step<=12)effStep=simPrefs.step;
+  if(['score','profit'].includes(simPrefs.sort))effSort=simPrefs.sort;
+  if(simPrefs.material===false)$('effMat').checked=false;
+  if(['keep','down'].includes(simPrefs.fail))$('effFail').value=simPrefs.fail;
+  if(typeof simPrefs.budget==='string'&&/^\d{1,21}$/.test(simPrefs.budget)){const b=parseEffBudget(simPrefs.budget);if(b!==null){effBudget=b;$('effMoney').value=simPrefs.budget;formatEffInput()}}
+  $('effSteps').querySelectorAll('[data-s]').forEach(x=>x.setAttribute('aria-pressed',String(+x.dataset.s===effStep)));
+  $('effSort').querySelectorAll('[data-order]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.order===effSort)));
+  updateEffBudgetHint();
+}
+function saveSimPrefs(){try{if($('v-sim').hidden)return;sessionStorage.setItem(simStateKey,JSON.stringify({top:$('smfTop').checked,pc:$('smfPc').checked,coupon:$('smfCoupon').value,step:effStep,sort:effSort,material:$('effMat').checked,fail:$('effFail').value,budget:Number.isFinite(effBudget)?String(effBudget):''}))}catch{}}
+function boot(){
+  if($('v-sim').hidden)return;
+  restoreEffPrefs();
+  const route=window.FG_SIM_PAGE;
+  const tab=PANELS[startTab]&&(!liveSim()||route==='win')?startTab:(PANELS[route]?route:'eff');
+  setTab(tab);
+  if(liveSim()){
+    const q=new URLSearchParams(location.search),player=q.get('player'),grade=Number(q.get('grade')),product=q.get('product');
+    if(tab==='enh'&&/^\d{6,12}$/.test(player||'')&&Number.isInteger(grade)&&grade>=1&&grade<=13)void pickPlayer(Number(player),grade);
+    if(tab==='pack'&&product&&product.length<=100)loadShelf().then(()=>{const t=[...document.querySelectorAll('#smPShelf .sim-pack[data-pid]')].find(x=>x.dataset.pid===product);if(t)t.click()});
+  }
+}
+window.addEventListener('pagehide',saveSimPrefs);
 boot();
 document.addEventListener('fg:view',e=>{if(e.detail==='sim'&&!$('simEff').hidden)effInit()});
 })();

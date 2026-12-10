@@ -70,7 +70,7 @@ async function opsSummary(db,u,env){
  try{if(env.ASSETS?.fetch){const r=await env.ASSETS.fetch(new Request(u.origin+"/assets/ops-manifest.json"));if(r.ok)manifest=await r.json()}}catch{}
  return {generated:t,range,rows,latest,manifest,database:"ok",nexonConfigured:!!env.NEXON_API_KEY};
 }
-const trafficPages=new Set(["home","diag","market","trade","squad","cards","sim","news","board","fun","guide"]);
+const trafficPages=new Set(["home","diag","market","trade","squad","cards","sim","sim_win","sim_top","sim_enh","sim_pack","sim_cash","news","press","patch","events","meta_lab","board","fun","guide"]);
 const trafficSources=new Set(["direct","fmkorea","inven","naver","google","dcinside","youtube","daum","instagram","other"]);
 const trafficDevices=new Set(["desktop","mobile","tablet","other"]);
 const trafficDay=t=>Math.floor((t+32400)/86400);

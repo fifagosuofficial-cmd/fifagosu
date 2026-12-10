@@ -164,7 +164,7 @@
 <main id="v-sim" class="wrap newsp simp"{% if view!='sim' %} hidden{% endif %}>
   <div class="sim-head">
     <div>
-      <h1 class="bd-h1">강화·현질 효율</h1>
+      <h1 class="bd-h1">{{ sim_title|default("강화·현질 효율") }}</h1>
       <p class="sim-note sim-intro">실제 시세로 강화 손익·팩 기댓값을 계산해요.</p>
       <p class="sim-disclaim">시뮬레이션 추정값입니다. 참고만 해 주세요.</p>
     </div>
@@ -179,19 +179,21 @@
     <span class="sfb-out"><span class="sfb-out-label">최종 수수료</span> <b id="smfRate">40%</b></span>
   </div>
 
-  <nav class="sim-tabs" role="tablist" aria-label="효율 계산 종류">
-    <button type="button" role="tab" aria-selected="true" data-sim="eff"><b>강화 효율</b><small>어떤 카드가 남을까</small></button>
-    <button type="button" role="tab" aria-selected="false" data-sim="enh"><b>강화 시뮬</b><small>직접 눌러 보기</small></button>
-    <button type="button" role="tab" aria-selected="false" data-sim="pack"><b>팩 오픈</b><small>상점 팩 열어 보기</small></button>
-    <button type="button" role="tab" aria-selected="false" data-sim="cash"><b>현질 효율</b><small>1,000 FC당 BP</small></button>
+  {% set sim_selected = sim_tab|default('win') %}
+  {% set sim_panel = 'eff' if sim_selected in ('win', 'top') else sim_selected %}
+  <nav class="sim-tabs" aria-label="효율 계산 종류">
+    <a href="/sim/" data-sim="eff" aria-selected="{{ 'true' if sim_panel=='eff' else 'false' }}"{% if sim_panel=='eff' %} aria-current="page"{% endif %}><b>강화 효율</b><small>어떤 카드가 남을까</small></a>
+    <a href="/sim/enhance/" data-sim="enh" aria-selected="{{ 'true' if sim_panel=='enh' else 'false' }}"{% if sim_panel=='enh' %} aria-current="page"{% endif %}><b>강화 시뮬</b><small>직접 눌러 보기</small></a>
+    <a href="/sim/pack/" data-sim="pack" aria-selected="{{ 'true' if sim_panel=='pack' else 'false' }}"{% if sim_panel=='pack' %} aria-current="page"{% endif %}><b>팩 오픈</b><small>상점 팩 열어 보기</small></a>
+    <a href="/sim/cash/" data-sim="cash" aria-selected="{{ 'true' if sim_panel=='cash' else 'false' }}"{% if sim_panel=='cash' %} aria-current="page"{% endif %}><b>현질 효율</b><small>1,000 FC당 BP</small></a>
   </nav>
 
   <!-- ===== 강화 효율 ===== -->
-  <section class="sim-panel" id="simEff">
-    <div class="eff-mode" role="tablist" aria-label="강화 효율 보기">
-      <button type="button" data-em="win" aria-selected="true">인생강화 TOP</button>
-      <button type="button" data-em="top" aria-selected="false">회수율 TOP</button>
-    </div>
+  <section class="sim-panel" id="simEff"{% if sim_panel!="eff" %} hidden{% endif %}>
+    <nav class="eff-mode" aria-label="강화 효율 보기">
+      <a href="/sim/" data-em="win" aria-selected="{{ 'true' if sim_selected!='top' else 'false' }}"{% if sim_selected=='win' %} aria-current="page"{% endif %}>인생강화 TOP</a>
+      <a href="/sim/return/" data-em="top" aria-selected="{{ 'true' if sim_selected=='top' else 'false' }}"{% if sim_selected=='top' %} aria-current="page"{% endif %}>회수율 TOP</a>
+    </nav>
     <form class="eff-budget-search" id="effBudgetForm" aria-label="강화 예산 검색">
       <div class="eb-input"><label for="effMoney">내 강화 예산</label><input id="effMoney" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 3,000,000" maxlength="21" aria-describedby="effBudgetHint"><span>BP</span><button type="submit" class="go">검색</button></div>
       <p class="eb-hint" id="effBudgetHint" aria-live="polite">예산 제한 없음</p>
@@ -215,7 +217,7 @@
   </section>
 
   <!-- ===== 강화 시뮬 ===== -->
-  <section class="sim-panel" id="simEnh" hidden>
+  <section class="sim-panel" id="simEnh"{% if sim_panel!='enh' %} hidden{% endif %}>
     <div class="sim-pick">
       <label for="smEQ" style="display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:15px;font-weight:700;color:inherit"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>선수 검색</label>
       <input type="search" id="smEQ" placeholder="예: 손흥민, 앙리 ICON TM" autocomplete="off" aria-label="선수 검색" style="border:1.5px solid #819b90;box-sizing:border-box;width:100%">
@@ -263,7 +265,7 @@
   </section>
 
   <!-- ===== 팩 오픈 ===== -->
-  <section class="sim-panel" id="simPack" hidden>
+  <section class="sim-panel" id="simPack"{% if sim_panel!='pack' %} hidden{% endif %}>
     <div class="sim-shelf-h"><h2>지금 웹 상점에서 파는 팩</h2><small id="smPSrc">불러오는 중…</small></div>
     <div class="sim-shelf" id="smPShelf"></div>
     <div class="sim-shelf-h"><h2>크리스탈 상점 상자</h2><small>크리스탈로 바꾸는 상자</small></div>
@@ -297,7 +299,7 @@
   </section>
 
   <!-- ===== 현질 효율 ===== -->
-  <section class="sim-panel" id="simCash" hidden>
+  <section class="sim-panel" id="simCash"{% if sim_panel!='cash' %} hidden{% endif %}>
     <div class="sim-shelf-h"><h2>1,000 FC당 기대 BP</h2><small id="cashSrc">계산 준비 중…</small></div>
     <div class="cash-list" id="cashOut"></div>
     <aside class="slot" data-ad-slot="sim-cash-1" aria-label="광고"></aside>
@@ -463,7 +465,7 @@
 {% block scripts %}
 <script>if(!window.FG_LIVE)document.write('<script src="{{ root }}preview/data.js?v={{ ver }}"><\/script>')</script>
 <script src="{{ root }}assets/js/news.js?v={{ ver }}" defer></script>
-<script>window.FG_ROUTES={"home":"/","market":"/market/","diag":"/diag","cards":"/cards","guide":"/guide/","sim":"/sim/","trade":"/trade/"};window.FG_TITLES={{ titles }};</script>
+<script>window.FG_ROUTES={"home":"/","market":"/market/","diag":"/diag","cards":"/cards","guide":"/guide/","sim":"/sim/","trade":"/trade/"};window.FG_TITLES={{ titles }};window.FG_SIM_PAGE={{ sim_tab|default("win")|tojson }};</script>
 <script src="{{ root }}assets/js/diag-tools.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/app.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/material-engine.js?v={{ ver }}"></script>

@@ -413,11 +413,11 @@ $('menu').addEventListener('click',e=>{
   if(link&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&e.button===0&&(/(?:^|\/)news\/?$/.test(new URL(link.href,location.href).pathname)||link.textContent.trim()==='소식')){
     e.preventDefault();location.assign(new URL(link.getAttribute('href'),location.href).href);return;
   }
-  const b=e.target.closest('#menu [data-view]');if(!b||e.ctrlKey||e.metaKey||e.shiftKey||e.button)return;e.preventDefault();show(b.dataset.view)   // body의 data-view까지 잡히지 않게 메뉴 안에서만 찾아요
+  const b=e.target.closest('#menu [data-view]');if(!b||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;if(window.FG_LIVE){if(new URL(b.href).pathname===location.pathname)e.preventDefault();return}e.preventDefault();show(b.dataset.view)   // body의 data-view까지 잡히지 않게 메뉴 안에서만 찾아요
 });
 document.querySelectorAll('a.logo').forEach(link=>link.addEventListener('click',e=>{
   if(e.ctrlKey||e.metaKey||e.shiftKey||e.button!==0)return;
-  if(window.FG_ROUTES&&$('v-home')){e.preventDefault();show('home')}
+  if(window.FG_LIVE)return;if(window.FG_ROUTES&&$('v-home')){e.preventDefault();show('home')}
 }));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.go)));
 

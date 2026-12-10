@@ -6,7 +6,8 @@
   const modeButtons = document.getElementById('lab-mode');
   const number = new Intl.NumberFormat('ko-KR');
   const kst = new Intl.DateTimeFormat('sv-SE', {
-    timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short',
+    timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hour12: false,
   });
   const fmt = n => number.format(n);
   const pct = (n, total) => 100 * n / total;

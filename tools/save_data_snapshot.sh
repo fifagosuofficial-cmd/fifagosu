@@ -24,6 +24,17 @@ for attempt in 1 2 3; do
     mkdir -p data/news data/diag
     cp -r "$source_dir/news/." data/news/
     cp -r "$source_dir/diag/." data/diag/
+  elif [[ "$kind" == "bootstrap" && -n "$previous" ]]; then
+    git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x
+    mkdir -p data/news
+    copied=false
+    for file in news/calendar.json meta-lab-samples.json; do
+      if [[ ! -f "data/$file" && -f "$source_dir/$file" ]]; then
+        cp "$source_dir/$file" "data/$file"
+        copied=true
+      fi
+    done
+    [[ "$copied" == true ]] || exit 0
   else
     cp -r "$source_dir" data
     if [[ -n "$previous" ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$previous:data/news"; then

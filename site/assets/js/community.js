@@ -186,8 +186,27 @@ if(screen==="mypage"){
  $("fcMineBody").onclick=delegated("[data-value],[data-delete-squad],[data-delete-diagnosis],[data-delete-favorite]",async e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;if(d.value){const r=await post("value",{id:Number(d.value)});status("현재 가치 "+r.bp.toLocaleString()+" BP 기록")}
  else if(d.deleteSquad)await post("delete-squad",{id:Number(d.deleteSquad)});else if(d.deleteDiagnosis)await post("delete-diagnosis",{id:Number(d.deleteDiagnosis)});else if(d.deleteFavorite){const [card_id,grade]=d.deleteFavorite.split(":").map(Number);await post("favorite",{card_id,grade,remove:true})}else return;await loadMine()});
 }
-const adminLabels={overview:"대시보드",traffic:"방문 통계",usage:"기능 이용",system:"시스템 상태",marketReport:"시세 리포트",reports:"신고 관리",feedback:"건의·오류",members:"회원 관리",posts:"게시글 관리",comments:"댓글 관리",audit:"처리 이력"};
-async function loadAdmin(){adminData=await get("admin");$("fcAdminUpdated").textContent="갱신 "+date(adminData.generated);if(adminTab==="traffic")await loadTraffic();else if(["usage","system"].includes(adminTab))await loadOps();else if(adminTab==="marketReport")await loadMarketReport();else if(adminTab==="feedback")await loadAdminFeedback();else renderAdmin()}
+const adminLabels={overview:"대시보드",traffic:"방문 통계",usage:"기능 이용",system:"시스템 상태",kakao:"카카오톡 알림",marketReport:"시세 리포트",reports:"신고 관리",feedback:"건의·오류",members:"회원 관리",posts:"게시글 관리",comments:"댓글 관리",audit:"처리 이력"};
+const kakaoFields={daily:"방문 통계",members:"신규 회원",feedback:"건의·오류 접수",errors:"서비스 오류"};
+let kakaoData=null,kakaoBusy=false;
+function kakaoView(){
+ if(!kakaoData)return '<p class="fc-note">카카오톡 설정을 불러오는 중입니다.</p>';
+ const {configured,connected,settings,lastDay}=kakaoData;
+ return '<section class="fc-dash-card"><p>'+(!configured?"Cloudflare의 카카오 연동 설정이 필요합니다.":connected?"카카오 계정 연결됨":"카카오 계정을 연결해 주세요.")+'</p>'+
+  '<p>매일 오전 9시(KST)에 전일 보고서를 나와의 채팅으로 보냅니다.</p>'+
+  (lastDay?'<p>마지막으로 보낸 보고서 기준일 '+esc(lastDay)+'</p>':'')+
+  '<form id="fcKakaoSettings">'+Object.entries(kakaoFields).map(([key,label])=>'<div><label><input type="checkbox" name="'+key+'" '+(settings[key]?"checked":"")+' '+(!connected||!configured?"disabled":"")+'> '+esc(label)+'</label></div>').join("")+
+  '<button type="submit" '+(!connected||!configured?"disabled":"")+'>저장</button></form>'+
+  (configured?btn(connected?"카카오 계정 다시 연결":"카카오 계정 연결","data-kakao","connect"):"")+
+  (configured&&connected?btn("테스트 발송","data-kakao","test"):"")+'</section>';
+}
+async function loadKakao(){
+ kakaoData=null;
+ renderAdmin();
+ try{kakaoData=await get("admin/kakao")}catch(e){if(adminTab==="kakao")$("fcAdminBody").textContent=e.message;return}
+ if(adminTab==="kakao")renderAdmin();
+}
+async function loadAdmin(){adminData=await get("admin");$("fcAdminUpdated").textContent="갱신 "+date(adminData.generated);if(adminTab==="traffic")await loadTraffic();else if(["usage","system"].includes(adminTab))await loadOps();else if(adminTab==="marketReport")await loadMarketReport();else if(adminTab==="feedback")await loadAdminFeedback();else if(adminTab==="kakao")await loadKakao();else renderAdmin()}
 const metric=(label,value,sub,tab)=>'<button type="button" class="fc-kpi" data-jump="'+tab+'"><span>'+esc(label)+'</span><strong>'+count(value)+'</strong><small>'+esc(sub)+'</small></button>';
 function adminOverview(d){const st=d.stats||{},days=d.days||[],max=Math.max(1,...days.map(x=>Math.max(x.members,x.posts,x.comments)));
 const recent=(rows,fn)=>rows.length?rows.slice(0,5).map(fn).join(""):'<p class="fc-note">아직 기록이 없습니다.</p>';
@@ -224,7 +243,7 @@ let reportData=null,reportError="",reportSeq=0;
 async function loadMarketReport(){const seq=++reportSeq;reportData=null;reportError="";renderAdmin();try{const r=await fetch("/market-data/daily-report.json",{cache:"no-cache"});if(!r.ok)throw Error("report");const d=await r.json();if(seq!==reportSeq)return;reportData=d}catch{if(seq!==reportSeq)return;reportError="시세 리포트를 불러오지 못했습니다."}if(adminTab==="marketReport")renderAdmin()}
 function marketReportView(){if(!reportData)return '<p class="fc-note">'+esc(reportError||"시세 데이터를 불러오는 중…")+'</p>';if(!reportData.ready)return '<p class="fc-note">전일 비교 데이터가 아직 없습니다. 다음 시세 수집 후 확인해 주세요.</p>';return '<div class="fc-report-grid"><section class="fc-dash-card fc-report-preview"><div class="fc-report-heading"><h3>홍보 이미지</h3><small>1080 × 1350 PNG</small></div><canvas id="fcMarketReportCanvas" width="1080" height="1350" aria-label="일일 시세 리포트 이미지"></canvas><div class="fc-report-actions"><button type="button" class="fc-primary" data-report-action="image">이미지 저장</button><button type="button" data-report-action="share">공유</button></div></section><section class="fc-dash-card"><div class="fc-report-heading"><h3>게시글 초안</h3><small>수정 후 복사</small></div><label class="fc-report-label">제목<input id="fcMarketTitle" maxlength="150" value="'+esc(FGMarketReport.title(reportData))+'"></label><label class="fc-report-label">내용<textarea id="fcMarketText" rows="16">'+esc(FGMarketReport.body(reportData))+'</textarea></label><div class="fc-report-actions"><button type="button" data-report-action="title">제목 복사</button><button type="button" class="fc-primary" data-report-action="body">본문 복사</button></div><p class="fc-note">직접 검토 후 게시하세요. 비교 기준일과 실제 시세 수집값을 사용하며 자동 게시하지 않습니다.</p></section></div><p class="fc-note" id="fcMarketReportStatus" role="status" aria-live="polite"></p>'}
 async function reportAction(action){const el=$("fcMarketReportStatus"),c=$("fcMarketReportCanvas");if(!el||!reportData?.ready)return;try{if(action==="title"||action==="body"){const target=$(action==="title"?"fcMarketTitle":"fcMarketText");try{await navigator.clipboard.writeText(target.value)}catch{target.focus();target.select();if(!document.execCommand("copy"))throw Error("복사할 내용을 선택했습니다. 직접 복사해 주세요.")}el.textContent="복사했습니다.";return}const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("이미지를 생성하지 못했습니다.");const file=new File([blob],"피파고수_시세리포트_"+reportData.date+".png",{type:"image/png"});if(action==="share"&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:$("fcMarketTitle").value});el.textContent="공유했습니다."}catch(e){if(e.name!=="AbortError")throw e}return}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);el.textContent=action==="share"?"이미지를 저장한 뒤 공유해 주세요.":"이미지 저장을 요청했습니다."}catch(e){el.textContent=e.message||"처리하지 못했습니다."}}
-function selectAdmin(tab){adminTab=tab;if(tab==="traffic")return loadTraffic();if(["usage","system"].includes(tab))return loadOps();if(tab==="marketReport")return loadMarketReport();if(tab==="feedback")return loadAdminFeedback();renderAdmin()}
+function selectAdmin(tab){adminTab=tab;if(tab==="traffic")return loadTraffic();if(["usage","system"].includes(tab))return loadOps();if(tab==="marketReport")return loadMarketReport();if(tab==="feedback")return loadAdminFeedback();if(tab==="kakao")return loadKakao();renderAdmin()}
 
 function memberRows(rows){return entries(rows,x=>entry(x.nickname||"닉네임 미설정",date(x.created)+" · "+(x.suspended?"정지":"정상")+" · "+(x.rank?.name||"")+" · "+count(x.rank?.points)+" 포인트",btn("상세","data-admin","member-detail:"+x.id)+btn("포인트 조정","data-admin","points:"+x.id)+btn("로그인 해제","data-admin","member-sessions:"+x.id)+btn(x.suspended?"해제":"정지","data-admin","member:"+x.id+":"+(x.suspended?0:1))))}
 async function showMember(id){const d=await get("admin/member-detail?id="+encodeURIComponent(id)),x=d.member;$("fcMemberDetailTitle").textContent=x.nickname||"닉네임 미설정";$("fcMemberDetailBody").innerHTML='<p>'+esc(x.rank.name+" · "+count(x.rank.points)+" 포인트 · "+(x.suspended?"정지":"정상"))+'</p><p>게시글 '+count(x.posts)+' · 댓글 '+count(x.comments)+' · 유효 세션 '+count(x.sessions)+'</p><h3>포인트 내역</h3>'+pointRows(d.rows)+'<h3>관리 이력</h3>'+entries(d.audit,r=>entry(r.action,date(r.created)+" · "+r.reason));$("fcMemberDialog").showModal()}
@@ -275,6 +294,7 @@ function renderAdmin(){
  else if(["usage","system"].includes(adminTab)){if(adminTab==="system"){h+=workflowHealthView();void refreshWorkflowHealth()}h+=opsView(adminTab==="system")}
  else if(adminTab==="marketReport")h+=marketReportView();
  else if(adminTab==="feedback")h+=adminFeedbackView();
+ else if(adminTab==="kakao")h+=kakaoView();
  else{
  const rows=adminData[adminTab]||[];h+='<p class="fc-note">최근 최대 100건 · '+rows.length+'건 표시</p><label class="fc-admin-filter">검색<input type="search" id="fcAdminSearch" placeholder="'+(adminTab==="members"?"회원 닉네임 검색":"현재 목록에서 검색")+'">'+(adminTab==="members"?'<button type="button" id="fcMemberSearch">전체 회원 검색</button>':"")+'</label><div id="fcAdminEntries">';
  if(adminTab==="reports")h+=entries(rows,x=>entry("신고 #"+x.id+" · 글 #"+x.post_id,x.reason+" · "+x.status,'<a href="/board/?id='+x.post_id+'">글 보기</a> '+(x.status==="open"?btn("처리 완료","data-admin","report:"+x.id):"")));
@@ -292,6 +312,33 @@ function renderAdmin(){
 if(screen==="admin"){
  $("fcAdminTabs").onclick=act(async e=>{const b=e.target.closest("[data-tab]");if(b)await selectAdmin(b.dataset.tab)});
  $("fcAdminRefresh").onclick=act(loadAdmin);
+ const kakaoResult=query.get("kakao");
+ if(kakaoResult==="connected"||kakaoResult==="failed"){
+   adminTab="kakao";
+   query.delete("kakao");
+   history.replaceState(null,"",location.pathname+(query.size?"?"+query:""));
+ }
+ $("fcAdminBody").addEventListener("submit",delegated("#fcKakaoSettings",async e=>{
+   if(kakaoBusy)return;
+   const f=e.target,b=f.querySelector("button");
+   kakaoBusy=b.disabled=true;
+   try{
+     kakaoData=await post("admin/kakao/settings",Object.fromEntries(Object.keys(kakaoFields).map(key=>[key,f.elements[key].checked])));
+     if(adminTab==="kakao")renderAdmin();
+     status("카카오톡 알림 설정을 저장했습니다.");
+   }finally{kakaoBusy=b.disabled=false}
+ }));
+ $("fcAdminBody").addEventListener("click",delegated("[data-kakao]",async e=>{
+   if(kakaoBusy)return;
+   const b=e.target.closest("[data-kakao]"),action=b.dataset.kakao;
+   kakaoBusy=b.disabled=true;
+   try{
+     const result=await post("admin/kakao/"+action,{});
+     if(action==="connect"){location.assign(result.url);return}
+     status("카카오톡 테스트 메시지를 발송했습니다.");
+   }finally{kakaoBusy=b.disabled=false}
+ }));
+ if(kakaoResult)status(kakaoResult==="connected"?"카카오 계정을 연결했습니다.":"카카오 계정을 연결하지 못했습니다. 다시 시도해 주세요.",kakaoResult!=="connected");
  $("fcAdminBody").addEventListener("submit",delegated("form[data-contact-id]",async e=>{if(socialSaving)return;const f=e.target.closest("form[data-contact-id]"),v=form(f);socialSaving=true;const b=f.querySelector("button[type=submit]");b.disabled=true;try{await post("admin/contact",{id:Number(f.dataset.contactId),status:v.status,reply:v.reply||""});status("처리 상태를 저장했습니다.");await loadAdminFeedback()}finally{socialSaving=false;b.disabled=false}}));
  $("fcAdminBody").onclick=delegated("[data-feedback-tab],[data-feedback-refresh],[data-chat-moderate],[data-report-action],[data-ops-range],[data-traffic-range],[data-jump],[data-admin]",async e=>{const feedback=e.target.closest("[data-feedback-tab]");if(feedback&&Object.hasOwn(feedbackStates,feedback.dataset.feedbackTab)){feedbackTab=feedback.dataset.feedbackTab;renderAdmin();return}if(e.target.closest("[data-feedback-refresh]")){await loadAdmin();return}const chat=e.target.closest("[data-chat-moderate]");if(chat){if(chat.disabled)return;chat.disabled=true;try{await post("admin/live-chat",{id:chat.dataset.chatLegacy==="true"?Number(chat.dataset.chatModerate):chat.dataset.chatModerate,hidden:chat.dataset.chatHidden==="true"});await loadAdminFeedback()}finally{chat.disabled=false}return}const report=e.target.closest("[data-report-action]");if(report){await reportAction(report.dataset.reportAction);return}const ops=e.target.closest("[data-ops-range]");if(ops){opsRange=Number(ops.dataset.opsRange);await loadOps();return}const range=e.target.closest("[data-traffic-range]");if(range){trafficRange=Number(range.dataset.trafficRange);await loadTraffic();return}const jump=e.target.closest("[data-jump]");if(jump&&Object.hasOwn(adminLabels,jump.dataset.jump)){await selectAdmin(jump.dataset.jump);return}const b=e.target.closest("[data-admin]");if(!b)return;const [type,id,flag]=b.dataset.admin.split(":");if(type==="member-detail"){await showMember(id);return}if(type==="points"){if(adminPointBusy)return;const raw=prompt("지급은 양수, 차감은 음수로 입력하세요. (예: 100 또는 -50)");if(raw===null)return;const amount=Number(raw);if(!Number.isSafeInteger(amount)||amount===0||Math.abs(amount)>100000)throw Error("1~100,000 범위의 정수를 입력하세요.");const reason=prompt("포인트 조정 사유 (개인정보 입력 금지)");if(!reason?.trim()||!confirm((amount>0?"지급 ":"차감 ")+Math.abs(amount)+" 포인트를 적용할까요?"))return;const key=JSON.stringify({id,amount,reason});if(!adminPointRequest||adminPointRequest.key!==key)adminPointRequest={key,id:crypto.randomUUID()};adminPointBusy=true;try{await post("admin/points",{id,amount,reason,request_id:adminPointRequest.id});adminPointRequest=null;await loadAdmin()}finally{adminPointBusy=false}return}const reason=prompt(type==="feedback"?"회원에게 전달할 답변":"처리 사유");if(!reason)return;if(type==="member-sessions"&&!confirm("이 회원의 모든 로그인 세션을 종료할까요?"))return;await post("admin/"+type,{id:type.startsWith("member")?id:Number(id),reason,hidden:flag==="1",suspended:flag==="1"});await loadAdmin()});
 }

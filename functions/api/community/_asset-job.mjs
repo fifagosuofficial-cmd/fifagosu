@@ -7,7 +7,7 @@ function decode(input) {
   return Uint8Array.from(atob(input.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
 }
 
-export async function validJob(authorization) {
+export async function validJob(authorization, {workflowRef = workflow, endpoint = audience} = {}) {
   if (!authorization?.startsWith("Bearer ") || authorization.length > 8000) return false;
   const token = authorization.slice(7);
   const parts = token.split(".");
@@ -19,9 +19,9 @@ export async function validJob(authorization) {
     const claims = JSON.parse(text.decode(decode(body)));
     const now = Date.now() / 1000;
     if (header.alg !== "RS256" || typeof header.kid !== "string" ||
-        claims.iss !== issuer || claims.aud !== audience ||
+        claims.iss !== issuer || claims.aud !== endpoint ||
         claims.repository !== repo || claims.repository_id !== "1466217205" ||
-        claims.ref !== "refs/heads/main" || claims.workflow_ref !== workflow ||
+        claims.ref !== "refs/heads/main" || claims.workflow_ref !== workflowRef ||
         !["schedule","workflow_dispatch"].includes(claims.event_name) ||
         !Number.isFinite(claims.exp) || claims.exp <= now ||
         !Number.isFinite(claims.nbf) || claims.nbf > now ||

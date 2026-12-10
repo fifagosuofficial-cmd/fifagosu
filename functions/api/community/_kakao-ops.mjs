@@ -1,0 +1,169 @@
+const ORIGIN = "https://fifagosu.com";
+const CALLBACK = ORIGIN + "/api/community/admin/kakao/callback";
+const DAY = 86400, KST = 32400;
+const bytes = new TextEncoder();
+const sections = ["daily", "members", "feedback", "errors"];
+const menus = {home:"홈",diag:"진단",market:"시세",trade:"거래",squad:"스쿼드",cards:"선수 카드",sim:"시뮬",news:"뉴스",board:"게시판",fun:"놀이터",guide:"가이드"};
+const sources = {direct:"직접",fmkorea:"FM코리아",inven:"인벤",naver:"네이버",google:"구글",dcinside:"디시",youtube:"유튜브",daum:"다음",instagram:"인스타",other:"기타"};
+
+export class KakaoError extends Error {
+  constructor(message, status = 502) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export const kakaoConfigured = env => Boolean(env.KAKAO_REST_KEY && env.KAKAO_CLIENT_SECRET && /^[a-f0-9]{64}$/.test(env.KAKAO_TOKEN_KEY || ""));
+
+export async function openKakao(db) {
+  await db.prepare("CREATE TABLE IF NOT EXISTS kakao_ops (id INTEGER PRIMARY KEY CHECK(id=1), token TEXT, settings TEXT NOT NULL DEFAULT '{}', sent INTEGER, lease TEXT, lease_until INTEGER NOT NULL DEFAULT 0)").run();
+  await db.prepare("INSERT OR IGNORE INTO kakao_ops(id) VALUES(1)").run();
+}
+
+const row = db => db.prepare("SELECT * FROM kakao_ops WHERE id=1").first();
+export async function kakaoStatus(db, env) {
+  const state = await row(db);
+  return {configured:kakaoConfigured(env), connected:!!state.token, settings:JSON.parse(state.settings), lastDay:state.sent == null ? null : date(state.sent)};
+}
+
+export async function saveKakaoSettings(db, input) {
+  if (!sections.every(key => typeof input?.[key] === "boolean")) throw new KakaoError("알림 항목을 확인해 주세요.", 400);
+  await db.prepare("UPDATE kakao_ops SET settings=? WHERE id=1").bind(JSON.stringify(Object.fromEntries(sections.map(key => [key,input[key]])))).run();
+}
+
+async function locked(db, action) {
+  const lease = crypto.randomUUID();
+  const time = Math.floor(Date.now()/1000);
+  const acquired = await db.prepare("UPDATE kakao_ops SET lease=?,lease_until=? WHERE id=1 AND lease_until<=? RETURNING id").bind(lease,time+90,time).first();
+  if (!acquired) throw new KakaoError("다른 카카오 요청이 진행 중입니다. 잠시 후 다시 시도해 주세요.",409);
+  try {
+    return await action(await row(db));
+  } finally {
+    await db.prepare("UPDATE kakao_ops SET lease=NULL,lease_until=0 WHERE id=1 AND lease=?").bind(lease).run();
+  }
+}
+
+function requireConfig(env) {
+  if (!kakaoConfigured(env)) throw new KakaoError("Cloudflare의 카카오 연동 설정을 확인해 주세요.",503);
+}
+
+export function kakaoConsent(env, state) {
+  requireConfig(env);
+  return "https://kauth.kakao.com/oauth/authorize?" + new URLSearchParams({response_type:"code",client_id:env.KAKAO_REST_KEY,redirect_uri:CALLBACK,scope:"talk_message",state});
+}
+
+async function tokenRequest(env, params) {
+  let response;
+  try {
+    response = await fetch("https://kauth.kakao.com/oauth/token", {
+      method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
+      body:new URLSearchParams({...params,client_id:env.KAKAO_REST_KEY,client_secret:env.KAKAO_CLIENT_SECRET})
+    });
+  } catch {
+    throw new KakaoError("카카오 토큰 서버에 연결할 수 없습니다.");
+  }
+  if (!response.ok) throw new KakaoError("카카오 토큰을 발급받지 못했습니다. 관리자에서 연결 상태를 확인해 주세요.");
+  const data = await response.json();
+  if (typeof data.access_token !== "string" || !data.access_token) throw new KakaoError("카카오 토큰 응답이 올바르지 않습니다.");
+  return data;
+}
+
+function tokenKey(env) {
+  return crypto.subtle.importKey("raw",Uint8Array.from(env.KAKAO_TOKEN_KEY.match(/../g),hex=>parseInt(hex,16)),"AES-GCM",false,["encrypt","decrypt"]);
+}
+
+async function storeToken(db, env, token) {
+  if (typeof token !== "string" || !token) throw new KakaoError("카카오 갱신 토큰을 발급받지 못했습니다.");
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = new Uint8Array(await crypto.subtle.encrypt({name:"AES-GCM",iv},await tokenKey(env),bytes.encode(token)));
+  const sealed = btoa(String.fromCharCode(...iv,...encrypted));
+  await db.prepare("UPDATE kakao_ops SET token=? WHERE id=1").bind(sealed).run();
+}
+
+export async function connectKakao(db, env, code) {
+  requireConfig(env);
+  await locked(db, async () => {
+    const data = await tokenRequest(env,{grant_type:"authorization_code",redirect_uri:CALLBACK,code});
+    await storeToken(db,env,data.refresh_token);
+  });
+}
+
+async function send(db, env, sealed, text) {
+  const packed = Uint8Array.from(atob(sealed),c=>c.charCodeAt(0));
+  const refresh_token = new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:packed.slice(0,12)},await tokenKey(env),packed.slice(12)));
+  const token = await tokenRequest(env,{grant_type:"refresh_token",refresh_token});
+  if (token.refresh_token) await storeToken(db,env,token.refresh_token);
+  const link = ORIGIN + "/admin/";
+  let response;
+  try {
+    response = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
+      method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
+      headers:{Authorization:"Bearer "+token.access_token},
+      body:new URLSearchParams({template_object:JSON.stringify({object_type:"text",text,link:{web_url:link,mobile_web_url:link},button_title:"관리자 열기"})})
+    });
+  } catch {
+    throw new KakaoError("카카오 발송 결과를 확인할 수 없습니다.");
+  }
+  if (!response.ok || (await response.json()).result_code !== 0) throw new KakaoError("카카오가 메시지 발송을 승인하지 않았습니다.");
+}
+
+const date = day => new Date(day*DAY*1000).toISOString().slice(0,10);
+const fmt = n => new Intl.NumberFormat("ko-KR").format(n);
+const diff = (current, previous) => {
+  const change = current - previous;
+  const signed = n => (n > 0 ? "+" : "") + fmt(n);
+  return signed(change) + (previous ? " (" + signed(Math.round(change/previous*100)) + "%)" : "");
+};
+
+const events = "(SELECT visitor,page,source,kind FROM traffic_events WHERE day=? UNION ALL SELECT visitor,page,source,type='page' AS kind FROM traffic_events_v2 WHERE day=?)";
+async function report(db, day, settings) {
+  const q = (sql,...args) => db.prepare(sql).bind(...args);
+  const statements = [];
+  if (settings.daily) {
+    const total = "SELECT COUNT(DISTINCT visitor) AS visitors,COALESCE(SUM(kind),0) AS views FROM " + events;
+    statements.push(q(total,day,day),q(total,day-1,day-1),
+      q("SELECT source AS label,COUNT(*) AS n FROM traffic_events_v2 WHERE day=? AND entry=1 GROUP BY source ORDER BY n DESC,source LIMIT 2",day),
+      q("SELECT page AS label,COUNT(*) AS n FROM "+events+" WHERE kind=1 GROUP BY page ORDER BY n DESC,page LIMIT 2",day,day));
+  }
+  const start = day*DAY-KST, end = start+DAY;
+  const optional = [
+    ["members","신규 회원","SELECT COUNT(*) AS n FROM members WHERE created>=? AND created<?",start,end],
+    ["feedback","건의·오류 접수","SELECT COUNT(*) AS n FROM private_contact WHERE created>=? AND created<?",start,end],
+    ["errors","서비스 오류","SELECT COALESCE(SUM(n),0) AS n FROM ops_counts WHERE hour>=? AND hour<? AND outcome='error'",start/3600,end/3600]
+  ].filter(([key])=>settings[key]);
+  statements.push(...optional.map(([, ,sql,...args])=>q(sql,...args)));
+  let result;
+  try {
+    result = await db.batch(statements);
+  } catch {
+    throw new KakaoError("D1 운영 통계 조회에 실패했습니다.",503);
+  }
+  if (result.length !== statements.length || result.some(r=>!r.success || !Array.isArray(r.results))) throw new KakaoError("D1 운영 통계 조회에 실패했습니다.",503);
+  const parts = ["피파고수 " + date(day) + " 운영 보고"];
+  if (settings.daily) {
+    const [[current],[previous],entries,pages] = result.splice(0,4).map(x=>x.results);
+    const rank = (rows, labels) => rows.map(x=>(labels[x.label] || "기타")+" "+fmt(x.n)).join(", ") || "기록 없음";
+    parts.push("고유 방문자 "+fmt(current.visitors)+"명 · 전전일 대비 "+diff(current.visitors,previous.visitors),
+      "PV "+fmt(current.views)+" · 전전일 대비 "+diff(current.views,previous.views),
+      "유입 "+rank(entries,sources),"인기 메뉴 "+rank(pages,menus));
+  }
+  optional.forEach(([,label],i)=>parts.push(label+" "+fmt(result[i].results[0].n)));
+  return parts.join("\n");
+}
+
+export async function deliverKakao(db, env, test = false) {
+  await openKakao(db);
+  return locked(db, async state => {
+    const settings = JSON.parse(state.settings);
+    if (!test && !sections.some(key=>settings[key])) return {status:"disabled"};
+    requireConfig(env);
+    if (!state.token) throw new KakaoError("관리자 화면에서 카카오 계정을 연결해 주세요.",409);
+    const day = Math.floor((Date.now()/1000+KST)/DAY)-1;
+    if (!test && state.sent >= day) return {status:"already_sent",day:date(day)};
+    const message = test ? "피파고수 운영 알림 테스트입니다. 카카오톡 연결이 정상입니다." : await report(db,day,settings);
+    if (message.length > 200) throw new KakaoError("카카오 메시지 길이를 초과했습니다.");
+    await send(db,env,state.token,message);
+    if (!test) await db.prepare("UPDATE kakao_ops SET sent=? WHERE id=1").bind(day).run();
+    return {status:"sent",...(test ? {} : {day:date(day)})};
+  });
+}

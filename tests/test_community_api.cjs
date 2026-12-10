@@ -513,3 +513,60 @@ test("squad assets enforce authentication, isolate records and delete on withdra
    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM asset_days").get().n,0);
  } finally { globalThis.fetch=oldFetch; }
 });
+
+test("Kakao reporting requires admin or scheduled identity and rejects cross-site settings",async()=>{
+ const {env}=fixture();
+ assert.equal((await callFixture(env,"admin/kakao",null,"b")).status,403);
+ assert.equal((await callFixture(env,"ops/kakao/daily",{})).status,403);
+ const {onRequest}=await load();
+ const r=await onRequest({env,request:new Request(origin+"/api/community/admin/kakao/settings",{
+  method:"POST",headers:{Cookie:"fg_session="+"a".repeat(64),Origin:"https://other.test","Content-Type":"application/json"},body:"{}"
+ })});
+ assert.equal(r.status,403);
+});
+
+test("Kakao report compares complete KST days, rotates encrypted refresh tokens, and fails closed on a D1 error",async t=>{
+ const {sql,env}=fixture();
+ const db=env.COMMUNITY_DB;
+ db.batch=async statements=>Promise.all(statements.map(async statement=>({success:true,...await statement.all()})));
+ Object.assign(env,{KAKAO_REST_KEY:"key",KAKAO_CLIENT_SECRET:"secret",KAKAO_TOKEN_KEY:"12".repeat(32)});
+ const {connectKakao,deliverKakao}=await import("../functions/api/community/_kakao-ops.mjs");
+ const day=Math.floor((Date.now()/1000+32400)/86400)-1;
+ const messages=[],refreshes=[];
+ t.mock.method(globalThis,"fetch",async (url,{body})=>{
+  if(url==="https://kauth.kakao.com/oauth/token"){
+   if(body.get("grant_type")==="authorization_code")return Response.json({access_token:"access",refresh_token:"refresh-first"});
+   refreshes.push(body.get("refresh_token"));
+   return Response.json({access_token:"access",refresh_token:"refresh-rotated"});
+  }
+  assert.equal(url,"https://kapi.kakao.com/v2/api/talk/memo/default/send");
+  messages.push(JSON.parse(body.get("template_object")).text);
+  return Response.json({result_code:0});
+ });
+ assert.equal((await deliverKakao(db,env)).status,"disabled");
+ await connectKakao(db,env,"code");
+ assert.notEqual(sql.prepare("SELECT token FROM kakao_ops").get().token,"refresh-first");
+ assert.equal((await callFixture(env,"admin/kakao/settings",{daily:true,members:false,feedback:false,errors:false},"a")).status,200);
+ assert.equal((await callFixture(env,"admin/traffic",null,"a")).status,200);
+ sql.prepare("INSERT INTO traffic_events VALUES(?, 'shared', 1, 'home', 'direct', 'desktop', 1)").run(day);
+ const add=sql.prepare("INSERT INTO traffic_events_v2 VALUES(?,?,?,'session',1,'home','direct','desktop','page',1,'',0)");
+ add.run(day,"shared","event1");
+ add.run(day,"another","event2");
+ add.run(day-1,"previous","event3");
+ add.run(day+1,"today","event4");
+
+ assert.equal((await deliverKakao(db,env)).status,"sent");
+ assert.match(messages[0],/고유 방문자 2명 · 전전일 대비 \+1 \(\+100%\)/);
+ assert.match(messages[0],/PV 3 · 전전일 대비 \+2/);
+ assert.match(messages[0],/유입 직접 2/);
+ assert.match(messages[0],/인기 메뉴 홈 3/);
+ assert.equal((await deliverKakao(db,env)).status,"already_sent");
+ assert.equal((await callFixture(env,"admin/kakao/test",{},"a")).status,200);
+ assert.deepEqual(refreshes,["refresh-first","refresh-rotated"]);
+ assert.equal(messages.length,2);
+
+ sql.exec("UPDATE kakao_ops SET sent=NULL; DROP TABLE traffic_events_v2");
+ await assert.rejects(deliverKakao(db,env),{status:503});
+ assert.equal(messages.length,2);
+ assert.equal(sql.prepare("SELECT sent FROM kakao_ops").get().sent,null);
+});

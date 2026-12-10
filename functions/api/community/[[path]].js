@@ -1,3 +1,4 @@
+import {KakaoError,connectKakao,deliverKakao,kakaoConsent,kakaoStatus,openKakao,saveKakaoSettings} from "./_kakao-ops.mjs";
 import {validJob} from "./_asset-job.mjs";
 import {cachedFetch} from "../[[path]].js";
 import {AssetError,migrate,readAssets,runDaily,writeAssets} from "./_assets.mjs";
@@ -230,6 +231,14 @@ export async function onRequest({request,env,waitUntil}){
  const audit=async(action,target,reason)=>run("INSERT INTO audit(actor,action,target,reason,created) VALUES(?,?,?,?,?)",member.id,action,String(target),reason,now());
  const assets={db,url:u,nexon:path=>cachedFetch(env,waitUntil,path)};
  try{
+ if(p==="ops/kakao/daily"){
+   check(request.method==="POST","허용되지 않는 요청입니다.",405);
+   check(await validJob(request.headers.get("Authorization"),{
+     workflowRef:"fifagosuofficial-cmd/fifagosu/.github/workflows/kakao-ops.yml@refs/heads/main",
+     endpoint:"https://fifagosu.com/api/community/ops/kakao/daily"
+   }),"접근이 제한됩니다.",403);
+   return json(await deliverKakao(db,env));
+ }
  if(p==="assets/daily"){
    check(request.method==="POST","허용되지 않는 요청입니다.",405);
    check(await validJob(request.headers.get("Authorization")),"접근이 제한됩니다.",403);
@@ -307,6 +316,26 @@ export async function onRequest({request,env,waitUntil}){
      bookmarks:await all("SELECT p.id,p.title FROM bookmarks b JOIN posts p ON p.id=b.post_id WHERE b.member_id=? AND p.hidden=0 LIMIT 100",m.id),
      history:await all("SELECT h.squad_id,h.bp,h.observed FROM value_history h JOIN squads s ON s.id=h.squad_id WHERE s.member_id=? ORDER BY h.observed DESC LIMIT 300",m.id)
    })}
+   if(p==="admin/kakao"){
+     requireAdmin();
+     await openKakao(db);
+     return json(await kakaoStatus(db,env));
+   }
+   if(p==="admin/kakao/callback"){
+     requireAdmin();
+     const state=u.searchParams.get("state"),code=u.searchParams.get("code");
+     const headers={"Set-Cookie":cookie("fg_kakao_state","",0),"Referrer-Policy":"no-referrer"};
+     if(!state||!/^[a-f0-9]{64}$/.test(state)||await sha(state+reqToken)!==getCookie(request,"fg_kakao_state")||!code||code.length>2048){
+       return redirect("/admin/?kakao=failed",headers);
+     }
+     try{
+       await openKakao(db);
+       await connectKakao(db,env,code);
+       return redirect("/admin/?kakao=connected",headers);
+     }catch{
+       return redirect("/admin/?kakao=failed",headers);
+     }
+   }
    if(p==="admin/traffic"){requireAdmin();return json(await trafficSummary(db,u))}
    if(p==="admin/ops"){requireAdmin();return json(await opsSummary(db,u,env))}
    if(p==="admin/workflows"){requireAdmin();return json(await workflowHealth())}
@@ -330,6 +359,22 @@ export async function onRequest({request,env,waitUntil}){
  check(request.headers.get("content-type")?.includes("application/json"),"잘못된 요청입니다.",415);
  const raw=await request.text();check(raw.length<=40000,"요청이 너무 큽니다.",413);let b;try{b=JSON.parse(raw)}catch{throw new Err("잘못된 요청입니다.")}
  if(p==="assets"){const m=active();await migrate(db);return json(await writeAssets(assets,m.id,b))}
+ if(p==="admin/kakao/connect"){
+   requireAdmin();
+   const state=random();
+   const url=kakaoConsent(env,state);
+   return json({url},200,{"Set-Cookie":cookie("fg_kakao_state",await sha(state+reqToken),600)});
+ }
+ if(p==="admin/kakao/settings"){
+   requireAdmin();
+   await openKakao(db);
+   await saveKakaoSettings(db,b);
+   return json(await kakaoStatus(db,env));
+ }
+ if(p==="admin/kakao/test"){
+   requireAdmin();
+   return json(await deliverKakao(db,env,true));
+ }
  if(p==="contact/send"){
    check(b&&typeof b==="object"&&!Array.isArray(b),"문의 내용을 확인해 주세요.");
    check(["suggestion","bug","improvement","other"].includes(b.kind),"문의 유형을 확인해 주세요.");
@@ -466,5 +511,8 @@ export async function onRequest({request,env,waitUntil}){
    if(p==="admin/feedback"||p==="admin/report"){const id=integer(b.id);if(p==="admin/feedback")await run("UPDATE feedback SET status='closed',reply=? WHERE id=?",reason,id);else await run("UPDATE reports SET status='closed' WHERE id=?",id);await audit(p,id,reason);return json({ok:true})}
  }
  throw new Err("페이지를 찾을 수 없습니다.",404);
- }catch(e){return json({message:(e instanceof Err||e instanceof AssetError)?e.message:"처리 중 오류가 발생했습니다."},(e instanceof Err||e instanceof AssetError)?e.status:500)}
+ }catch(e){
+   const known=e instanceof Err||e instanceof AssetError||e instanceof KakaoError;
+   return json({message:known?e.message:"처리 중 오류가 발생했습니다."},known?e.status:500);
+ }
 }

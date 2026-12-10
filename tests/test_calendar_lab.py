@@ -8,6 +8,7 @@ from event_calendar import collect, detail_dates, official_url, parse_list
 from meta_lab import build_payload, compact_match, save_samples, gold_traits, official_windows
 from meta_rank import parse_rank
 from meta_traits import normalize
+import manager_traits
 from manager_traits import gold_selections, latest_side, matching_slot, starting_lineup
 
 
@@ -159,3 +160,20 @@ def test_manager_traits_verify_most_recent_match_division_and_age():
     assert latest_side([match], "A", 900, now) == side
     assert latest_side([match], "A", 800, now) is None
     assert latest_side([{**match, "matchDate": "2026-11-20T06:00:00"}], "A", 900, now) is None
+
+def test_manager_trait_sampling_spans_rank_quarters(monkeypatch):
+    def page(client, division, number):
+        size = 20 if division == 800 else 6980
+        rows = [(str(number), str(i)) for i in range((number - 1) * 20, number * 20)]
+        return size, rows
+
+    monkeypatch.setattr(manager_traits, "rank_page", page)
+    now = dt.datetime.fromisoformat("2026-12-10T16:00:00+09:00")
+    ranked, rows = manager_traits.rankers(None, 900, now)
+    assert ranked == 6980
+    assert len(rows) == len(set(rows)) == 40
+    assert len({page for page, _ in rows}) == 4
+    assert min(int(x[1]) for x in rows) < 1745
+    assert max(int(x[1]) for x in rows) > 5235
+    ranked, rows = manager_traits.rankers(None, 800, now)
+    assert ranked == len(rows) == 20

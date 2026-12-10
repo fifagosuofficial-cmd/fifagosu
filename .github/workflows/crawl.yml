@@ -66,7 +66,7 @@ jobs:
       - name: Collect manager gold trait observations
         if: github.event_name != 'push'
         continue-on-error: true
-        timeout-minutes: 5
+        timeout-minutes: 8
         run: python crawler/manager_traits.py
 
       - name: FG INDEX 장기 이력 누적 (전체 스냅샷만 사용)
@@ -82,12 +82,12 @@ jobs:
       - name: Initialize calendar and META LAB for first deployment
         if: github.event_name == 'push' && github.ref_name == 'main' && env.CF_TOKEN != ''
         continue-on-error: true
-        timeout-minutes: 7
+        timeout-minutes: 10
         env:
           RATING_SEEDS: ${{ vars.RATING_SEEDS }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f data/news/calendar.json ] && [ -f data/meta-lab-manager-traits.json ] && grep -q '"version":4' data/meta-lab-samples.json 2>/dev/null; then exit 0; fi
+          if [ -f data/news/calendar.json ] && grep -q '"version":2' data/meta-lab-manager-traits.json 2>/dev/null && grep -q '"version":4' data/meta-lab-samples.json 2>/dev/null; then exit 0; fi
           if [ ! -f data/news/calendar.json ]; then
             pip install -q -r crawler/requirements.txt
             PYTHONPATH=crawler python -c 'import news; news.refresh_calendar()' || true
@@ -96,7 +96,7 @@ jobs:
             pip install -q -r crawler/requirements.txt
             python crawler/rating.py --lab-only --max-details 400
           fi
-          if [ ! -f data/meta-lab-manager-traits.json ]; then
+          if ! grep -q '"version":2' data/meta-lab-manager-traits.json 2>/dev/null; then
             pip install -q -r crawler/requirements.txt
             python crawler/manager_traits.py
           fi

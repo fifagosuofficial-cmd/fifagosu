@@ -39,6 +39,11 @@ for attempt in 1 2 3; do
       cp "$source_dir/meta-lab-samples.json" data/meta-lab-samples.json
       copied=true
     fi
+    if ! grep -q '"version":2' data/meta-lab-manager-traits.json 2>/dev/null &&
+      grep -q '"version":2' "$source_dir/meta-lab-manager-traits.json" 2>/dev/null; then
+      cp "$source_dir/meta-lab-manager-traits.json" data/meta-lab-manager-traits.json
+      copied=true
+    fi
     [[ "$copied" == true ]] || exit 0
   else
     cp -r "$source_dir" data

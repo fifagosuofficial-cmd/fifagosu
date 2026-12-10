@@ -201,10 +201,11 @@
       source.textContent = group?.updated ? info + ' · ' + time(group.updated) : info;
       method.textContent = '넥슨 금빛 획득 특성 순위 · 포지션 기준';
     } else if (hasManager) {
-      const champion = manager.divisions['900'].matched;
-      const superChampion = manager.divisions['800'].matched;
-      source.textContent = '챔피언스 ' + fmt(champion) + '구단 · 슈퍼챔피언스 ' + fmt(superChampion) +
-        '구단 · ' + time(manager.updated);
+      const cohort = (name, row) => name + ' ' +
+        (Number.isInteger(row.ranked) ? '공개 랭킹 ' + fmt(row.ranked) + ' · ' : '') +
+        '대조 ' + fmt(row.checked) + ' · 일치 ' + fmt(row.matched) + '구단';
+      source.textContent = cohort('챔피언스', manager.divisions['900']) + ' / ' +
+        cohort('슈퍼챔피언스', manager.divisions['800']) + ' · ' + time(manager.updated);
       method.textContent = group?.total ? '금빛 장착 확인 ' + fmt(group.total) + '명 중 · 스쿼드 조회 시점' +
         (group.total < 5 ? ' · 표본 적음' : '') : '최근 선발과 일치한 스쿼드의 조회 시점 장착 표본';
     }

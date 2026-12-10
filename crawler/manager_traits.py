@@ -3,6 +3,7 @@
 import argparse
 import datetime as dt
 import json
+import re
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -16,7 +17,10 @@ BASE = "https://fconline.nexon.com"
 API = "https://fifagosu.com/api"
 SOURCE = BASE + "/datacenter/rank?rt=manager"
 TIERS = {800: "슈퍼챔피언스", 900: "챔피언스"}
-PER_TIER = 12
+SUPER_CAP = 20
+CHAMPION_CAP = 40
+PAGE_SIZE = 20
+BANDS = 4
 TEAM_SLOTS = [(kind, slot) for kind in (1, 0) for slot in range(3)]
 # Gold acquired-slot IDs from the official Squad Maker's trait list.
 GOLD = {
@@ -47,17 +51,34 @@ def get_json(session, method, url, **kwargs):
     return response.json()
 
 
-def rankers(session, division, now):
-    # Rotate which part of the filtered rank list is read to diversify the daily snapshot.
-    page = 1 + now.date().toordinal() % 2
+def rank_page(session, division, page):
     query = {"rt": "manager", "n4seasonno": 0, "n4pageno": page, "tier_s": division, "tier_e": division}
     response = session.get(BASE + "/datacenter/rank_inner", params=query, timeout=10)
     if response.status_code in (403, 429):
         raise StopCollection(str(response.status_code))
     response.raise_for_status()
+    population = re.search(r"([\d,]+)명의 구단주님", response.text)
     doc = BeautifulSoup(response.text, "html.parser")
-    return [(node.get_text(strip=True), node["data-sn"])
-            for node in doc.select(".datacenter_rank_list .tbody .rank_coach .name[data-sn]")][:PER_TIER]
+    rows = [(node.get_text(strip=True), node["data-sn"])
+            for node in doc.select(".datacenter_rank_list .tbody .rank_coach .name[data-sn]")]
+    return (int(population.group(1).replace(",", "")) if population else None), rows
+
+
+def rankers(session, division, now):
+    population, first = rank_page(session, division, 1)
+    if division == 800 or not population or population <= len(first):
+        return population, first[:SUPER_CAP]
+    pages = (population + PAGE_SIZE - 1) // PAGE_SIZE
+    bands = min(BANDS, pages)
+    candidates = []
+    for band in range(bands):
+        start = band * pages // bands
+        length = (band + 1) * pages // bands - start
+        page = 1 + start + now.date().toordinal() % length
+        _, rows = rank_page(session, division, page) if page != 1 else (population, first)
+        limit = min(len(rows), CHAMPION_CAP // bands)
+        candidates.extend(rows[i * len(rows) // limit] for i in range(limit))
+    return population, candidates
 
 
 def latest_side(matches, ouid, division, now):
@@ -155,7 +176,9 @@ def collect(now=None):
         session.headers["User-Agent"] = "Mozilla/5.0 (compatible; fifagosu-manager-traits/1.0; +https://fifagosu.com)"
         for division in TIERS:
             cohort = divisions[str(division)]
-            for nickname, sn in rankers(session, division, now):
+            population, candidates = rankers(session, division, now)
+            cohort["ranked"] = population
+            for nickname, sn in candidates:
                 if sn in visited:
                     continue
                 visited.add(sn)
@@ -178,7 +201,7 @@ def collect(now=None):
             {"label": name, "count": count}
             for name, count in sorted(traits.items(), key=lambda item: (-item[1], item[0]))[:5]
         ]}
-    return {"updated": now.isoformat(timespec="seconds"), "divisions": divisions, "positions": positions}
+    return {"version": 2, "updated": now.isoformat(timespec="seconds"), "divisions": divisions, "positions": positions}
 
 
 def main():

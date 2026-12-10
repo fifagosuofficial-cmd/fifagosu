@@ -51,10 +51,12 @@
       return;
     }
     const list = tag('ol', '', 'lab-bars');
-    for (const row of rows) {
-      const li = tag('li');
+    for (const [index, row] of rows.entries()) {
+      const li = tag('li', '', index === 0 ? 'lab-rank-first' : '');
       const heading = tag('div', '', 'lab-bar-heading');
-      heading.append(tag('span', row.label), tag('strong', rate(row.value, row.total)));
+      const name = tag('span', '', 'lab-ranked-name');
+      name.append(tag('span', String(index + 1).padStart(2, '0'), 'lab-rank'), tag('span', row.label));
+      heading.append(name, tag('strong', rate(row.value, row.total)));
       li.append(heading, bar(row.value, row.total, row.label));
       if (winRate) {
         li.append(tag('small', fmt(row.value) + '팀 · ' + (row.value >= data.minimum ?
@@ -73,13 +75,16 @@
       return;
     }
     const list = tag('ol', '', 'lab-bars');
+    const legend = tag('div', '', 'lab-legend');
+    legend.append(tag('span', '이전', 'lab-legend-before'), tag('span', '이후', 'lab-legend-after'));
+    section.append(legend);
     const baseline = before.allFormations;
     for (const row of after.formations.slice(0, 5)) {
       const count = baseline[row.label] || 0;
       const delta = pct(row.value, row.total) - pct(count, before.lineups);
       const li = tag('li');
       const label = tag('div', '', 'lab-bar-heading');
-      label.append(tag('span', row.label), tag('strong', (delta > 0 ? '+' : '') + delta.toFixed(1) + '%p'));
+      label.append(tag('span', row.label), tag('strong', (delta > 0 ? '+' : '') + delta.toFixed(1) + '%p', delta > 0 ? 'lab-delta-up' : delta < 0 ? 'lab-delta-down' : 'lab-delta-flat'));
       li.append(label, bar(count, before.lineups, '이전', 'previous'),
         bar(row.value, row.total, '이후'),
         tag('small', rate(count, before.lineups) + ' → ' + rate(row.value, row.total)));
@@ -98,6 +103,7 @@
     const historical = !latest.length && before.length > 0;
     const current = historical ? before : latest;
     const matches = historical ? finish.beforeMatches : finish.matches;
+    section.append(tag('h3', '실전 슛 데이터', 'lab-panel-heading'));
     if (finish.patchAt) {
       const note = tag('p', '게임 플레이 패치 ' + time(finish.patchAt) + ' · ', 'research-muted finish-note');
       const source = tag('a', '넥슨 공지 ↗');
@@ -114,11 +120,20 @@
       section.append(tag('p', scope + fmt(finish.matches) + '경기 · 비교 기준 ' + data.minimum +
         '경기 및 유형별 ' + threshold + '슛', 'research-muted finish-note'));
     }
-    if (!current.length) return section;
+    if (!current.length) {
+      section.append(tag('p', '충분한 슛 표본이 확보되면 공격 패턴별 순위가 표시됩니다.', 'lab-empty'));
+      return section;
+    }
     const byRate = [...current].sort((a,b) => b.goals / b.shots - a.goals / a.shots || b.shots - a.shots);
     const leaders = tag('div', '', 'finish-leaders');
-    leaders.append(fact('가장 잘 들어간 슛', byRate[0].label + ' ' + rate(byRate[0].goals, byRate[0].shots)),
-      fact('가장 많이 나온 골', current[0].label + ' ' + fmt(current[0].goals) + '골'));
+    const mostGoals = [...current].sort((a,b) => b.goals - a.goals || b.shots - a.shots)[0];
+    function leader(label, row, value) {
+      const item = tag('div', '', 'lab-fact lab-leader');
+      item.append(tag('span', label), tag('strong', value), tag('span', row.label, 'lab-leader-name'));
+      return item;
+    }
+    leaders.append(leader('최고 득점률', byRate[0], rate(byRate[0].goals, byRate[0].shots)),
+      leader('최다 득점', mostGoals, fmt(mostGoals.goals) + '골'));
     section.append(leaders);
     const table = tag('table', '', 'finish-table');
     const caption = tag('caption', '득점률 순 · 슛 ' + threshold + '회 이상');
@@ -131,10 +146,13 @@
     const head = tag('thead');
     head.append(header);
     const body = tag('tbody');
-    for (const row of byRate) {
-      const tr = tag('tr');
-      const label = tag('th', row.label);
+    for (const [index, row] of byRate.entries()) {
+      const tr = tag('tr', '', index === 0 ? 'lab-table-first' : '');
+      const label = tag('th');
       label.scope = 'row';
+      const name = tag('span', '', 'lab-ranked-name');
+      name.append(tag('span', String(index + 1).padStart(2, '0'), 'lab-rank'), tag('span', row.label));
+      label.append(name);
       const value = tag('td');
       value.append(tag('strong', rate(row.goals,row.shots)), bar(row.goals,row.shots,row.label));
       tr.append(label, value, tag('td', fmt(row.shots)), tag('td', fmt(row.goals)));
@@ -167,7 +185,7 @@
       item.append(tag('span',label),tag('strong',n == null ? '—' : n.toFixed(1) + '%'));
       if (n !== null && previous != null && now.days === 7 && official.prior.days === 7) {
         const change = Number((n - previous).toFixed(1));
-        item.append(tag('small','전주 ' + (change > 0 ? '+' : '') + change.toFixed(1) + '%p'));
+        item.append(tag('small','전주 ' + (change > 0 ? '+' : '') + change.toFixed(1) + '%p', change > 0 ? 'lab-delta-up' : change < 0 ? 'lab-delta-down' : 'lab-delta-flat'));
       }
       cards.append(item);
     }
@@ -219,10 +237,12 @@
     const list = tag('ol', '', 'lab-bars trait-bars');
     const total = isOfficial ? rows[0].count : group.total;
     for (const [index, row] of rows.entries()) {
-      const item = tag('li');
+      const item = tag('li', '', index === 0 ? 'lab-rank-first' : '');
       const header = tag('div', '', 'lab-bar-heading');
       const count = isOfficial ? fmt(row.count) + '회' : rate(row.count, total) + ' · ' + fmt(row.count) + '명';
-      header.append(tag('span', (index + 1) + '. ' + row.label), tag('strong', count));
+      const name = tag('span', '', 'lab-ranked-name');
+      name.append(tag('span', String(index + 1).padStart(2, '0'), 'lab-rank'), tag('span', row.label));
+      header.append(name, tag('strong', count));
       const meter = tag('meter', '', 'lab-meter');
       meter.max = total;
       meter.value = row.count;

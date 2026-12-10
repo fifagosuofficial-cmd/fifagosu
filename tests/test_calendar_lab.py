@@ -177,3 +177,16 @@ def test_manager_trait_sampling_spans_rank_quarters(monkeypatch):
     assert max(int(x[1]) for x in rows) > 5235
     ranked, rows = manager_traits.rankers(None, 800, now)
     assert ranked == len(rows) == 20
+
+
+def test_meta_lab_readability_structure():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1] / "site"
+    template = (root / "templates/meta-lab.html").read_text()
+    css = (root / "assets/css/meta-lab.css").read_text()
+    script = (root / "assets/js/meta-lab.js").read_text()
+    for fragment in ("lab-masthead", "lab-facts", "lab-jump", "attack-title", "traits-title", "detail-title"):
+        assert fragment in template
+    assert 'data-theme="dark"' in css and "@media(max-width:540px)" in css
+    assert "lab-ranked-name" in script and "lab-legend-before" in script
+    assert "lab-empty" in script and "finishMinimum" in script

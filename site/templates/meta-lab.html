@@ -7,21 +7,33 @@
 {% block content %}
 <main class="research meta-dashboard" id="meta-lab">
   <header class="lab-masthead">
-    <h1>META LAB</h1>
+    <div class="lab-identity">
+      <span class="lab-eyebrow">FIFAGOSU <span></span> MATCH INTELLIGENCE</span>
+      <h1>META LAB <small>메타 연구소</small></h1>
+      <p>실제 경기 기록으로 읽는 FC온라인 메타</p>
+    </div>
+    <div class="lab-mode-box">
+    <span class="lab-mode-label">경기 모드</span>
     <div class="research-switch" id="lab-mode" role="group" aria-label="경기 모드">
       <button type="button" data-mode="50" aria-pressed="true">공식경기 1대1</button>
       <button type="button" data-mode="52" aria-pressed="false">감독모드</button>
     </div>
+    </div>
   </header>
   <div class="lab-facts" id="lab-facts" aria-live="polite"></div>
+  <nav class="lab-jump" aria-label="메타 연구소 바로가기">
+    <a href="#attack-title">슛 효율</a>
+    <a href="#traits-title">신규 특성</a>
+    <a href="#detail-title">상세 분석</a>
+  </nav>
 
   <section class="lab-section" aria-labelledby="attack-title">
-    <div class="lab-section-head"><h2 id="attack-title">요즘 어떤 슛이 잘 들어가나</h2></div>
+    <div class="lab-section-head"><div class="lab-section-title"><span class="lab-section-index">01 / ATTACK</span><h2 id="attack-title">공격 패턴별 슛 효율</h2></div><span class="lab-section-hint">득점률 = 골 ÷ 슛</span></div>
     <div id="attack-trends"></div>
   </section>
 
   <section class="lab-section" aria-labelledby="traits-title">
-    <div class="lab-section-head"><h2 id="traits-title">포지션별 금빛 신규 특성</h2><a id="trait-source-link" href="https://fconline.nexon.com/datacenter/coachhelper" target="_blank" rel="noopener noreferrer">넥슨 공식 통계 ↗</a></div>
+    <div class="lab-section-head"><div class="lab-section-title"><span class="lab-section-index">02 / PLAYER TRAITS</span><h2 id="traits-title">포지션별 금빛 신규 특성</h2></div><a id="trait-source-link" href="https://fconline.nexon.com/datacenter/coachhelper" target="_blank" rel="noopener noreferrer">넥슨 공식 통계 ↗</a></div>
     <div class="research-panel lab-traits">
       <div class="trait-controls" id="trait-controls">
         <label for="trait-position">포지션 <select id="trait-position">
@@ -37,7 +49,7 @@
 
   <section class="lab-section" aria-labelledby="detail-title">
     <div class="lab-section-head">
-      <h2 id="detail-title">상세 분석</h2>
+      <div class="lab-section-title"><span class="lab-section-index">03 / TACTICAL DATA</span><h2 id="detail-title">상세 분석</h2></div>
       <div class="research-switch" id="lab-detail" role="group" aria-label="상세 분석 항목">
         <button type="button" data-detail="goals" aria-pressed="true">득점</button>
         <button type="button" data-detail="tactics" aria-pressed="false">전술</button>

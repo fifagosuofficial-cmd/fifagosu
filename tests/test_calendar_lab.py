@@ -8,6 +8,7 @@ from event_calendar import collect, detail_dates, official_url, parse_list
 from meta_lab import build_payload, compact_match, save_samples, gold_traits, official_windows
 from meta_rank import parse_rank
 from meta_traits import normalize
+from manager_traits import gold_selections, latest_side, matching_slot, starting_lineup
 
 
 EVENT = """
@@ -132,3 +133,29 @@ def test_official_rates_weight_attempts_and_omit_patch_day():
     assert after["phase"] == "after"
     assert after["current"]["records"] == 300
     assert after["current"]["rates"]["inside"] == 60
+
+def test_manager_traits_use_matched_starters_and_gold_slot_only():
+    positions = (0, 3, 4, 6, 7, 10, 13, 15, 23, 25, 27)
+    lineup = starting_lineup({"player": [{"spId": i + 1000, "spGrade": 8, "spPosition": pos}
+                                         for i, pos in enumerate(positions)]})
+    assert len(lineup) == 11
+    team = [{"spid": i + 1000, "buildUp": 8, "state": 1, "traits": [13, 52, 0]} for i in range(11)]
+    team.append({"spid": 2000, "buildUp": 8, "state": 0, "traits": [13, 63, 0]})
+    payload = {"ResultCode": 1, "ResultData": {"Squadinfo": {"players": team}}}
+    verified = matching_slot(payload, lineup)
+    team[1]["traits"] = [63, 13, 0]
+    team[2]["traits"] = [13, -1, 0]
+    assert len(gold_selections(verified, lineup)) == 10
+    assert ("RB", "스피드스터") in gold_selections(verified, lineup)
+    assert ("ST", "라인 브레이커") in gold_selections(verified, lineup)
+    team[3]["buildUp"] = 9
+    assert matching_slot(payload, lineup) is None
+
+
+def test_manager_traits_verify_most_recent_match_division_and_age():
+    now = dt.datetime.fromisoformat("2026-12-10T18:00:00+09:00")
+    side = {"ouid": "A", "division": 900, "matchDetail": {"matchEndType": 0}}
+    match = {"matchType": 52, "matchDate": "2026-12-10T06:00:00", "matchInfo": [side]}
+    assert latest_side([match], "A", 900, now) == side
+    assert latest_side([match], "A", 800, now) is None
+    assert latest_side([{**match, "matchDate": "2026-11-20T06:00:00"}], "A", 900, now) is None

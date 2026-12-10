@@ -28,7 +28,7 @@ for attempt in 1 2 3; do
     git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x
     mkdir -p data/news
     copied=false
-    for file in news/calendar.json meta-lab-samples.json; do
+    for file in news/calendar.json meta-lab-samples.json meta-lab-manager-traits.json; do
       if [[ ! -f "data/$file" && -f "$source_dir/$file" ]]; then
         cp "$source_dir/$file" "data/$file"
         copied=true

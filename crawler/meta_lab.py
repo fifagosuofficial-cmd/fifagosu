@@ -217,6 +217,10 @@ def gold_traits(positions):
 
 def build_payload(data, today):
     raw = read(data / "meta-lab-samples.json", {})
+    manager_traits = read(data / "meta-lab-manager-traits.json", {})
+    updated = manager_traits.get("updated", "")
+    if not str(today - dt.timedelta(days=7)) <= updated[:10] <= str(today):
+        manager_traits = {}
     official = {**raw.get("official", {})}
     for mode, rows in read(data / "news/meta-lab-daily.json", {}).items():
         if rows and (not official.get(mode) or rows[-1]["day"] >= official[mode][-1]["day"]):
@@ -228,7 +232,7 @@ def build_payload(data, today):
     patch = next((row for row in read(data / "news/patch.json", {}).get("items", [])
                   if row.get("date") and str(today - dt.timedelta(days=21)) <= row["date"] < str(today)
                   and "UPDATE" in row.get("title", "").upper()), None)
-    result = {"minimum": MIN_MATCHES, "modes": {}, "traits": gold_traits(raw.get("traits", {})), "finishMinimum": MIN_FINISH_ATTEMPTS}
+    result = {"minimum": MIN_MATCHES, "modes": {}, "traits": gold_traits(raw.get("traits", {})), "finishMinimum": MIN_FINISH_ATTEMPTS, "managerTraits": manager_traits}
     for mode in MODES:
         matches = [row for row in raw.get("matches", {}).values() if row["mode"] == mode]
         current = summarize(matches, start, end)

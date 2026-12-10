@@ -63,6 +63,12 @@ jobs:
           RATING_SEEDS: ${{ vars.RATING_SEEDS }}   # 시작 닉네임 추가(쉼표로 구분, 선택)
         run: python crawler/rating.py --api https://fifagosu.com/api
 
+      - name: Collect manager gold trait observations
+        if: github.event_name != 'push'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python crawler/manager_traits.py
+
       - name: FG INDEX 장기 이력 누적 (전체 스냅샷만 사용)
         if: github.event_name != 'push'
         run: python crawler/fg_index.py data
@@ -81,7 +87,7 @@ jobs:
           RATING_SEEDS: ${{ vars.RATING_SEEDS }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if [ -f data/news/calendar.json ] && grep -q '"version":4' data/meta-lab-samples.json 2>/dev/null; then exit 0; fi
+          if [ -f data/news/calendar.json ] && [ -f data/meta-lab-manager-traits.json ] && grep -q '"version":4' data/meta-lab-samples.json 2>/dev/null; then exit 0; fi
           if [ ! -f data/news/calendar.json ]; then
             pip install -q -r crawler/requirements.txt
             PYTHONPATH=crawler python -c 'import news; news.refresh_calendar()' || true
@@ -89,6 +95,10 @@ jobs:
           if ! grep -q '"version":4' data/meta-lab-samples.json 2>/dev/null; then
             pip install -q -r crawler/requirements.txt
             python crawler/rating.py --lab-only --max-details 400
+          fi
+          if [ ! -f data/meta-lab-manager-traits.json ]; then
+            pip install -q -r crawler/requirements.txt
+            python crawler/manager_traits.py
           fi
           bash tools/save_data_snapshot.sh bootstrap
 

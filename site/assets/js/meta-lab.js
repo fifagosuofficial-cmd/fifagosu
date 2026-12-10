@@ -185,32 +185,47 @@
 
   function renderTraits() {
     const isOfficial = activeMode === '50';
-    for (const id of ['trait-controls', 'trait-official-link', 'trait-method', 'trait-source']) {
-      document.getElementById(id).hidden = !isOfficial;
+    const manager = data.managerTraits;
+    const hasManager = Boolean(manager?.updated);
+    const source = document.getElementById('trait-source');
+    const method = document.getElementById('trait-method');
+    const link = document.getElementById('trait-source-link');
+    const group = isOfficial ? data.traits[position.value] : manager?.positions?.[position.value];
+    const fresh = isOfficial || hasManager;
+    for (const node of [document.getElementById('trait-controls'), method, source]) node.hidden = !fresh;
+    link.href = isOfficial ? 'https://fconline.nexon.com/datacenter/coachhelper' :
+      'https://fconline.nexon.com/datacenter/rank?rt=manager';
+    link.textContent = isOfficial ? '넥슨 공식 통계 ↗' : '넥슨 감독모드 랭킹 ↗';
+    if (isOfficial) {
+      const info = '1대1 공식경기 · 슈퍼챔피언스~월드클래스3';
+      source.textContent = group?.updated ? info + ' · ' + time(group.updated) : info;
+      method.textContent = '넥슨 금빛 획득 특성 순위 · 포지션 기준';
+    } else if (hasManager) {
+      const champion = manager.divisions['900'].matched;
+      const superChampion = manager.divisions['800'].matched;
+      source.textContent = '챔피언스 ' + fmt(champion) + '구단 · 슈퍼챔피언스 ' + fmt(superChampion) +
+        '구단 · ' + time(manager.updated);
+      method.textContent = group?.total ? '금빛 장착 확인 ' + fmt(group.total) + '명 중 · 스쿼드 조회 시점' :
+        '최근 선발과 일치한 스쿼드의 조회 시점 장착 표본';
     }
-    if (!isOfficial) {
-      traitChart.replaceChildren(tag('p', '감독모드의 포지션별 신규 특성 사용 통계는 넥슨에서 공개하지 않습니다.', 'research-muted'));
-      return;
-    }
-    const group = data.traits[position.value];
     const rows = group?.rows || [];
-    const info = '1대1 공식경기 · 슈퍼챔피언스~월드클래스3';
-    document.getElementById('trait-source').textContent = group?.updated ? info + ' · ' + time(group.updated) : info;
     if (!rows.length) {
-      traitChart.replaceChildren(tag('p', '이 포지션의 공개 통계가 없습니다.', 'lab-empty'));
+      const message = fresh ? '이 포지션에 확인된 신규 특성 표본이 없습니다.' :
+        '챔피언스~슈퍼챔피언스 감독모드의 확인된 장착 표본을 수집 중입니다.';
+      traitChart.replaceChildren(tag('p', message, 'lab-empty'));
       return;
     }
     const list = tag('ol', '', 'lab-bars trait-bars');
-    const highest = rows[0].count;
+    const total = isOfficial ? rows[0].count : group.total;
     for (const [index, row] of rows.entries()) {
       const item = tag('li');
       const header = tag('div', '', 'lab-bar-heading');
-      const count = fmt(row.count) + '회';
+      const count = isOfficial ? fmt(row.count) + '회' : rate(row.count, total) + ' · ' + fmt(row.count) + '명';
       header.append(tag('span', (index + 1) + '. ' + row.label), tag('strong', count));
       const meter = tag('meter', '', 'lab-meter');
-      meter.max = highest;
+      meter.max = total;
       meter.value = row.count;
-      meter.setAttribute('aria-label', row.label + ' 공개 횟수 ' + count);
+      meter.setAttribute('aria-label', row.label + ' ' + count);
       item.append(header, meter);
       list.append(item);
     }

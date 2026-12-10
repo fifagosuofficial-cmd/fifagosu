@@ -198,7 +198,7 @@ function kakaoView(){
   '<form id="fcKakaoSettings">'+Object.entries(kakaoFields).map(([key,label])=>'<div><label><input type="checkbox" name="'+key+'" '+(settings[key]?"checked":"")+' '+(!connected||!configured?"disabled":"")+'> '+esc(label)+'</label></div>').join("")+
   '<button type="submit" '+(!connected||!configured?"disabled":"")+'>저장</button></form>'+
   (configured?btn(connected?"카카오 계정 다시 연결":"카카오 계정 연결","data-kakao","connect"):"")+
-  (configured&&connected?btn("테스트 발송","data-kakao","test"):"")+'</section>';
+  (configured&&connected?btn("전일 보고 테스트 발송","data-kakao","test"):"")+'</section>';
 }
 async function loadKakao(){
  kakaoData=null;
@@ -353,7 +353,7 @@ if(screen==="admin"){
    try{
      const result=await post("admin/kakao/"+action,{});
      if(action==="connect"){location.assign(result.url);return}
-     status("카카오톡 테스트 메시지를 발송했습니다.");
+     status("전일 보고서를 카카오톡에 테스트 발송했습니다.");
    }finally{kakaoBusy=b.disabled=false}
  }));
  if(kakaoMessage)status(kakaoMessage,kakaoResult!=="connected");

@@ -134,7 +134,13 @@ async function send(db, env, sealed, text) {
   if (!response.ok || (await response.json()).result_code !== 0) throw new KakaoError("카카오가 메시지 발송을 승인하지 않았습니다.");
 }
 
-const date = day => new Date(day*DAY*1000).toISOString().slice(0,10);
+const reportDate = day => new Date(day*DAY*1000);
+const date = day => reportDate(day).toISOString().slice(0,10);
+const weekday = ["일","월","화","수","목","금","토"];
+function koreanDate(day) {
+  const value = reportDate(day);
+  return value.getUTCFullYear()+"년 "+(value.getUTCMonth()+1)+"월 "+value.getUTCDate()+"일("+weekday[value.getUTCDay()]+")";
+}
 const fmt = n => new Intl.NumberFormat("ko-KR").format(n);
 const diff = (current, previous, compact) => {
   const change = current - previous;
@@ -145,7 +151,7 @@ const diff = (current, previous, compact) => {
 };
 
 const events = "(SELECT visitor,page,source,kind FROM traffic_events WHERE day=? UNION ALL SELECT visitor,page,source,type='page' AS kind FROM traffic_events_v2 WHERE day=?)";
-async function report(db, day, settings) {
+async function report(db, day, settings, test) {
   const q = (sql,...args) => db.prepare(sql).bind(...args);
   const statements = [];
   if (settings.daily) {
@@ -170,7 +176,7 @@ async function report(db, day, settings) {
   if (result.length !== statements.length || result.some(r=>!r.success || !Array.isArray(r.results))) throw new KakaoError("D1 운영 통계 조회에 실패했습니다.",503);
   const traffic = settings.daily ? result.splice(0,4).map(x=>x.results) : null;
   const counts = optional.map(([,label],i)=>label+" "+fmt(result[i].results[0].n)+"건");
-  const title = "📊 피파고수 일일 보고 · " + date(day).slice(5).replace("-","/");
+  const title = (test ? "[테스트] " : "📊 ") + "피파고수 일일 보고\n" + koreanDate(day);
   function format(compact) {
     const parts = [title];
     if (traffic) {
@@ -202,7 +208,7 @@ export async function deliverKakao(db, env, test = false) {
     if (!state.token) throw new KakaoError("관리자 화면에서 카카오 계정을 연결해 주세요.",409);
     const day = Math.floor((Date.now()/1000+KST)/DAY)-1;
     if (!test && state.sent >= day) return {status:"already_sent",day:date(day)};
-    const message = test ? "피파고수 운영 알림 테스트입니다. 카카오톡 연결이 정상입니다." : await report(db,day,settings);
+    const message = await report(db,day,test ? {...settings,daily:true} : settings,test);
     if (message.length > 200) throw new KakaoError("카카오 메시지 길이를 초과했습니다.");
     await send(db,env,state.token,message);
     if (!test) await db.prepare("UPDATE kakao_ops SET sent=? WHERE id=1").bind(day).run();

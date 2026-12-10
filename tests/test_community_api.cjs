@@ -558,12 +558,18 @@ test("Kakao report compares complete KST days, rotates encrypted refresh tokens,
  add.run(day+1,"today","event4");
 
  assert.equal((await deliverKakao(db,env)).status,"sent");
+ assert.match(messages[0],/^📊 피파고수 일일 보고\n\d{4}년 \d{1,2}월 \d{1,2}일\([일월화수목금토]\)\n/);
  assert.match(messages[0],/고유 방문자 2명\n조회수\(PV\) 3회/);
  assert.match(messages[0],/전전일 대비\n방문 ▲1 \(100%\) · 조회 ▲2 \(200%\)/);
  assert.match(messages[0],/유입 직접 2/);
  assert.match(messages[0],/인기 메뉴 홈 3/);
  assert.equal((await deliverKakao(db,env)).status,"already_sent");
+ assert.equal((await callFixture(env,"admin/kakao/settings",{daily:false,members:false,feedback:false,errors:false},"a")).status,200);
+ const sentBefore=sql.prepare("SELECT sent FROM kakao_ops").get().sent;
  assert.equal((await callFixture(env,"admin/kakao/test",{},"a")).status,200);
+ assert.equal(messages[1],messages[0].replace("📊 ","[테스트] "));
+ assert.equal(sql.prepare("SELECT sent FROM kakao_ops").get().sent,sentBefore);
+ assert.equal((await callFixture(env,"admin/kakao/settings",{daily:true,members:false,feedback:false,errors:false},"a")).status,200);
  assert.deepEqual(refreshes,["refresh-first","refresh-rotated"]);
  assert.equal(messages.length,2);
 

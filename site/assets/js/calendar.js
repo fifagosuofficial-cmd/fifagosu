@@ -131,8 +131,8 @@
     status = target.dataset.status;
     if (status === 'today' || status === 'soon') {
       [year, month] = today.split('-').map(Number);
-      chosen = status === 'today' ? today : null;
     }
+    chosen = status === 'today' ? today : null;
     for (const button of byId('event-status').querySelectorAll('button')) {
       button.setAttribute('aria-pressed', String(button === target));
     }

@@ -184,6 +184,14 @@
   const traitChart = document.getElementById('trait-chart');
 
   function renderTraits() {
+    const isOfficial = activeMode === '50';
+    for (const id of ['trait-controls', 'trait-official-link', 'trait-method', 'trait-source']) {
+      document.getElementById(id).hidden = !isOfficial;
+    }
+    if (!isOfficial) {
+      traitChart.replaceChildren(tag('p', '감독모드의 포지션별 신규 특성 사용 통계는 넥슨에서 공개하지 않습니다.', 'research-muted'));
+      return;
+    }
     const group = data.traits[position.value];
     const rows = group?.rows || [];
     const info = '1대1 공식경기 · 슈퍼챔피언스~월드클래스3';
@@ -260,6 +268,7 @@
       fact('최근 경기 수집', time(updated)),
     );
     renderAttack(finish, official);
+    renderTraits();
     renderDetails();
   }
 
@@ -280,6 +289,5 @@
     activeMode = target.dataset.mode;
     renderMode();
   });
-  renderTraits();
   renderMode();
 })();

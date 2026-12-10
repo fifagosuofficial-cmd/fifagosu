@@ -92,6 +92,7 @@
 .official-stat span,.official-stat small {font-size:11px;color:var(--tone)}
 .official-stat strong {font-size:clamp(16px,2.2vw,23px);font-variant-numeric:tabular-nums}
 .trait-controls {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.lab-section [hidden] {display:none}
 .trait-controls label {display:flex;gap:8px;align-items:center;font-size:13px}
 .lab-traits {padding:clamp(9px,1.8vw,17px)}
 .trait-bars {display:grid;grid-template-columns:1fr 1fr;column-gap:20px}

@@ -71,59 +71,26 @@
   letter-spacing:-.025em;
 }
 .lab-section-head span,.lab-section-head a {color:var(--tone);font-size:12px}
-.attack-grid,.lab-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.attack-card {
-  --series:#217651;
-  padding:clamp(9px,1.6vw,16px);
-}
-.attack-card.dribble {--series:#345f76}
-.attack-card.cross {
-  grid-column:1/-1;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:8px;
-  padding-block:7px;
-  background:#f8faf8;
-}
-.attack-card h3 {margin:0;font-size:14px;font-weight:700}
-.attack-number {
-  display:block;
-  margin-top:5px;
-  color:var(--ink);
-  font-size:clamp(28px,4vw,44px);
-  line-height:1.05;
-  font-weight:700;
-  letter-spacing:-.055em;
-  font-variant-numeric:tabular-nums;
-}
-.attack-caption {display:block;margin-top:3px;color:var(--tone);font-size:12px}
-.attack-delta {display:inline-block;margin-top:5px;font-size:11px;color:var(--tone)}
-.attack-delta.up {color:#176947}
-.attack-delta.down {color:#8b4117}
-.attack-daily {margin:8px 0 4px}
-.attack-daily-rows {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
-.attack-day {
-  display:grid;grid-template-rows:40px auto;gap:3px;
-  text-align:center;min-width:0;color:var(--tone);
-  font-size:11px;font-variant-numeric:tabular-nums;
-}
-.attack-day meter {
-  writing-mode:vertical-lr;direction:rtl;width:min(65%,22px);height:100%;margin:auto;
-  background:none;appearance:none;
-}
-.attack-day meter::-webkit-meter-bar {background:#e7eee9;border:0;border-radius:1px}
-.attack-day meter::-webkit-meter-optimum-value {background:var(--series);border-radius:1px}
-.attack-day meter::-moz-meter-bar {background:var(--series);border-radius:1px}
-.attack-gap {height:1px;border-bottom:1px dashed #82988a;align-self:end;margin:0 2px}
-.attack-scale {color:var(--tone);font-size:10px;text-align:right;margin-top:2px}
-.attack-secondary {
-  display:flex;justify-content:space-between;gap:3px 5px;flex-wrap:wrap;
-  border-top:1px solid var(--line);margin-top:6px;padding-top:5px;color:var(--tone);font-size:11px;
-}
-.attack-secondary strong {color:var(--ink);font-variant-numeric:tabular-nums}
-.attack-unavailable a {color:var(--accent);text-underline-offset:2px}
-.attack-unavailable {color:var(--tone);font-size:12px;line-height:1.5;text-align:right}
+.lab-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#attack-trends {display:grid;gap:9px}
+.finish-note {margin-top:4px!important}
+.finish-scope {font-size:13px;font-weight:700;margin-top:4px!important}
+.finish-leaders,.official-attack-grid {display:grid;gap:6px;margin-top:9px}
+.finish-leaders {grid-template-columns:repeat(2,minmax(0,1fr))}
+.finish-leaders .lab-fact {display:grid;gap:2px}
+.finish-leaders .lab-fact strong {font-size:clamp(13px,2.1vw,18px);color:var(--accent)}
+.finish-table {width:100%;border-collapse:collapse;margin-top:5px;table-layout:fixed;font-size:13px}
+.finish-table caption {text-align:left;color:var(--tone);font-size:11px;margin:4px 0}
+.finish-table th,.finish-table td {padding:6px 4px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+.finish-table th:first-child {width:42%;text-align:left}
+.finish-table th:nth-child(2) {width:29%}
+.finish-table th[scope=row] {font-weight:600;overflow-wrap:anywhere}
+.finish-table td strong {color:var(--accent)}
+.official-attack h3 {margin:0;font-size:16px}
+.official-attack-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+.official-stat {display:grid;gap:3px;background:var(--muted-fill);border-radius:4px;padding:6px}
+.official-stat span,.official-stat small {font-size:11px;color:var(--tone)}
+.official-stat strong {font-size:clamp(16px,2.2vw,23px);font-variant-numeric:tabular-nums}
 .trait-controls {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
 .trait-controls label {display:flex;gap:8px;align-items:center;font-size:13px}
 .lab-traits {padding:clamp(9px,1.8vw,17px)}
@@ -157,7 +124,5 @@
 }
 @media(max-width:360px) {
   .lab-masthead h1 {flex-basis:100%}
-  .attack-grid {gap:5px}
-  .attack-card {padding-inline:7px}
-  .attack-day {font-size:10px}
+  .finish-table {font-size:12px}
 }

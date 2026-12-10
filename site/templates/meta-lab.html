@@ -16,12 +16,12 @@
   <div class="lab-facts" id="lab-facts" aria-live="polite"></div>
 
   <section class="lab-section" aria-labelledby="attack-title">
-    <div class="lab-section-head"><h2 id="attack-title">이번 주 공격 트렌드</h2><span>최근 7일 · KST</span></div>
-    <div class="attack-grid" id="attack-trends"></div>
+    <div class="lab-section-head"><h2 id="attack-title">요즘 어떤 슛이 잘 들어가나</h2></div>
+    <div id="attack-trends"></div>
   </section>
 
   <section class="lab-section" aria-labelledby="traits-title">
-    <div class="lab-section-head"><h2 id="traits-title">포지션별 인기 신특</h2><a href="https://fconline.nexon.com/datacenter/coachhelper" target="_blank" rel="noopener noreferrer">넥슨 공식 통계 ↗</a></div>
+    <div class="lab-section-head"><h2 id="traits-title">포지션별 금빛 신규 특성</h2><a href="https://fconline.nexon.com/datacenter/coachhelper" target="_blank" rel="noopener noreferrer">넥슨 공식 통계 ↗</a></div>
     <div class="research-panel lab-traits">
       <div class="trait-controls">
         <label for="trait-position">포지션 <select id="trait-position">
@@ -30,7 +30,7 @@
         </select></label>
       </div>
       <div id="trait-chart" aria-live="polite"></div>
-      <p class="research-muted" id="trait-method">넥슨이 공개한 순위에 포함된 사용 횟수만 합산</p>
+      <p class="research-muted" id="trait-method">넥슨 금빛 획득 특성 순위 · 포지션 기준</p>
       <p class="research-muted" id="trait-source">1대1 공식경기 · 슈퍼챔피언스~월드클래스3</p>
     </div>
   </section>
@@ -48,8 +48,8 @@
   </section>
   <details class="research-notes">
     <summary>데이터 출처와 집계 기준</summary>
-    <p>경기 표본은 상위 랭커와 수집 시작 계정 및 상대의 정상 종료 경기입니다. 비교는 완료된 한국 시간 날짜를 사용합니다. 중거리는 페널티킥을 제외한 박스 밖 슛입니다. 드리블은 선수별 시도와 성공 기록을 확인한 팀 기준입니다.</p>
-    <p>포메이션은 선발 포지션을 묶어 추정합니다. 팀컬러는 데이터센터 상위 20명의 최근 스쿼드 기준입니다. 포지션별 신특 순위는 각 획득 슬롯의 공개 순위에 포함된 사용 횟수를 합산하며, 장착별 경기 효과는 공개 데이터로 확인하기 어렵습니다.</p>
+    <p>경기 표본은 상위 랭커와 수집 시작 계정 및 상대의 정상 종료 경기입니다. 비교는 완료된 한국 시간 날짜를 사용합니다. 슛 효율은 골 ÷ 슛입니다. 슛 종류와 박스 안·밖이 확인되는 일반·감아차기·헤더·낮은 슛·발리를 비교합니다. 넥슨 데일리차트는 상위 1만 명 기준 일별 집계입니다.</p>
+    <p>포메이션은 선발 포지션을 묶어 추정합니다. 팀컬러는 데이터센터 상위 20명의 최근 스쿼드 기준입니다. 금빛 신규 특성은 넥슨 공식 획득 특성 순위입니다.</p>
     <p><a href="https://openapi.nexon.com/ko/game/fconline/?id=3" target="_blank" rel="noopener noreferrer">넥슨 Open API ↗</a> · <a href="https://fconline.nexon.com/datacenter/rank" target="_blank" rel="noopener noreferrer">데이터센터 랭킹 ↗</a></p>
   </details>
   <noscript>통계 차트를 보려면 JavaScript를 켜 주세요.</noscript>

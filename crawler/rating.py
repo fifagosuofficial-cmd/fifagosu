@@ -27,6 +27,7 @@ import heapq
 
 from meta_lab import compact_match, read as read_lab, save_samples
 from meta_traits import refresh as refresh_traits
+from meta_daily import refresh as refresh_daily
 from meta_rank import fetch_rank
 import json
 import os
@@ -283,7 +284,7 @@ def collect(api, mt, seeds, cap, meta_samples=None):
     for nick in seeds:
         o = api.ouid(nick)
         if o and o not in queued:
-            heapq.heappush(heap, (9998, len(queued), o))     # 시드는 등급을 몰라도 먼저 방문
+            heapq.heappush(heap, (-1, len(queued), o))     # 시드는 등급을 몰라도 먼저 방문
             queued.add(o)
     used_matches = taken = 0
     ranker_matches = {}
@@ -407,14 +408,15 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True, live_rank=Fals
         out["src"]["matches"] += st["matches"]
     out["src"]["calls"] = api.calls
     if save:
-        traits = None
+        traits = official = None
         if live_rank:
+            previous_lab = read_lab(data / "meta-lab-samples.json", {})
+            official = refresh_daily(previous_lab.get("official", {}))
             try:
-                previous_traits = read_lab(data / "meta-lab-samples.json", {}).get("traits", {})
-                traits = refresh_traits(previous_traits)
+                traits = refresh_traits(previous_lab.get("traits", {}))
             except Exception as error:
                 log(f"신특 공식 통계 조회 실패: {type(error).__name__}")
-        save_samples(data, meta_samples, snapshots=snapshots, traits=traits)
+        save_samples(data, meta_samples, snapshots=snapshots, traits=traits, official=official)
     if lab_only:
         return None
     if save:

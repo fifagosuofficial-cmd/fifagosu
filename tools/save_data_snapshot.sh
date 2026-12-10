@@ -34,8 +34,8 @@ for attempt in 1 2 3; do
         copied=true
       fi
     done
-    if ! grep -q '"version":3' data/meta-lab-samples.json 2>/dev/null &&
-      grep -q '"version":3' "$source_dir/meta-lab-samples.json" 2>/dev/null; then
+    if ! grep -q '"version":4' data/meta-lab-samples.json 2>/dev/null &&
+      grep -q '"version":4' "$source_dir/meta-lab-samples.json" 2>/dev/null; then
       cp "$source_dir/meta-lab-samples.json" data/meta-lab-samples.json
       copied=true
     fi

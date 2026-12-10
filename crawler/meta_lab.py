@@ -9,6 +9,12 @@ from pathlib import Path
 KST = dt.timezone(dt.timedelta(hours=9))
 MODES = ("50", "52")
 MIN_MATCHES = 10
+MIN_FINISH_ATTEMPTS = 30
+# 12/10 gameplay balance took effect after scheduled maintenance.
+# https://fconline.nexon.com/news/notice/view?n4ArticleSN=6412
+BALANCE_AT = dt.datetime(2026, 12, 10, 13, tzinfo=KST)
+BALANCE_URL = "https://fconline.nexon.com/news/notice/view?n4ArticleSN=6412"
+FINISH_TYPES = {1: "일반 슛", 2: "감아차기", 3: "헤더", 6: "낮은 슛", 7: "발리"}
 GOAL_TYPES = {
     1: "일반 슛", 2: "감아차기", 3: "헤더", 4: "칩슛", 5: "플레어 슛",
     6: "낮은 슛", 7: "발리", 8: "프리킥", 9: "페널티킥",
@@ -29,7 +35,8 @@ def compact_match(match, mode):
         return None
     try:
         when = dt.datetime.fromisoformat(match["matchDate"])
-        day = (when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)).astimezone(KST).date()
+        when = (when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)).astimezone(KST)
+        day = when.date()
     except (KeyError, TypeError, ValueError):
         return None
     sides = match.get("matchInfo") or []
@@ -59,11 +66,20 @@ def compact_match(match, mode):
         goals = [shoot.get(key) for key in ("goalInPenalty", "goalOutPenalty")]
         if not all(type(n) is int and n >= 0 for n in goals):
             goals = None
-        goal_types = Counter(
-            str(shot["type"]) if shot.get("type") in GOAL_TYPES else "0" for shot in side.get("shootDetail") or []
-            if shot.get("result") == 3 and type(shot.get("goalTime")) is int
-            and 0 <= shot["goalTime"] < (4 << 24)
-        )
+        goal_types = Counter()
+        finishing = {}
+        for shot in side.get("shootDetail") or []:
+            goal_time, shot_type, outcome = shot.get("goalTime"), shot.get("type"), shot.get("result")
+            if type(goal_time) is not int or not 0 <= goal_time < (4 << 24) or outcome not in (1, 2, 3):
+                continue
+            if outcome == 3:
+                goal_types[str(shot_type) if shot_type in GOAL_TYPES else "0"] += 1
+            in_box = shot.get("inPenalty")
+            if shot_type in FINISH_TYPES and type(in_box) is bool:
+                zone = "박스 안" if in_box else "박스 밖"
+                entry = finishing.setdefault(f"{zone} {FINISH_TYPES[shot_type]}", [0, 0])
+                entry[0] += 1
+                entry[1] += outcome == 3
         outside, inside, outside_goals = (shoot.get(key) for key in
                                            ("shootOutPenalty", "shootInPenalty", "goalOutPenalty"))
         distance = [outside, inside, outside_goals] if (
@@ -71,12 +87,12 @@ def compact_match(match, mode):
         ) else None
         dribble = [sum(pair[0] for pair in dribbles), sum(pair[1] for pair in dribbles)] if len(dribbles) >= 11 else None
         rows.append({"goalTypes": goal_types, "positions": positions, "win": result == "승",
-                     "goals": goals, "distance": distance, "dribble": dribble})
+                     "goals": goals, "distance": distance, "dribble": dribble, "finishing": finishing})
     key = hashlib.sha256(f"{mode}:{match['matchId']}".encode()).hexdigest()[:32]
-    return key, {"day": day.isoformat(), "mode": mode, "sides": rows}
+    return key, {"day": day.isoformat(), "played": when.isoformat(), "mode": mode, "sides": rows}
 
 
-def save_samples(data, fresh, now=None, snapshots=None, traits=None):
+def save_samples(data, fresh, now=None, snapshots=None, traits=None, official=None):
     data = Path(data)
     path = data / "meta-lab-samples.json"
     now = now or dt.datetime.now(KST)
@@ -90,7 +106,7 @@ def save_samples(data, fresh, now=None, snapshots=None, traits=None):
             updated[row["mode"]] = now.isoformat(timespec="seconds")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"version": 3, "matches": samples, "updated": updated, "rank": {**old.get("rank", {}), **(snapshots or {})}, "traits": traits or old.get("traits", {})}, separators=(",", ":")), "utf-8")
+    tmp.write_text(json.dumps({"version": 4, "matches": samples, "updated": updated, "rank": {**old.get("rank", {}), **(snapshots or {})}, "traits": traits or old.get("traits", {}), "official": official or old.get("official", {})}, separators=(",", ":")), "utf-8")
     tmp.replace(path)
     print(f"[meta-lab] retained {len(samples)} completed matches")
 
@@ -103,6 +119,49 @@ def formation(positions):
 def ranked(counts, total, label=str, limit=8):
     return [{"label": label(key), "value": n, "total": total} for key, n in
             sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:limit]]
+
+
+def finishing_rows(matches):
+    totals = {}
+    for match in matches:
+        for side in match["sides"]:
+            for label, (shots, goals) in side.get("finishing", {}).items():
+                row = totals.setdefault(label, {"label": label, "shots": 0, "goals": 0})
+                row["shots"] += shots
+                row["goals"] += goals
+    return sorted(totals.values(), key=lambda row: (-row["goals"], -row["shots"], row["label"]))
+
+
+def official_windows(rows, today):
+    rows = [row for row in rows if row["day"] < str(today)]
+    if not rows:
+        return None
+    patch_day = BALANCE_AT.date()
+    min_day = patch_day + dt.timedelta(days=1)
+    after = [row for row in rows if row["day"] >= str(min_day)]
+    recent = dt.date.fromisoformat(rows[-1]["day"]) - patch_day <= dt.timedelta(days=14) and today >= patch_day
+    if recent:
+        rows = after or [row for row in rows if row["day"] < str(patch_day)]
+        if not rows:
+            return None
+    end = dt.date.fromisoformat(rows[-1]["day"])
+    start = end - dt.timedelta(days=6)
+
+    def summarize_days(first, last):
+        days = [row for row in rows if str(first) <= row["day"] <= str(last)]
+        if not days:
+            return None
+        rates = {}
+        for key in ("inside", "outside", "heading"):
+            shots = sum(row[key][0] * row["count"] for row in days)
+            goals = sum(row[key][1] * row["count"] for row in days)
+            rates[key] = round(goals / shots * 100, 1) if shots else None
+        return {"start": days[0]["day"], "end": days[-1]["day"], "days": len(days),
+                "records": sum(row["count"] for row in days), "rates": rates}
+
+    return {"current": summarize_days(start, end),
+            "prior": summarize_days(start - dt.timedelta(days=7), start - dt.timedelta(days=1)),
+            "phase": ("after" if after else "before") if recent else None}
 
 
 def attack(sides):
@@ -146,27 +205,22 @@ def summarize(matches, start, end):
     }
 
 
-def trait_totals(positions):
-    """Combine only frequencies in the published slot rankings."""
-    combined = {}
-    for position, snapshot in positions.items():
-        totals = Counter()
-        for rows in snapshot.get("grades", {}).values():
-            for row in rows:
-                label = " ".join(row["label"].split())
-                count = row.get("count")
-                if label and type(count) is int and count > 0:
-                    totals[label] += count
-        combined[position] = {"updated": snapshot.get("updated"), "rows": [
-            {"label": name, "count": count} for name, count in sorted(
-                totals.items(), key=lambda item: (-item[1], item[0])
-            )[:5]
-        ]}
-    return combined
+def gold_traits(positions):
+    """The official gold acquired-trait list, independent of card upgrade filters."""
+    return {
+        position: {"updated": snapshot.get("updated"), "rows": [
+            {"label": row["label"], "count": row["count"]}
+            for row in snapshot.get("grades", {}).get("8", []) if type(row.get("count")) is int and row["count"] > 0
+        ]} for position, snapshot in positions.items()
+    }
 
 
 def build_payload(data, today):
     raw = read(data / "meta-lab-samples.json", {})
+    official = {**raw.get("official", {})}
+    for mode, rows in read(data / "news/meta-lab-daily.json", {}).items():
+        if rows and (not official.get(mode) or rows[-1]["day"] >= official[mode][-1]["day"]):
+            official[mode] = rows
     # Fully completed KST days. Compare equal-length windows and omit patch day.
     end = today - dt.timedelta(days=1)
     start = end - dt.timedelta(days=6)
@@ -174,7 +228,7 @@ def build_payload(data, today):
     patch = next((row for row in read(data / "news/patch.json", {}).get("items", [])
                   if row.get("date") and str(today - dt.timedelta(days=21)) <= row["date"] < str(today)
                   and "UPDATE" in row.get("title", "").upper()), None)
-    result = {"minimum": MIN_MATCHES, "modes": {}, "traits": trait_totals(raw.get("traits", {}))}
+    result = {"minimum": MIN_MATCHES, "modes": {}, "traits": gold_traits(raw.get("traits", {})), "finishMinimum": MIN_FINISH_ATTEMPTS}
     for mode in MODES:
         matches = [row for row in raw.get("matches", {}).values() if row["mode"] == mode]
         current = summarize(matches, start, end)
@@ -187,7 +241,21 @@ def build_payload(data, today):
                 patch_window = {"title": patch["title"], "date": str(day),
                                 "before": summarize(matches, day - dt.timedelta(days=length), day - dt.timedelta(days=1)),
                                 "after": summarize(matches, day + dt.timedelta(days=1), day + dt.timedelta(days=length))}
+        recent_patch = start <= BALANCE_AT.date() <= today
+        if recent_patch:
+            after = [row for row in matches if row.get("played", "") >= BALANCE_AT.isoformat()
+                     and row["day"] <= str(today)]
+            before = [row for row in matches if str(start) <= row["day"] < str(BALANCE_AT.date())]
+        else:
+            after = [row for row in matches if str(start) <= row["day"] <= str(end)]
+            before = []
+        compared = sum(any(s.get("finishing") for s in row["sides"]) for row in after)
+        finish = {"rows": finishing_rows(after), "matches": compared,
+                  "patchAt": BALANCE_AT.isoformat() if recent_patch else None,
+                  "patchUrl": BALANCE_URL if recent_patch else None, "before": finishing_rows(before),
+                  "beforeMatches": sum(any(s.get("finishing") for s in row["sides"]) for row in before)}
         result["modes"][mode] = {"updated": raw.get("updated", {}).get(mode), "current": current,
-                                 "prior": prior, "patch": patch_window,
+                                 "prior": prior, "patch": patch_window, "finish": finish,
+                                 "official": official_windows(official.get(mode, []), today),
                                  "rank": raw.get("rank", {}).get(mode)}
     return result

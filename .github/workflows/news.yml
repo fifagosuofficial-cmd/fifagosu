@@ -38,6 +38,7 @@ jobs:
         run: |
           pip install -q -r crawler/requirements.txt
           python crawler/news.py
+          python crawler/meta_daily.py
           PYTHONPATH=crawler python -c 'import news; news.refresh_calendar()' || echo 'Keeping previous event calendar snapshot'
 
       - name: Generate diagnosis lookup data

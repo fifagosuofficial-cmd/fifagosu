@@ -89,70 +89,94 @@
   }
 
   const attackTrends = document.getElementById('attack-trends');
-  const attackMetrics = [
-    {className: 'distance', title: '중거리', caption: '박스 밖 슛 비중', denominator: 'distanceTeams',
-      unit: '%', deltaUnit: '%p', primary: a => a.shots ? pct(a.outside, a.shots) : null,
-      secondary: '중거리 득점률', value: a => a.outside ? rate(a.outsideGoals, a.outside) : '—'},
-    {className: 'dribble', title: '드리블', caption: '팀당 드리블 시도', denominator: 'dribbleTeams',
-      unit: '회', deltaUnit: '회', primary: a => a.dribbleTeams ? a.dribbles / a.dribbleTeams : null,
-      secondary: '드리블 성공률', value: a => a.dribbles ? rate(a.dribbleSuccess, a.dribbles) : '—'},
-  ];
-
-  function attackChart(metric, current, prior) {
-    const section = tag('article', '', 'research-panel attack-card ' + metric.className);
-    section.append(tag('h3', metric.title));
-    const valid = group => enough(group) && group.attack[metric.denominator] >= data.minimum;
-    const value = valid(current) ? metric.primary(current.attack) : null;
-    const previous = valid(prior) ? metric.primary(prior.attack) : null;
-    section.append(tag('strong', value === null ? '—' : value.toFixed(1) + metric.unit, 'attack-number'),
-      tag('span', metric.caption, 'attack-caption'));
-    const delta = value === null || previous === null ? null : value - previous;
-    const rounded = delta === null ? 0 : Number(delta.toFixed(1));
-    section.append(tag('span', delta === null ? '전주 비교 표본 부족' :
-      '전주 ' + (rounded > 0 ? '+' : '') + rounded.toFixed(1) + metric.deltaUnit,
-      'attack-delta' + (rounded > 0 ? ' up' : rounded < 0 ? ' down' : '')));
-    const figure = tag('figure', '', 'attack-daily');
-    const bars = tag('div', '', 'attack-daily-rows');
-    const values = current.daily.map(day => day[metric.denominator] >= 4 ? metric.primary(day) : null);
-    const scale = Math.ceil(Math.max(1, ...values.filter(n => n !== null)) / 10) * 10;
-    for (const [index, day] of current.daily.entries()) {
-      const item = tag('div', '', 'attack-day');
-      const count = values[index];
-      if (count === null) {
-        const gap = tag('span', '','attack-gap');
-        gap.setAttribute('aria-label', day.day + ' 표본 부족');
-        gap.title = '표본 부족';
-        item.append(gap);
-      } else {
-        const meter = tag('meter');
-        meter.max = scale;
-        meter.value = count;
-        meter.title = day.day + ' ' + count.toFixed(1) + metric.unit;
-        meter.setAttribute('aria-label', meter.title);
-        item.append(meter);
-      }
-      item.append(tag('span', day.day.slice(-2)));
-      bars.append(item);
+  function renderFinish(finish) {
+    const section = tag('article', '', 'research-panel finish-panel');
+    const threshold = data.finishMinimum;
+    const eligible = rows => rows.filter(row => row.shots >= threshold);
+    const latest = eligible(finish.rows);
+    const before = eligible(finish.before);
+    const historical = !latest.length && before.length > 0;
+    const current = historical ? before : latest;
+    const matches = historical ? finish.beforeMatches : finish.matches;
+    if (finish.patchAt) {
+      const note = tag('p', '게임 플레이 패치 ' + time(finish.patchAt) + ' · ', 'research-muted finish-note');
+      const source = tag('a', '넥슨 공지 ↗');
+      source.href = finish.patchUrl;
+      source.target = '_blank';
+      source.rel = 'noopener noreferrer';
+      note.append(source);
+      section.append(note);
     }
-    figure.append(bars, tag('figcaption', values.some(n => n !== null) ? '일별 · 0–' + scale + metric.unit : '일별 표본 부족', 'attack-scale'));
-    section.append(figure);
-    const support = tag('div', '', 'attack-secondary');
-    support.append(tag('span', metric.secondary), tag('strong', value === null ? '—' : metric.value(current.attack)),
-                   tag('span', fmt(current.attack[metric.denominator]) + '팀 집계'));
-    section.append(support);
+    section.append(tag('p', (historical ? '패치 전 참고 · ' : finish.patchAt ? '패치 후 · ' : '최근 7일 · ') +
+      fmt(matches) + '경기 슛 상세 표본', 'finish-scope'));
+    if (historical || !current.length) {
+      section.append(tag('p', '아직 ' + (finish.patchAt ? '패치 후 ' : '') + '유형별 ' +
+        threshold + '회 기준을 충족한 슛 표본이 없습니다.', 'research-muted finish-note'));
+    }
+    if (!current.length) return section;
+    const byRate = [...current].sort((a,b) => b.goals / b.shots - a.goals / a.shots || b.shots - a.shots);
+    const leaders = tag('div', '', 'finish-leaders');
+    leaders.append(fact('가장 잘 들어간 슛', byRate[0].label + ' ' + rate(byRate[0].goals, byRate[0].shots)),
+      fact('가장 많이 나온 골', current[0].label + ' ' + fmt(current[0].goals) + '골'));
+    section.append(leaders);
+    const table = tag('table', '', 'finish-table');
+    const caption = tag('caption', '득점률 순 · 슛 ' + threshold + '회 이상');
+    const header = tag('tr');
+    for (const label of ['공격 패턴','득점률','슛','골']) {
+      const column = tag('th', label);
+      column.scope = 'col';
+      header.append(column);
+    }
+    const head = tag('thead');
+    head.append(header);
+    const body = tag('tbody');
+    for (const row of byRate) {
+      const tr = tag('tr');
+      const label = tag('th', row.label);
+      label.scope = 'row';
+      const value = tag('td');
+      value.append(tag('strong', rate(row.goals,row.shots)), bar(row.goals,row.shots,row.label));
+      tr.append(label, value, tag('td', fmt(row.shots)), tag('td', fmt(row.goals)));
+      body.append(tr);
+    }
+    table.append(caption,head,body);
+    section.append(table);
     return section;
   }
 
-  function renderAttack(current, prior) {
-    const cross = tag('article', '', 'research-panel attack-card cross');
-    const crossNote = tag('p', '최근 경기 기록에 마지막 패스 유형 없음 · ', 'attack-unavailable');
-    const source = tag('a', '과거 공식 통계 ↗');
-    source.href = 'https://fconline.nexon.com/news/play/view?n4ArticleSN=26';
+  function renderOfficial(official) {
+    if (!official?.current) return null;
+    const now = official.current;
+    const section = tag('article', '', 'research-panel official-attack');
+    const heading = tag('div', '', 'lab-section-head');
+    const source = tag('a','넥슨 데일리차트 ↗');
+    source.href = 'https://fconline.nexon.com/datacenter/dailyrecord';
     source.target = '_blank';
     source.rel = 'noopener noreferrer';
-    crossNote.append(source);
-    cross.append(tag('h3', '크로스'), crossNote);
-    attackTrends.replaceChildren(...attackMetrics.map(metric => attackChart(metric, current, prior)), cross);
+    heading.append(tag('h3','넥슨 공식 슛 효율'), source);
+    const note = '상위 1만 명 · 집계 기록 ' + fmt(now.records) + '건 · ' + period(now) + ' KST';
+    section.append(heading,tag('p',note,'research-muted'));
+    if (official.phase) section.append(tag('p', official.phase === 'after' ?
+      '패치 후 공식 기록 · 패치 당일 제외' : '패치 전 공식 기록', 'research-muted finish-note'));
+    const cards = tag('div','','official-attack-grid');
+    for (const [key, label] of [['inside','박스 안'],['outside','중거리'],['heading','헤더']]) {
+      const n = now.rates[key];
+      const previous = official.prior?.rates[key];
+      const item = tag('div','','official-stat');
+      item.append(tag('span',label),tag('strong',n == null ? '—' : n.toFixed(1) + '%'));
+      if (n !== null && previous != null && now.days === 7 && official.prior.days === 7) {
+        const change = Number((n - previous).toFixed(1));
+        item.append(tag('small','전주 ' + (change > 0 ? '+' : '') + change.toFixed(1) + '%p'));
+      }
+      cards.append(item);
+    }
+    section.append(cards);
+    return section;
+  }
+
+  function renderAttack(finish, official) {
+    const cross = tag('p', '크로스 직후 슛·골은 패스 유형 미제공으로 집계할 수 없습니다.', 'research-muted finish-note');
+    attackTrends.replaceChildren(renderFinish(finish), ...[renderOfficial(official)].filter(Boolean), cross);
   }
 
   const position = document.getElementById('trait-position');
@@ -222,18 +246,18 @@
   }
 
   function renderMode() {
-    const {current, prior, updated} = data.modes[activeMode];
+    const {current, finish, official, updated} = data.modes[activeMode];
     const dateLabel = value => value.slice(5).replace('-', '.');
     const windowLabel = current.start.slice(0, 4) === current.end.slice(0, 4)
       ? dateLabel(current.start) + ' ~ ' + dateLabel(current.end) : period(current);
-    const dateFact = fact('집계 기간 · KST', windowLabel);
+    const dateFact = fact('상세 분석 기간 · KST', windowLabel);
     dateFact.title = period(current);
     facts.replaceChildren(
       dateFact,
-      fact('경기 표본 / 선발 확인', fmt(current.matches) + '경기 / ' + fmt(current.lineups) + '팀'),
+      fact('피파고수 표본 / 선발', fmt(current.matches) + '경기 / ' + fmt(current.lineups) + '팀'),
       fact('최근 경기 수집', time(updated)),
     );
-    renderAttack(current, prior);
+    renderAttack(finish, official);
     renderDetails();
   }
 

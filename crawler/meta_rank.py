@@ -39,7 +39,7 @@ def parse_rank(html):
         raise ValueError("no official rank rows")
     stamp = dt.datetime.fromisoformat(stamp.group()).replace(tzinfo=KST)
     return {"at": stamp.isoformat(), "total": len(seeds), "teams": ranked(teams, teams.total()),
-            "formations": ranked(formations, formations.total())}, seeds[:4]
+            "formations": ranked(formations, formations.total())}, seeds[::2]
 
 
 def fetch_rank(mode):

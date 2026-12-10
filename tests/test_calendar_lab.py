@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "crawler"))
 from event_calendar import collect, detail_dates, official_url, parse_list
-from meta_lab import build_payload, compact_match, save_samples, trait_totals
+from meta_lab import build_payload, compact_match, save_samples, gold_traits, official_windows
 from meta_rank import parse_rank
 from meta_traits import normalize
 
@@ -63,7 +63,7 @@ def test_match_unique_kst_windows_and_missing_fields(tmp_path):
              "matchInfo": [side("승"), side("패")]}
     match["matchInfo"][1]["shoot"] = {}
     match["matchInfo"][0]["shootDetail"] = [
-        {"type": 3, "result": 3, "goalTime": 1300},
+        {"type": 3, "result": 3, "goalTime": 1300, "inPenalty": True},
         {"type": 1, "result": 1, "goalTime": 1000},
         {"type": 9, "result": 3, "goalTime": (4 << 24) + 100},
     ]
@@ -78,6 +78,7 @@ def test_match_unique_kst_windows_and_missing_fields(tmp_path):
     assert current["matches"] == 1
     assert current["formations"] == [{"label": "4-2-3-1", "value": 2, "total": 2, "wins": 1}]
     assert current["goalTeams"] == 1
+    assert data["modes"]["50"]["finish"]["before"] == [{"label": "박스 안 헤더", "shots": 1, "goals": 1}]
     assert current["attack"] == {"distanceTeams": 1, "dribbleTeams": 2, "outside": 2,
                                  "shots": 6, "outsideGoals": 0, "dribbles": 44, "dribbleSuccess": 22}
     assert current["daily"][-1]["shots"] == 6
@@ -107,12 +108,27 @@ def test_trait_rank_retains_source_counts_and_empty_grades():
     assert result["grades"]["8"] == [{"label": "낮은 슛", "count": 214, "ratio": 0.2561, "description": ""}]
     assert result["grades"]["11"] == []
 
-def test_trait_totals_add_counts_with_matching_labels_without_adding_ratios():
+
+def test_gold_traits_skip_generic_and_coach_slots():
     raw = {"ST": {"updated": "2026-12-10T10:00:00+09:00", "grades": {
-        "5": [{"label": "근거리 슛 향상", "count": 100, "ratio": .9}],
-        "8": [{"label": "크로스 포쳐", "count": 211, "ratio": .3}],
-        "11": [{"label": "근거리  슛 향상", "count": 150, "ratio": .2}],
+        "5": [{"label": "예리한 감아차기", "count": 1000}],
+        "8": [{"label": "라인 브레이커", "count": 211}],
+        "11": [{"label": "근거리 슛 향상", "count": 1500}],
     }}}
-    assert trait_totals(raw)["ST"]["rows"] == [
-        {"label": "근거리 슛 향상", "count": 250}, {"label": "크로스 포쳐", "count": 211},
-    ]
+    assert gold_traits(raw)["ST"]["rows"] == [{"label": "라인 브레이커", "count": 211}]
+
+
+def test_official_rates_weight_attempts_and_omit_patch_day():
+    def day(date, count, inside):
+        return {"day": date, "count": count, "inside": inside, "outside": [2, 1], "heading": [1, 0]}
+
+    rows = [day("2026-12-08", 100, [5, 2]), day("2026-12-09", 200, [2, 1]),
+            day("2026-12-10", 100, [4, 3]), day("2026-12-11", 300, [5, 3])]
+    before = official_windows(rows, dt.date(2026, 12, 11))
+    assert before["phase"] == "before"
+    assert before["current"]["records"] == 300
+    assert before["current"]["rates"]["inside"] == 44.4
+    after = official_windows(rows, dt.date(2026, 12, 12))
+    assert after["phase"] == "after"
+    assert after["current"]["records"] == 300
+    assert after["current"]["rates"]["inside"] == 60

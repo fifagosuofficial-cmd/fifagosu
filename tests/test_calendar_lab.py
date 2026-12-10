@@ -59,6 +59,11 @@ def test_match_unique_kst_windows_and_missing_fields(tmp_path):
     match = {"matchId": "raw-id", "matchDate": "2026-12-08T17:00:00", "matchType": 50,
              "matchInfo": [side("승"), side("패")]}
     match["matchInfo"][1]["shoot"] = {}
+    match["matchInfo"][0]["shootDetail"] = [
+        {"type": 3, "result": 3, "goalTime": 1300},
+        {"type": 1, "result": 1, "goalTime": 1000},
+        {"type": 9, "result": 3, "goalTime": (4 << 24) + 100},
+    ]
     key, row = compact_match(match, "50")
     assert row["day"] == "2026-12-09"
     assert compact_match(match, "52") is None
@@ -70,6 +75,7 @@ def test_match_unique_kst_windows_and_missing_fields(tmp_path):
     assert current["matches"] == 1
     assert current["formations"] == [{"label": "4-2-3-1", "value": 2, "total": 2, "wins": 1}]
     assert current["goalTeams"] == 1
+    assert current["goalTypes"] == [{"label": "헤더", "value": 1, "total": 1}]
     assert data["modes"]["52"]["current"]["matches"] == 0
 
 

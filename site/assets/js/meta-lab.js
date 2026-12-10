@@ -111,6 +111,9 @@
     draw(panel('득점 위치', '득점 위치 통계를 제공한 ' + fmt(current.goalTeams) + '팀 · 페널티 박스 기준'),
       enough(current) ? current.goals : [], enough(current) ? '집계 가능한 득점이 없습니다.' : insufficient);
 
+    draw(panel('득점 유형', '슛 상세에 기록된 득점 · 승부차기 제외'),
+      enough(current) ? current.goalTypes : [], enough(current) ? '확인 가능한 슛 상세가 없습니다.' : insufficient);
+
     const patchPanel = panel('업데이트 전후 포메이션',
       patch ? patch.title + ' · ' + patch.date + ' KST' : 'FC온라인 공식 업데이트 기준');
     if (patch) {

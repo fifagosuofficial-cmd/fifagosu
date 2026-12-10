@@ -9,6 +9,11 @@ from pathlib import Path
 KST = dt.timezone(dt.timedelta(hours=9))
 MODES = ("50", "52")
 MIN_MATCHES = 10
+GOAL_TYPES = {
+    1: "일반 슛", 2: "감아차기", 3: "헤더", 4: "칩슛", 5: "플레어 슛",
+    6: "낮은 슛", 7: "발리", 8: "프리킥", 9: "페널티킥",
+    10: "무회전 슛", 11: "바이시클 킥", 12: "슈퍼 슛",
+}
 POSITIONS = "GK SW RWB RB RCB CB LCB LB LWB RDM CDM LDM RM RCM CM LCM LM RAM CAM LAM RF CF LF RW RS ST LS LW".split()
 
 
@@ -49,7 +54,12 @@ def compact_match(match, mode):
         goals = [shoot.get(key) for key in ("goalInPenalty", "goalOutPenalty")]
         if not all(type(n) is int and n >= 0 for n in goals):
             goals = None
-        rows.append({"positions": positions, "cards": [lineup[p][0] for p in positions],
+        goal_types = Counter(
+            str(shot["type"]) if shot.get("type") in GOAL_TYPES else "0" for shot in side.get("shootDetail") or []
+            if shot.get("result") == 3 and type(shot.get("goalTime")) is int
+            and 0 <= shot["goalTime"] < (4 << 24)
+        )
+        rows.append({"goalTypes": goal_types, "positions": positions, "cards": [lineup[p][0] for p in positions],
                      "win": result == "승", "goals": goals})
     key = hashlib.sha256(f"{mode}:{match['matchId']}".encode()).hexdigest()[:32]
     return key, {"day": day.isoformat(), "mode": mode, "sides": rows}
@@ -69,7 +79,7 @@ def save_samples(data, fresh, now=None, snapshots=None):
             updated[row["mode"]] = now.isoformat(timespec="seconds")
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"matches": samples, "updated": updated, "rank": {**old.get("rank", {}), **(snapshots or {})}}, separators=(",", ":")), "utf-8")
+    tmp.write_text(json.dumps({"version": 2, "matches": samples, "updated": updated, "rank": {**old.get("rank", {}), **(snapshots or {})}}, separators=(",", ":")), "utf-8")
     tmp.replace(path)
     print(f"[meta-lab] retained {len(samples)} completed matches")
 
@@ -92,9 +102,10 @@ def summarize(matches, start, end, card_label, season_label):
     wins = Counter(formation(s["positions"]) for s in valid if s["win"])
     cards = Counter(c for s in valid for c in s["cards"])
     seasons = Counter(c // 1_000_000 for s in valid for c in s["cards"])
-    goals = Counter()
+    goals, goal_types = Counter(), Counter()
     goal_teams = 0
     for side in sides:
+        goal_types.update(side.get("goalTypes") or {})
         if side["goals"] is not None:
             inside, outside = side["goals"]
             goals.update({"박스 안": inside, "박스 밖": outside})
@@ -107,6 +118,9 @@ def summarize(matches, start, end, card_label, season_label):
         "seasons": ranked(seasons, seasons.total(), season_label),
         "goals": ranked(goals, goals.total(), limit=2) if goals.total() else [],
         "goalTeams": goal_teams,
+        "goalTypes": ranked(goal_types, goal_types.total(),
+                            lambda key: GOAL_TYPES.get(int(key), "미분류"), limit=6)
+        if goal_types.total() else [],
     }
 
 

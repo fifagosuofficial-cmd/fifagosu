@@ -324,16 +324,18 @@ export async function onRequest({request,env,waitUntil}){
    if(p==="admin/kakao/callback"){
      requireAdmin();
      const state=u.searchParams.get("state"),code=u.searchParams.get("code");
-     const headers={"Set-Cookie":cookie("fg_kakao_state","",0),"Referrer-Policy":"no-referrer"};
-     if(!state||!/^[a-f0-9]{64}$/.test(state)||await sha(state+reqToken)!==getCookie(request,"fg_kakao_state")||!code||code.length>2048){
-       return redirect("/admin/?kakao=failed",headers);
-     }
+     const result=reason=>redirect("/admin/?kakao="+reason,{"Referrer-Policy":"no-referrer"});
+     if(!state||!/^[a-f0-9]{64}$/.test(state))return result("state");
      try{
+       const pending=await first("DELETE FROM kakao_oauth_states WHERE id=? AND expires>? RETURNING id",await sha(state+reqToken),now());
+       if(!pending)return result("state");
+       if(u.searchParams.get("error")==="access_denied")return result("permission");
+       if(!code||code.length>2048)return result("authorization");
        await openKakao(db);
        await connectKakao(db,env,code);
-       return redirect("/admin/?kakao=connected",headers);
-     }catch{
-       return redirect("/admin/?kakao=failed",headers);
+       return result("connected");
+     }catch(e){
+       return result(e instanceof KakaoError?e.reason:"service");
      }
    }
    if(p==="admin/traffic"){requireAdmin();return json(await trafficSummary(db,u))}
@@ -363,7 +365,10 @@ export async function onRequest({request,env,waitUntil}){
    requireAdmin();
    const state=random();
    const url=kakaoConsent(env,state);
-   return json({url},200,{"Set-Cookie":cookie("fg_kakao_state",await sha(state+reqToken),600)});
+   await db.prepare("CREATE TABLE IF NOT EXISTS kakao_oauth_states(id TEXT PRIMARY KEY,expires INTEGER NOT NULL)").run();
+   const t=now();
+   await db.batch([q("DELETE FROM kakao_oauth_states WHERE expires<=?",t),q("INSERT INTO kakao_oauth_states(id,expires) VALUES(?,?)",await sha(state+reqToken),t+600)]);
+   return json({url});
  }
  if(p==="admin/kakao/settings"){
    requireAdmin();

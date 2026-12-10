@@ -313,7 +313,17 @@ if(screen==="admin"){
  $("fcAdminTabs").onclick=act(async e=>{const b=e.target.closest("[data-tab]");if(b)await selectAdmin(b.dataset.tab)});
  $("fcAdminRefresh").onclick=act(loadAdmin);
  const kakaoResult=query.get("kakao");
- if(kakaoResult==="connected"||kakaoResult==="failed"){
+ const kakaoResultText={
+   connected:"카카오 계정을 연결했습니다.",
+   permission:"카카오톡 메시지 전송에 동의해 주세요.",
+   state:"카카오 연결 요청이 만료됐거나 요청한 브라우저와 다릅니다. 다시 연결해 주세요.",
+   authorization:"카카오 인증이 완료되지 않았습니다. 다시 연결해 주세요.",
+   token:"카카오 토큰을 발급받지 못했습니다.",
+   service:"카카오 연결을 저장하지 못했습니다. 잠시 후 다시 시도해 주세요."
+ };
+ const kakaoMessage=Object.hasOwn(kakaoResultText,kakaoResult)?kakaoResultText[kakaoResult]:
+   /^KOE[0-9]{3}$/.test(kakaoResult||"")?"카카오 토큰 발급 오류 ("+kakaoResult+").":"";
+ if(kakaoMessage){
    adminTab="kakao";
    query.delete("kakao");
    history.replaceState(null,"",location.pathname+(query.size?"?"+query:""));
@@ -338,7 +348,7 @@ if(screen==="admin"){
      status("카카오톡 테스트 메시지를 발송했습니다.");
    }finally{kakaoBusy=b.disabled=false}
  }));
- if(kakaoResult)status(kakaoResult==="connected"?"카카오 계정을 연결했습니다.":"카카오 계정을 연결하지 못했습니다. 다시 시도해 주세요.",kakaoResult!=="connected");
+ if(kakaoMessage)status(kakaoMessage,kakaoResult!=="connected");
  $("fcAdminBody").addEventListener("submit",delegated("form[data-contact-id]",async e=>{if(socialSaving)return;const f=e.target.closest("form[data-contact-id]"),v=form(f);socialSaving=true;const b=f.querySelector("button[type=submit]");b.disabled=true;try{await post("admin/contact",{id:Number(f.dataset.contactId),status:v.status,reply:v.reply||""});status("처리 상태를 저장했습니다.");await loadAdminFeedback()}finally{socialSaving=false;b.disabled=false}}));
  $("fcAdminBody").onclick=delegated("[data-feedback-tab],[data-feedback-refresh],[data-chat-moderate],[data-report-action],[data-ops-range],[data-traffic-range],[data-jump],[data-admin]",async e=>{const feedback=e.target.closest("[data-feedback-tab]");if(feedback&&Object.hasOwn(feedbackStates,feedback.dataset.feedbackTab)){feedbackTab=feedback.dataset.feedbackTab;renderAdmin();return}if(e.target.closest("[data-feedback-refresh]")){await loadAdmin();return}const chat=e.target.closest("[data-chat-moderate]");if(chat){if(chat.disabled)return;chat.disabled=true;try{await post("admin/live-chat",{id:chat.dataset.chatLegacy==="true"?Number(chat.dataset.chatModerate):chat.dataset.chatModerate,hidden:chat.dataset.chatHidden==="true"});await loadAdminFeedback()}finally{chat.disabled=false}return}const report=e.target.closest("[data-report-action]");if(report){await reportAction(report.dataset.reportAction);return}const ops=e.target.closest("[data-ops-range]");if(ops){opsRange=Number(ops.dataset.opsRange);await loadOps();return}const range=e.target.closest("[data-traffic-range]");if(range){trafficRange=Number(range.dataset.trafficRange);await loadTraffic();return}const jump=e.target.closest("[data-jump]");if(jump&&Object.hasOwn(adminLabels,jump.dataset.jump)){await selectAdmin(jump.dataset.jump);return}const b=e.target.closest("[data-admin]");if(!b)return;const [type,id,flag]=b.dataset.admin.split(":");if(type==="member-detail"){await showMember(id);return}if(type==="points"){if(adminPointBusy)return;const raw=prompt("지급은 양수, 차감은 음수로 입력하세요. (예: 100 또는 -50)");if(raw===null)return;const amount=Number(raw);if(!Number.isSafeInteger(amount)||amount===0||Math.abs(amount)>100000)throw Error("1~100,000 범위의 정수를 입력하세요.");const reason=prompt("포인트 조정 사유 (개인정보 입력 금지)");if(!reason?.trim()||!confirm((amount>0?"지급 ":"차감 ")+Math.abs(amount)+" 포인트를 적용할까요?"))return;const key=JSON.stringify({id,amount,reason});if(!adminPointRequest||adminPointRequest.key!==key)adminPointRequest={key,id:crypto.randomUUID()};adminPointBusy=true;try{await post("admin/points",{id,amount,reason,request_id:adminPointRequest.id});adminPointRequest=null;await loadAdmin()}finally{adminPointBusy=false}return}const reason=prompt(type==="feedback"?"회원에게 전달할 답변":"처리 사유");if(!reason)return;if(type==="member-sessions"&&!confirm("이 회원의 모든 로그인 세션을 종료할까요?"))return;await post("admin/"+type,{id:type.startsWith("member")?id:Number(id),reason,hidden:flag==="1",suspended:flag==="1"});await loadAdmin()});
 }

@@ -7,9 +7,10 @@ const menus = {home:"홈",diag:"진단",market:"시세",trade:"거래",squad:"�
 const sources = {direct:"직접",fmkorea:"FM코리아",inven:"인벤",naver:"네이버",google:"구글",dcinside:"디시",youtube:"유튜브",daum:"다음",instagram:"인스타",other:"기타"};
 
 export class KakaoError extends Error {
-  constructor(message, status = 502) {
+  constructor(message, status = 502, reason = "service") {
     super(message);
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -62,7 +63,11 @@ async function tokenRequest(env, params) {
   } catch {
     throw new KakaoError("카카오 토큰 서버에 연결할 수 없습니다.");
   }
-  if (!response.ok) throw new KakaoError("카카오 토큰을 발급받지 못했습니다. 관리자에서 연결 상태를 확인해 주세요.");
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    const code = /^KOE[0-9]{3}$/.test(failure?.error_code || "") ? failure.error_code : "token";
+    throw new KakaoError("카카오 토큰 발급에 실패했습니다 (" + code + ").",502,code);
+  }
   const data = await response.json();
   if (typeof data.access_token !== "string" || !data.access_token) throw new KakaoError("카카오 토큰 응답이 올바르지 않습니다.");
   return data;
@@ -84,6 +89,9 @@ export async function connectKakao(db, env, code) {
   requireConfig(env);
   await locked(db, async () => {
     const data = await tokenRequest(env,{grant_type:"authorization_code",redirect_uri:CALLBACK,code});
+    if (!data.scope?.split(/\s+/).includes("talk_message")) {
+      throw new KakaoError("카카오톡 메시지 전송에 동의해 주세요.",403,"permission");
+    }
     await storeToken(db,env,data.refresh_token);
   });
 }

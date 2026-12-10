@@ -193,7 +193,7 @@ function kakaoView(){
  if(!kakaoData)return '<p class="fc-note">카카오톡 설정을 불러오는 중입니다.</p>';
  const {configured,connected,settings,lastDay}=kakaoData;
  return '<section class="fc-dash-card"><p>'+(!configured?"Cloudflare의 카카오 연동 설정이 필요합니다.":connected?"카카오 계정 연결됨":"카카오 계정을 연결해 주세요.")+'</p>'+
-  '<p>매일 오전 9시(KST)에 전일 보고서를 나와의 채팅으로 보냅니다.</p>'+
+  '<p>매일 오전 8시(KST)에 전일 보고서를 나와의 채팅으로 보냅니다.</p>'+
   (lastDay?'<p>마지막으로 보낸 보고서 기준일 '+esc(lastDay)+'</p>':'')+
   '<form id="fcKakaoSettings">'+Object.entries(kakaoFields).map(([key,label])=>'<div><label><input type="checkbox" name="'+key+'" '+(settings[key]?"checked":"")+' '+(!connected||!configured?"disabled":"")+'> '+esc(label)+'</label></div>').join("")+
   '<button type="submit" '+(!connected||!configured?"disabled":"")+'>저장</button></form>'+

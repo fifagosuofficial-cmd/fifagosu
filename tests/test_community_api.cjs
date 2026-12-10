@@ -558,8 +558,8 @@ test("Kakao report compares complete KST days, rotates encrypted refresh tokens,
  add.run(day+1,"today","event4");
 
  assert.equal((await deliverKakao(db,env)).status,"sent");
- assert.match(messages[0],/고유 방문자 2명 · 전전일 대비 \+1 \(\+100%\)/);
- assert.match(messages[0],/PV 3 · 전전일 대비 \+2/);
+ assert.match(messages[0],/고유 방문자 2명\n조회수\(PV\) 3회/);
+ assert.match(messages[0],/전전일 대비\n방문 ▲1 \(100%\) · 조회 ▲2 \(200%\)/);
  assert.match(messages[0],/유입 직접 2/);
  assert.match(messages[0],/인기 메뉴 홈 3/);
  assert.equal((await deliverKakao(db,env)).status,"already_sent");

@@ -136,10 +136,12 @@ async function send(db, env, sealed, text) {
 
 const date = day => new Date(day*DAY*1000).toISOString().slice(0,10);
 const fmt = n => new Intl.NumberFormat("ko-KR").format(n);
-const diff = (current, previous) => {
+const diff = (current, previous, compact) => {
   const change = current - previous;
-  const signed = n => (n > 0 ? "+" : "") + fmt(n);
-  return signed(change) + (previous ? " (" + signed(Math.round(change/previous*100)) + "%)" : "");
+  if (!change) return "—";
+  const arrow = change > 0 ? "▲" : "▼";
+  const percent = previous ? Math.abs(Math.round(change/previous*100)) : null;
+  return arrow + fmt(Math.abs(change)) + (!compact && percent ? " (" + percent + "%)" : "");
 };
 
 const events = "(SELECT visitor,page,source,kind FROM traffic_events WHERE day=? UNION ALL SELECT visitor,page,source,type='page' AS kind FROM traffic_events_v2 WHERE day=?)";
@@ -166,16 +168,29 @@ async function report(db, day, settings) {
     throw new KakaoError("D1 운영 통계 조회에 실패했습니다.",503);
   }
   if (result.length !== statements.length || result.some(r=>!r.success || !Array.isArray(r.results))) throw new KakaoError("D1 운영 통계 조회에 실패했습니다.",503);
-  const parts = ["피파고수 " + date(day) + " 운영 보고"];
-  if (settings.daily) {
-    const [[current],[previous],entries,pages] = result.splice(0,4).map(x=>x.results);
-    const rank = (rows, labels) => rows.map(x=>(labels[x.label] || "기타")+" "+fmt(x.n)).join(", ") || "기록 없음";
-    parts.push("고유 방문자 "+fmt(current.visitors)+"명 · 전전일 대비 "+diff(current.visitors,previous.visitors),
-      "PV "+fmt(current.views)+" · 전전일 대비 "+diff(current.views,previous.views),
-      "유입 "+rank(entries,sources),"인기 메뉴 "+rank(pages,menus));
+  const traffic = settings.daily ? result.splice(0,4).map(x=>x.results) : null;
+  const counts = optional.map(([,label],i)=>label+" "+fmt(result[i].results[0].n)+"건");
+  const title = "📊 피파고수 일일 보고 · " + date(day).slice(5).replace("-","/");
+  function format(compact) {
+    const parts = [title];
+    if (traffic) {
+      const [[current],[previous],entries,pages] = traffic;
+      const rank = (rows, labels) => rows.slice(0,compact?1:2)
+        .map(x=>(labels[x.label] || "기타")+" "+fmt(x.n)).join(" · ") || "기록 없음";
+      parts.push("고유 방문자 "+fmt(current.visitors)+"명",
+        "조회수(PV) "+fmt(current.views)+"회",
+        "",
+        "전전일 대비",
+        "방문 "+diff(current.visitors,previous.visitors,compact)+" · 조회 "+diff(current.views,previous.views,compact),
+        "",
+        "유입 "+rank(entries,sources),
+        "인기 메뉴 "+rank(pages,menus));
+    }
+    if (counts.length) parts.push("",...(compact?[counts.join(" · ")]:counts));
+    return parts.join("\n");
   }
-  optional.forEach(([,label],i)=>parts.push(label+" "+fmt(result[i].results[0].n)));
-  return parts.join("\n");
+  const message = format(false);
+  return message.length <= 200 ? message : format(true);
 }
 
 export async function deliverKakao(db, env, test = false) {

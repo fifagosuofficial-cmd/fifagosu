@@ -131,7 +131,7 @@
         meter.setAttribute('aria-label', meter.title);
         item.append(meter);
       }
-      item.append(tag('span', day.day.slice(-2) + '일'));
+      item.append(tag('span', day.day.slice(-2)));
       bars.append(item);
     }
     figure.append(bars, tag('figcaption', values.some(n => n !== null) ? '일별 · 0–' + scale + metric.unit : '일별 표본 부족', 'attack-scale'));
@@ -222,8 +222,13 @@
 
   function renderMode() {
     const {current, prior, updated} = data.modes[activeMode];
+    const dateLabel = value => value.slice(5).replace('-', '.');
+    const windowLabel = current.start.slice(0, 4) === current.end.slice(0, 4)
+      ? dateLabel(current.start) + ' ~ ' + dateLabel(current.end) : period(current);
+    const dateFact = fact('집계 기간 · KST', windowLabel);
+    dateFact.title = period(current);
     facts.replaceChildren(
-      fact('집계 기간 · KST', period(current)),
+      dateFact,
       fact('경기 표본 / 선발 확인', fmt(current.matches) + '경기 / ' + fmt(current.lineups) + '팀'),
       fact('최근 경기 수집', time(updated)),
     );

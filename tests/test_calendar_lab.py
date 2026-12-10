@@ -1,0 +1,87 @@
+
+import datetime as dt
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "crawler"))
+from event_calendar import collect, detail_dates, official_url, parse_list
+from meta_lab import build_payload, compact_match, save_samples
+from meta_rank import parse_rank
+
+
+EVENT = """
+<div class="content event"><div class="list_wrap"><div class="tr">
+<a href="https://events.fconline.nexon.com/example?utm_source=list">
+<span class="subject"><span class="txt">스쿼드 챌린지</span>새 글</span>
+<span class="date">2026-12-26 ~ 2027-01-06</span>
+</a></div></div></div>
+"""
+DETAIL = '''<meta name="description" content="이벤트 기간 2026.12.26(토) ~ 1.2(토) 23:59 | 보상 수령 기간 ~ 1.6(수) 23:59">'''
+
+
+def test_official_event_and_year_boundary():
+    row, = parse_list(EVENT)
+    assert row["title"] == "스쿼드 챌린지"
+    assert row["type"] == "play"
+    assert row["url"].endswith("/example")
+    assert detail_dates(DETAIL, row) == {
+        "end": "2027-01-02", "endTime": "23:59", "reward": "2027-01-06", "rewardTime": "23:59",
+    }
+    assert detail_dates('<meta name="description" content="보상은 1.6 지급">', row) == {}
+    assert official_url("https://nexon.com.attacker.example/demo") is None
+
+
+def test_calendar_refresh_keeps_verified_dates():
+    class HTTP:
+        def get(self, url):
+            if "list" in url:
+                return EVENT
+            if self.failed:
+                raise TimeoutError()
+            return DETAIL
+
+    http = HTTP()
+    http.failed = False
+    first = collect(http, {}, dt.datetime(2026, 12, 27))
+    http.failed = True
+    latest = collect(http, first, dt.datetime(2026, 12, 30))
+    assert latest["items"][0]["reward"] == "2027-01-06"
+    assert latest["items"][0]["end"] == "2027-01-02"
+
+
+def test_match_unique_kst_windows_and_missing_fields(tmp_path):
+    def side(result):
+        return {"matchDetail": {"matchEndType": 0, "matchResult": result},
+                "player": [{"spPosition": p, "spId": 100000000 + p}
+                           for p in (0, 3, 4, 6, 7, 9, 11, 17, 18, 19, 25)],
+                "shoot": {"goalInPenalty": 1, "goalOutPenalty": 0}}
+
+    match = {"matchId": "raw-id", "matchDate": "2026-12-08T17:00:00", "matchType": 50,
+             "matchInfo": [side("승"), side("패")]}
+    match["matchInfo"][1]["shoot"] = {}
+    key, row = compact_match(match, "50")
+    assert row["day"] == "2026-12-09"
+    assert compact_match(match, "52") is None
+    assert "raw-id" not in key
+    for _ in range(2):
+        save_samples(tmp_path, {key: row}, now=dt.datetime(2026, 12, 10))
+    data = build_payload(tmp_path, dt.date(2026, 12, 10))
+    current = data["modes"]["50"]["current"]
+    assert current["matches"] == 1
+    assert current["formations"] == [{"label": "4-2-3-1", "value": 2, "total": 2, "wins": 1}]
+    assert current["goalTeams"] == 1
+    assert data["modes"]["52"]["current"]["matches"] == 0
+
+
+def test_rank_snapshot_counts_reported_colors_only():
+    html = """
+    <div class="datacenter_rank_list"><div class="tbody"><div class="tr">
+    <span class="rank_coach"><span class="name">구단주</span></span>
+    <span class="team_color"><span class="inner">아스널 <small>(11명)</small></span></span>
+    <span class="td formation">4-2-3-1</span></div></div></div>
+    <p>2026-12-10 09:00:00 기준</p>
+    """
+    result, seeds = parse_rank(html)
+    assert result["at"] == "2026-12-10T09:00:00+09:00"
+    assert result["teams"] == [{"label": "아스널", "value": 1, "total": 1}]
+    assert seeds == ["구단주"]

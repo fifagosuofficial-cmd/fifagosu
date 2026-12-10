@@ -38,6 +38,7 @@ jobs:
         run: |
           pip install -q -r crawler/requirements.txt
           python crawler/news.py
+          PYTHONPATH=crawler python -c 'import news; news.refresh_calendar()' || echo 'Keeping previous event calendar snapshot'
 
       - name: Generate diagnosis lookup data
         run: |
@@ -46,24 +47,19 @@ jobs:
       - name: Save updated data branch
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          tmp=$(mktemp -d)
-          cp -r data "$tmp/"
-          cd "$tmp"
-          git init -q -b data
-          git config user.name "fifagosu-bot"
-          git config user.email "fifagosu-bot@users.noreply.github.com"
-          git add data
-          git commit -qm "news $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+        run: bash tools/save_data_snapshot.sh news
 
       - name: Build site
         run: |
+          git fetch -q --depth=1 origin main
+          git checkout -q FETCH_HEAD -- site functions fun crawler
+          git fetch -q --depth=1 origin +refs/heads/data:refs/remotes/origin/data
+          git checkout -q origin/data -- data
           pip install -q -r site/requirements.txt
           python site/build.py --data data --out dist
           cp -r functions dist/
           cp -r data dist/
-          rm -f dist/data/weekly-samples.json
+          rm -f dist/data/weekly-samples.json dist/data/meta-lab-samples.json
           rm -rf dist/data/weekly
           rm -f dist/data/state.json
 

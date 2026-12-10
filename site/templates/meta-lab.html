@@ -1,0 +1,26 @@
+
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="/assets/css/research.css?v={{ ver }}">{% endblock %}
+{% block content %}
+<main class="research lab" id="meta-lab">
+  <header class="research-title lab-title">
+    <div><h1>META LAB <span>메타 연구소</span></h1><p>FC온라인 경기 표본으로 보는 전술과 선수 기용</p></div>
+    <div class="research-switch" id="lab-mode" role="group" aria-label="경기 모드">
+      <button type="button" data-mode="50" aria-pressed="true">공식경기 1대1</button>
+      <button type="button" data-mode="52" aria-pressed="false">감독모드</button>
+    </div>
+  </header>
+  <div class="lab-facts" id="lab-facts" aria-live="polite"></div>
+  <div class="lab-grid" id="lab-charts"></div>
+  <details class="research-notes">
+    <summary>데이터 출처 및 집계 방법</summary>
+    <p>데이터센터 상위 랭커와 수집 시작 계정의 최근 경기 및 상대 경기에서 정상 종료된 경기를 중복 제거합니다. 상위권에 치우친 표본으로 전체 이용자 추세와 차이가 있을 수 있습니다.</p>
+    <p>경기 포메이션은 기록된 11개 포지션을 수비·수비형 미드필드·미드필드·공격형 미드필드·공격 라인으로 묶어 추정합니다. 카드와 시즌 비중은 확인된 선발 슬롯 기준입니다. 비교 기간은 완료된 KST 날짜만 포함합니다.</p>
+    <p>팀컬러는 공식 데이터센터 상위 20명의 최근 사용 스쿼드 중 팀컬러가 표시된 구단주 기준입니다. 이 표본은 경기 상세 표본과 집계 단위가 다릅니다.</p>
+    <p><a href="https://openapi.nexon.com/ko/game/fconline/?id=3" target="_blank" rel="noopener noreferrer">넥슨 Open API 경기 상세 ↗</a> · <a href="https://fconline.nexon.com/datacenter/rank" target="_blank" rel="noopener noreferrer">FC온라인 데이터센터 랭킹 ↗</a></p>
+  </details>
+  <noscript>통계 차트를 보려면 JavaScript를 켜 주세요.</noscript>
+  <script type="application/json" id="lab-data">{{ lab_data | tojson }}</script>
+</main>
+{% endblock %}
+{% block scripts %}<script defer src="/assets/js/meta-lab.js?v={{ ver }}"></script>{% endblock %}

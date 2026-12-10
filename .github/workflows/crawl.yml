@@ -71,17 +71,26 @@ jobs:
         if: github.event_name != 'push' || (github.ref_name == 'main' && contains(github.event.head_commit.message, '[repair-dr]'))
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/save_data_snapshot.sh crawl
+
+      - name: Initialize calendar and META LAB for first deployment
+        if: github.event_name == 'push' && github.ref_name == 'main' && env.CF_TOKEN != ''
+        continue-on-error: true
+        timeout-minutes: 7
+        env:
+          RATING_SEEDS: ${{ vars.RATING_SEEDS }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          [ -d data ] || { echo "저장할 데이터 없음"; exit 0; }
-          tmp=$(mktemp -d)
-          cp -r data "$tmp/"
-          cd "$tmp"
-          git init -q -b data
-          git config user.name "fifagosu-bot"
-          git config user.email "fifagosu-bot@users.noreply.github.com"
-          git add data
-          git commit -qm "data $(date -u +%Y-%m-%dT%H:%MZ)"
-          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data
+          if [ -f data/news/calendar.json ] && [ -f data/meta-lab-samples.json ]; then exit 0; fi
+          if [ ! -f data/news/calendar.json ]; then
+            pip install -q -r crawler/requirements.txt
+            PYTHONPATH=crawler python -c 'import news; news.refresh_calendar()' || true
+          fi
+          if [ ! -f data/meta-lab-samples.json ]; then
+            pip install -q -r crawler/requirements.txt
+            python crawler/rating.py --lab-only --max-details 200
+          fi
+          bash tools/save_data_snapshot.sh bootstrap
 
       - name: 배포 폴더 만들기
         if: env.CF_TOKEN != ''
@@ -89,8 +98,12 @@ jobs:
           # 긴 수집 중에 사이트 코드가 바뀌었을 수 있으니, 수집 실행은 최신 사이트 코드로 빌드해요.
           if [ "${{ github.event_name }}" != "push" ]; then
             if git fetch -q --depth=1 origin "${{ github.ref_name }}"; then
-              for p in site functions fun crawler/fg_index.py; do git checkout -q FETCH_HEAD -- "$p" 2>/dev/null || true; done
+              for p in site functions fun crawler/fg_index.py crawler/meta_lab.py crawler/event_calendar.py; do git checkout -q FETCH_HEAD -- "$p" 2>/dev/null || true; done
             fi
+          fi
+          if [ "${{ github.event_name }}" != "push" ]; then
+            git fetch -q --depth=1 origin +refs/heads/data:refs/remotes/origin/data
+            git checkout -q origin/data -- data/news
           fi
           # 새 진단 기능에 필요한 정적 데이터는 배포할 때도 생성해요. 외부 API 호출 없음.
           if [ "${{ github.event_name }}" = "push" ]; then
@@ -110,7 +123,7 @@ jobs:
           cp -r functions dist/
           if [ -d data ]; then
             cp -r data dist/
-            rm -f dist/data/state.json dist/data/weekly-samples.json
+            rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json
             rm -rf dist/data/weekly
           fi
 

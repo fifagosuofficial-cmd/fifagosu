@@ -23,8 +23,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <link rel="stylesheet" href="{{ root }}assets/css/main.css?v={{ ver }}">
+{% if active is not defined or active not in ('events','meta-lab') %}
 <link rel="stylesheet" href="/assets/css/gosunyang.css?v={{ ver }}">
 <script src="/assets/js/gosunyang.js?v={{ ver }}"></script>
+{% endif %}
 <link rel="stylesheet" href="{{ root }}assets/css/welcome.css?v={{ ver }}">
 <link rel="stylesheet" href="{{ root }}assets/css/social.css?v={{ ver }}">
 <script>window.FG_SITE_URL={{ SITE_URL|tojson }};window.FG_LIVE=/^https?:$/.test(location.protocol)&&!/(^|\.)(claude\.ai|claudeusercontent\.com|claude\.site)$/.test(location.hostname);window.FG_AD_CONFIG={{ cfg.get('ads', {})|tojson }};</script>
@@ -93,7 +95,7 @@ header.top>.row{max-width:1240px!important;min-height:82px;padding:12px 16px;ali
   .top .fg-nav-shell nav.menu>a:is(.nav-diag-feature,.nav-fun)::after{transition:none!important}
 }
 </style>
-</head><body data-view="{{ view or '' }}"{% if (view or '') in ('home','sim','trade','diag','cards','calc','guide','squad','board','mypage','admin') or (active is defined and active in ('news','press','patch','sim')) %} class="page-wide"{% endif %}>
+</head><body data-view="{{ view or '' }}"{% if (view or '') in ('home','sim','trade','diag','cards','calc','guide','squad','board','mypage','admin') or (active is defined and active in ('news','press','patch','sim','events','meta-lab')) %} class="page-wide"{% endif %}>
 <header class="top">
   <div class="row"><a class="logo" href="{{ SITE_URL }}/" aria-label="피파고수 홈"><span class="fg-brand-picture"><img class="fg-brand-light" src="{{ root }}site/brand/logo-v2-light.svg" width="180" height="59" alt="피파고수"><img class="fg-brand-dark" src="{{ root }}site/brand/logo-v2-dark.svg" width="180" height="59" alt="피파고수"></span></a><div class="fg-portal-search">{% block header_search %}<a href="/diag">구단주 검색 <span aria-hidden="true">⌕</span></a>{% endblock %}</div><div class="fg-account-group"><span class="fg-welcome" hidden><img class="fg-welcome-rank" width="32" height="32" alt=""><span class="fg-welcome-copy"><span class="fg-welcome-message"><b class="fg-welcome-name"></b>님 환영합니다.</span> <span class="fg-welcome-xp"></span></span></span><button type="button" class="fg-install fg-install-top" hidden aria-label="피파고수 앱 설치"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M12 6v9m-3-3 3 3 3-3"/></svg>앱 설치</button><a class="fg-account-icon" href="/mypage/" aria-label="로그인 또는 마이페이지" title="로그인 또는 마이페이지"{% if view=='mypage' %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2.2a7.5 7.5 0 0 1 15 0V21z"/></svg><span class="fg-account-text">로그인 · 마이페이지</span></a></div></div>
 <div class="fg-nav-shell">
@@ -101,6 +103,8 @@ header.top>.row{max-width:1240px!important;min-height:82px;padding:12px 16px;ali
   <nav class="menu" aria-label="메뉴">
     <a href="/">홈</a>
     <a href="/news/"{% if active is defined and active in ('news','press','patch') %} aria-current="page"{% endif %}>소식</a>
+    <a href="/events/"{% if active is defined and active == 'events' %} aria-current="page"{% endif %}>이벤트 캘린더</a>
+    <a href="/meta-lab/"{% if active is defined and active == 'meta-lab' %} aria-current="page"{% endif %}>메타 연구소</a>
     <a class="core nav-diag-feature" href="/diag"><svg class="fg-diag-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14M6 13l4-5 3 3 4-6"/><path d="M14 5h3v3"/></svg><span>전적 진단</span><span class="fg-diag-bubble" aria-hidden="true">내 약점 찾기!</span></a>
     <a href="/trade/">선수 거래소</a>
     <a href="/squad/"{% if view=='squad' %} aria-current="page"{% endif %}>AI 스쿼드</a>

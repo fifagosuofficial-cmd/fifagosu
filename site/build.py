@@ -30,6 +30,8 @@ sys.path.insert(0, str(ROOT / "crawler"))
 from market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves  # noqa: E402
 from news_classify import clean_news_items  # noqa: E402
 from asset_market import market_shards  # noqa: E402
+from event_calendar import category as calendar_category, official_url as official_event_url  # noqa: E402
+from meta_lab import build_payload as build_lab_payload  # noqa: E402
 from fg_index import build_index  # noqa: E402
 
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
@@ -60,6 +62,10 @@ GUIDE_PAGES = [
     ("market", "FC온라인 급여·이적시장 — 급여 상한·판매 수수료 구조", "FC온라인 급여가 무엇이고 어떻게 맞추는지, 이적시장 거래와 판매 수수료가 어떻게 계산되는지 설명해요."),
 ]
 PAGES = [
+    ("events/index.html", "events.html", "/events/", "FC온라인 이벤트 캘린더 | 피파고수",
+     "넥슨 공식 이벤트 참여 기간과 보상 수령 마감을 월간 달력으로 확인하세요.", True),
+    ("meta-lab/index.html", "meta-lab.html", "/meta-lab/", "FC온라인 META LAB 메타 연구소 | 피파고수",
+     "실제 FC온라인 경기 표본과 공식 데이터센터로 보는 포메이션, 팀컬러, 선수 사용률.", True),
     ("board/index.html", "community.html", "/board/", "FC온라인 게시판 | 피파고수", "스쿼드 평가, 선수 후기, 자유게시판", True),
     ("mypage/index.html", "community.html", "/mypage/", "마이페이지 | 피파고수", "회원 전용 개인 보관함", False),
     ("admin/index.html", "community.html", "/admin/", "관리자 | 피파고수", "운영 관리", False),
@@ -690,11 +696,24 @@ def main(argv=None):
             render(f"news/{x['id']}.html", "post.html", f"/news/{x['id']}", f"{x['title']} | 피파고수 {'뉴스' if press else '소식'}",
                    desc, x["kind"] == "official", root="../", post=post, active="press" if press else "news",
                    board_url="press/" if press else "news/", board_name="뉴스 게시판" if press else "소식 게시판")
+    calendar = _load(data_dir / "news" / "calendar.json")
+    if not calendar:
+        # Older snapshots only contain bounded participation dates.
+        previous = _load(data_dir / "news" / "events.json") or {}
+        calendar = {"updated": previous.get("updated"), "items": [
+            {**row, "type": calendar_category(row["title"], row["url"])}
+            for row in previous.get("items", []) if official_event_url(row["url"])
+        ]}
     for fname, tpl, path, title, desc, in_map in PAGES:
+        extra = {}
+        if path == "/events/":
+            extra["calendar_data"] = calendar
+        elif path == "/meta-lab/":
+            extra["lab_data"] = build_lab_payload(data_dir, dt.date.fromisoformat(today))
         render(fname, tpl, path, title, desc, in_map, root="/" if fname == "404.html" else ("../" if "/" in fname else ""),
-               active=fname.split("/")[0] if fname.startswith(("news/", "press/", "patch/")) else "",
+               active=fname.split("/")[0] if fname.startswith(("news/", "press/", "patch/", "events/", "meta-lab/")) else "",
                view=fname.split("/")[0] if fname in ("squad/index.html","board/index.html","mypage/index.html","admin/index.html") else "",
-               bkind="press" if fname.startswith("press/") else "official")
+               bkind="press" if fname.startswith("press/") else "official", **extra)
     market_shards(data_dir, out / "data" / "assets-market")
     if (out / "fun" / "index.html").exists():
         sitemap.append(site_url + "/fun/")

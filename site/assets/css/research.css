@@ -1,0 +1,82 @@
+
+.research{--panel:var(--surface,#fff);--ink:var(--fg,#142720);--tone:var(--muted,#52645b);--line:var(--border,#d4dfd9);--accent:#087b53;--wash:#e5f3eb;--reward:#6c44a1;--reward-wash:#f1e8fb;color:var(--ink);max-width:1240px;margin:0 auto 30px;font-size:14px}
+.research *{box-sizing:border-box}
+.research h1,.research h2,.research p{margin:0}
+.research h1{font-weight:700;font-size:clamp(26px,4vw,40px);letter-spacing:-.04em;line-height:1.12}
+.research h2{font-size:17px;line-height:1.25}
+.research-title{padding:clamp(16px,3vw,32px);border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--panel);border-radius:10px}
+.research-title p{color:var(--tone);margin-top:7px}
+.research-controls,.research-switch,.calendar-navigation,.agenda-heading,.calendar-legend{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.research-controls{justify-content:space-between;margin:12px 0}
+.research-controls label{display:flex;align-items:center;gap:6px}
+.research button,.research select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:34px}
+.research button{cursor:pointer}
+.research button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.research button:focus-visible,.research select:focus-visible,.research a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.research button[hidden]{display:none}
+.research-panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0;padding:clamp(10px,2vw,20px)}
+.calendar-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+.calendar-navigation{margin-bottom:9px}
+.calendar-navigation h2{font-variant-numeric:tabular-nums}
+#month-today{margin-left:auto}
+.calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.calendar-weekday{text-align:center;padding:4px 0;color:var(--tone);font-weight:600;font-size:12px}
+.research .calendar-day{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px;gap:2px;min-height:43px;font-variant-numeric:tabular-nums}
+.research .calendar-day[aria-current=date]{border:2px solid var(--accent);font-weight:700}
+.calendar-marks{display:flex;gap:2px;min-height:14px;justify-content:center}
+.calendar-mark{display:grid;place-items:center;background:var(--wash);color:#064830;border-radius:4px;min-width:14px;padding:0 2px;font:700 10px/14px system-ui}
+.calendar-mark.reward{background:var(--reward-wash);color:#532282}
+.calendar-legend{margin-top:10px!important;color:var(--tone);font-size:12px;gap:13px}
+.calendar-legend i{display:inline-block;width:8px;height:8px;background:var(--accent);border-radius:50%}
+.calendar-legend span:last-child i{background:var(--reward)}
+.calendar-agenda{max-height:470px;overflow:auto}
+.agenda-heading{justify-content:space-between}
+.research-muted{font-size:12px;color:var(--tone);line-height:1.5}
+.calendar-agenda ul,.lab-bars{list-style:none;padding:0;margin:8px 0 0}
+.agenda-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;padding:9px 0;border-top:1px solid var(--line)}
+.agenda-item a{grid-column:1/-1;grid-row:2;color:var(--ink);font-weight:650;text-decoration:none;overflow-wrap:anywhere}
+.agenda-item a:hover{text-decoration:underline}
+.agenda-type{color:var(--accent);font-size:12px;font-weight:650}
+.agenda-item.reward .agenda-type{color:var(--reward)}
+.agenda-period{color:var(--tone);font:500 11px/1.5 'IBM Plex Mono',monospace}
+.research-notes{margin-top:12px;padding:10px 12px;line-height:1.6;color:var(--tone);font-size:12px}
+.research-notes a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+.research-notes p+p,.research-notes summary+p{margin-top:5px}
+.lab{--panel:#112620;--ink:#f4fbf6;--tone:#b0c9bd;--line:#355249;--accent:#80e5ae;background:#0c1d18;border-radius:12px;padding:clamp(8px,2vw,20px)}
+.lab-title{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.lab h1{font-family:'IBM Plex Mono',monospace;letter-spacing:-.05em}
+.lab h1 span{font:650 .48em 'IBM Plex Sans KR',sans-serif;letter-spacing:0;color:var(--tone)}
+.lab button[aria-pressed=true]{color:#082317}
+.lab-facts,.lab-grid{display:grid;gap:9px;margin-top:10px}
+.lab-facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.lab-fact{padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.lab-fact span,.lab-fact strong{display:block;overflow-wrap:anywhere}
+.lab-fact span{color:var(--tone);font-size:12px}
+.lab-fact strong{color:var(--accent);font:600 13px/1.45 'IBM Plex Mono','IBM Plex Sans KR',monospace;margin-top:3px}
+.lab-panel .research-muted{margin-top:4px}
+.lab-empty{border-top:1px solid var(--line);margin-top:12px!important;padding:14px 0;color:var(--tone);font-size:13px}
+.lab-bars li{padding:7px 0;border-top:1px solid var(--line)}
+.lab-bar-heading{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lab-bar-heading span{overflow-wrap:anywhere}
+.lab-bar-heading strong,.lab-bars small{font:500 11px/1.4 'IBM Plex Mono','IBM Plex Sans KR',monospace;color:var(--tone);white-space:nowrap}
+.lab-bar-heading strong{color:#e6f9ec}
+.lab-meter{display:block;width:100%;height:7px;margin:4px 0;appearance:none;background:none}
+.lab-meter::-webkit-meter-bar{background:#223b32;border:0;border-radius:1px}
+.lab-meter::-webkit-meter-optimum-value{background:#80e5ae}
+.lab-meter::-moz-meter-bar{background:#80e5ae}
+.lab-meter.previous::-webkit-meter-optimum-value{background:#99abbf}
+.lab-meter.previous::-moz-meter-bar{background:#99abbf}
+@media(max-width:640px){
+  .calendar-layout,.lab-grid{grid-template-columns:minmax(0,1fr)}
+  .calendar-agenda{max-height:none}
+  .research-controls{gap:6px;margin:8px 0}
+  .research-switch{gap:4px}
+  .research button,.research select{padding-inline:8px}
+  .lab-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab-fact:first-child{grid-column:1/-1}
+}
+@media(max-height:480px) and (orientation:landscape){
+  .research .calendar-day{min-height:34px}
+  .calendar-agenda{max-height:320px}
+}

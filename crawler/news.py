@@ -27,6 +27,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from urllib.parse import urljoin
 
+import event_calendar
 import requests
 from bs4 import BeautifulSoup
 from news_classify import GAME_PATTERN, VERSION, classify_article, classify_league, clean_news_items
@@ -255,6 +256,13 @@ def merge(old, new, limit=KEEP):
         by[x["id"]] = {**by.get(x["id"], {}), **x}
     items = sorted(by.values(), key=lambda x: x.get("date") or "", reverse=True)
     return items[:limit] if limit is not None else items
+
+
+def refresh_calendar(data=DATA, http=None):
+    path = Path(data) / "news" / "calendar.json"
+    calendar = event_calendar.collect(http or Http(), load(path, {}))
+    save(path, calendar)
+    log(f"이벤트 캘린더 {len(calendar['items'])}건")
 
 
 def run(data=DATA, http=None):

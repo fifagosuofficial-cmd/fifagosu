@@ -1,0 +1,39 @@
+
+#!/usr/bin/env bash
+# Overlay each collector's own output onto the current snapshot.
+set -euo pipefail
+kind=$1
+source_dir=$PWD/data
+temp=$(mktemp -d)
+trap 'rm -rf "$temp"' EXIT
+remote="https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git"
+
+for attempt in 1 2 3; do
+  cd "$GITHUB_WORKSPACE"
+  previous=$(git ls-remote --heads origin data | cut -f1)
+  if [[ -n "$previous" ]]; then
+    git fetch -q --depth=1 origin "$previous"
+  fi
+  mkdir "$temp/$attempt"
+  cd "$temp/$attempt"
+  git init -qb data
+  git config user.name fifagosu-bot
+  git config user.email fifagosu-bot@users.noreply.github.com
+  if [[ "$kind" == "news" && -n "$previous" ]]; then
+    git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x
+    mkdir -p data/news data/diag
+    cp -r "$source_dir/news/." data/news/
+    cp -r "$source_dir/diag/." data/diag/
+  else
+    cp -r "$source_dir" data
+    if [[ -n "$previous" ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$previous:data/news"; then
+      git -C "$GITHUB_WORKSPACE" archive "$previous" data/news | tar -x
+    fi
+  fi
+  git add data
+  git commit -qm "$kind $(date -u +%Y-%m-%dT%H:%MZ)"
+  if git push -q --force-with-lease="refs/heads/data:$previous" "$remote" data; then
+    exit 0
+  fi
+done
+exit 1

@@ -24,6 +24,9 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import heapq
+
+from meta_lab import compact_match, save_samples
+from meta_rank import fetch_rank
 import json
 import os
 import sys
@@ -272,7 +275,7 @@ def champion_cards(d):
     return cards
 
 
-def collect(api, mt, seeds, cap):
+def collect(api, mt, seeds, cap, meta_samples=None):
     """경기 종류 하나에 대해 눈덩이 표본 수집 → (Agg, 통계)"""
     agg = Agg()
     heap, queued, visited, seen = [], set(), set(), set()
@@ -308,6 +311,9 @@ def collect(api, mt, seeds, cap):
             if not mid or mid in seen:
                 continue
             seen.add(mid)
+            if meta_samples is not None and (sample := compact_match(d, mt)):
+                key, row = sample
+                meta_samples[key] = row
             if mt == "50":
                 cards = champion_cards(d)
                 if cards:
@@ -360,7 +366,7 @@ def save_ranker_usage(data, fresh_matches, today=None):
     return cards
 
 
-def run(api, seeds, data=DATA, out_name="rating.json", save=True):
+def run(api, seeds, data=DATA, out_name="rating.json", save=True, live_rank=False, lab_only=False):
     data = Path(data)
     path = data / out_name
     try:
@@ -370,10 +376,18 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True):
     out = {"updated": dt.datetime.now(KST).isoformat(timespec="seconds"), "src": {"users": 0, "matches": 0}}
     per = max(1, api.max_details // len(MATCH_TYPES))
     changed = False
+    meta_samples, snapshots = {}, {}
     ranker_matches = {}
     for mt in MATCH_TYPES:
+        ranked_seeds = []
+        if live_rank:
+            try:
+                snapshots[mt], ranked_seeds = fetch_rank(mt)
+            except Exception as e:
+                log(f"{mt} 공식 랭킹 조회 실패: {type(e).__name__}")
+        mode_seeds = list(dict.fromkeys([*seeds, *ranked_seeds]))
         try:
-            agg, st = collect(api, mt, seeds, per)
+            agg, st = collect(api, mt, mode_seeds, per, meta_samples)
         except Exception as e:  # noqa: BLE001 — 한 종류가 실패해도 다른 종류·이전 값은 지켜요
             log(f"{mt} 수집 실패:", e.__class__.__name__, str(e)[:160])
             agg, st = None, {"users": 0, "matches": 0, "used": 0, "ranker_matches": {}}
@@ -391,6 +405,10 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True):
         out["src"]["users"] += st["users"]
         out["src"]["matches"] += st["matches"]
     out["src"]["calls"] = api.calls
+    if save:
+        save_samples(data, meta_samples, snapshots=snapshots)
+    if lab_only:
+        return None
     if save:
         cards = save_ranker_usage(data, ranker_matches)
         if cards:
@@ -459,6 +477,7 @@ def main(argv=None):
     ap.add_argument("--max-details", type=int, default=MAX_DETAILS)
     ap.add_argument("--delay", type=float, default=DELAY)
     ap.add_argument("--dry-run", action="store_true", help="모의 응답으로 흐름만 확인(저장 안 함)")
+    ap.add_argument("--lab-only", action="store_true", help="META LAB 표본만 저장")
     a = ap.parse_args(argv)
     seeds = SEEDS + a.seed + [s.strip() for s in os.environ.get("RATING_SEEDS", "").split(",") if s.strip()]
     seeds = list(dict.fromkeys(seeds))
@@ -469,7 +488,9 @@ def main(argv=None):
         return 0
     api = Api(a.api, delay=a.delay, max_details=a.max_details)
     try:
-        run(api, seeds, a.data)
+        run(api, seeds, a.data, live_rank=True, lab_only=a.lab_only)
+        if a.lab_only:
+            return 0
     except Exception as e:  # noqa: BLE001 — 평점 기준은 없어도 사이트가 동작(이전 파일 유지)
         log("실패(이전 파일 유지):", e.__class__.__name__, str(e)[:200])
     try:

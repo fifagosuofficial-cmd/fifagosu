@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "crawler"))
 from event_calendar import collect, detail_dates, official_url, parse_list
-from meta_lab import build_payload, compact_match, save_samples
+from meta_lab import build_payload, compact_match, save_samples, trait_totals
 from meta_rank import parse_rank
 from meta_traits import normalize
 
@@ -106,3 +106,13 @@ def test_trait_rank_retains_source_counts_and_empty_grades():
                         "TraitList_8": [row, {**row, "ratio": 1.5}], "TraitList_11": []})
     assert result["grades"]["8"] == [{"label": "낮은 슛", "count": 214, "ratio": 0.2561, "description": ""}]
     assert result["grades"]["11"] == []
+
+def test_trait_totals_add_counts_with_matching_labels_without_adding_ratios():
+    raw = {"ST": {"updated": "2026-12-10T10:00:00+09:00", "grades": {
+        "5": [{"label": "근거리 슛 향상", "count": 100, "ratio": .9}],
+        "8": [{"label": "크로스 포쳐", "count": 211, "ratio": .3}],
+        "11": [{"label": "근거리  슛 향상", "count": 150, "ratio": .2}],
+    }}}
+    assert trait_totals(raw)["ST"]["rows"] == [
+        {"label": "근거리 슛 향상", "count": 250}, {"label": "크로스 포쳐", "count": 211},
+    ]

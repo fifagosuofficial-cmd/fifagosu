@@ -146,6 +146,25 @@ def summarize(matches, start, end):
     }
 
 
+def trait_totals(positions):
+    """Combine only frequencies in the published slot rankings."""
+    combined = {}
+    for position, snapshot in positions.items():
+        totals = Counter()
+        for rows in snapshot.get("grades", {}).values():
+            for row in rows:
+                label = " ".join(row["label"].split())
+                count = row.get("count")
+                if label and type(count) is int and count > 0:
+                    totals[label] += count
+        combined[position] = {"updated": snapshot.get("updated"), "rows": [
+            {"label": name, "count": count} for name, count in sorted(
+                totals.items(), key=lambda item: (-item[1], item[0])
+            )[:5]
+        ]}
+    return combined
+
+
 def build_payload(data, today):
     raw = read(data / "meta-lab-samples.json", {})
     # Fully completed KST days. Compare equal-length windows and omit patch day.
@@ -155,7 +174,7 @@ def build_payload(data, today):
     patch = next((row for row in read(data / "news/patch.json", {}).get("items", [])
                   if row.get("date") and str(today - dt.timedelta(days=21)) <= row["date"] < str(today)
                   and "UPDATE" in row.get("title", "").upper()), None)
-    result = {"minimum": MIN_MATCHES, "modes": {}, "traits": raw.get("traits", {})}
+    result = {"minimum": MIN_MATCHES, "modes": {}, "traits": trait_totals(raw.get("traits", {}))}
     for mode in MODES:
         matches = [row for row in raw.get("matches", {}).values() if row["mode"] == mode]
         current = summarize(matches, start, end)

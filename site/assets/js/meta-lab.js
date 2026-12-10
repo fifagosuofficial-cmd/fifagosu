@@ -145,45 +145,46 @@
 
   function renderAttack(current, prior) {
     const cross = tag('article', '', 'research-panel attack-card cross');
-    cross.append(tag('h3', '크로스'), tag('p', '시도·성공 데이터 미제공', 'attack-unavailable'));
+    const crossNote = tag('p', '최근 경기 기록에 마지막 패스 유형 없음 · ', 'attack-unavailable');
+    const source = tag('a', '과거 공식 통계 ↗');
+    source.href = 'https://fconline.nexon.com/news/play/view?n4ArticleSN=26';
+    source.target = '_blank';
+    source.rel = 'noopener noreferrer';
+    crossNote.append(source);
+    cross.append(tag('h3', '크로스'), crossNote);
     attackTrends.replaceChildren(...attackMetrics.map(metric => attackChart(metric, current, prior)), cross);
   }
 
   const position = document.getElementById('trait-position');
-  const grades = document.getElementById('trait-grade');
   const traitChart = document.getElementById('trait-chart');
-  let grade = '8';
 
   function renderTraits() {
     const group = data.traits[position.value];
-    const rows = group?.grades[grade] || [];
+    const rows = group?.rows || [];
     const info = '1대1 공식경기 · 슈퍼챔피언스~월드클래스3';
-    document.getElementById('trait-source').textContent = group ? info + ' · ' + time(group.updated) : info;
+    document.getElementById('trait-source').textContent = group?.updated ? info + ' · ' + time(group.updated) : info;
     if (!rows.length) {
-      traitChart.replaceChildren(tag('p', '이 포지션과 강화 단계의 공개 통계가 없습니다.', 'lab-empty'));
+      traitChart.replaceChildren(tag('p', '이 포지션의 공개 통계가 없습니다.', 'lab-empty'));
       return;
     }
     const list = tag('ol', '', 'lab-bars trait-bars');
+    const highest = rows[0].count;
     for (const [index, row] of rows.entries()) {
       const item = tag('li');
       const header = tag('div', '', 'lab-bar-heading');
-      header.append(tag('span', (index + 1) + '. ' + row.label), tag('strong', rate(row.ratio, 1)));
-      item.append(header, bar(row.ratio, 1, row.label));
-      if (Number.isInteger(row.count)) item.append(tag('small', fmt(row.count) + '회'));
+      const count = fmt(row.count) + '회';
+      header.append(tag('span', (index + 1) + '. ' + row.label), tag('strong', count));
+      const meter = tag('meter', '', 'lab-meter');
+      meter.max = highest;
+      meter.value = row.count;
+      meter.setAttribute('aria-label', row.label + ' 공개 횟수 ' + count);
+      item.append(header, meter);
       list.append(item);
     }
     traitChart.replaceChildren(list);
   }
 
   position.addEventListener('change', renderTraits);
-  grades.addEventListener('click', ({target}) => {
-    if (!target.dataset.grade) return;
-    grade = target.dataset.grade;
-    for (const button of grades.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button === target));
-    }
-    renderTraits();
-  });
 
   const detailButtons = document.getElementById('lab-detail');
   let activeMode = '50';

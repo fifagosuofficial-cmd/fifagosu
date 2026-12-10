@@ -122,6 +122,7 @@
   border-top:1px solid var(--line);margin-top:6px;padding-top:5px;color:var(--tone);font-size:11px;
 }
 .attack-secondary strong {color:var(--ink);font-variant-numeric:tabular-nums}
+.attack-unavailable a {color:var(--accent);text-underline-offset:2px}
 .attack-unavailable {color:var(--tone);font-size:12px;line-height:1.5;text-align:right}
 .trait-controls {display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
 .trait-controls label {display:flex;gap:8px;align-items:center;font-size:13px}
@@ -130,7 +131,8 @@
 .trait-bars li:first-child {grid-column:1/-1}
 .trait-bars li:first-child .lab-bar-heading {font-size:16px;font-weight:700}
 .trait-bars li:first-child .lab-bar-heading strong {font-size:16px;color:var(--accent)}
-#trait-source {margin-top:7px}
+#trait-method {margin-top:7px}
+#trait-source {margin-top:3px}
 .lab-empty {border-top:1px solid var(--line);margin-top:9px!important;padding:10px 0;color:var(--tone);font-size:13px}
 .lab-panel .research-muted {margin-top:4px}
 .lab-bars li {padding:5px 0;border-top:1px solid var(--line)}

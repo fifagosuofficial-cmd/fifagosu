@@ -66,7 +66,7 @@ async function tokenRequest(env, params) {
   let response;
   try {
     response = await fetch("https://kauth.kakao.com/oauth/token", {
-      method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
+      method:"POST", redirect:"manual", signal:AbortSignal.timeout(10000),
       headers:{"Content-Type":"application/x-www-form-urlencoded;charset=utf-8"},
       body:new URLSearchParams({...params,client_id:env.KAKAO_REST_KEY,client_secret:env.KAKAO_CLIENT_SECRET}).toString()
     });
@@ -124,7 +124,7 @@ async function send(db, env, sealed, text) {
   let response;
   try {
     response = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
-      method:"POST", redirect:"error", signal:AbortSignal.timeout(10000),
+      method:"POST", redirect:"manual", signal:AbortSignal.timeout(10000),
       headers:{Authorization:"Bearer "+token.access_token},
       body:new URLSearchParams({template_object:JSON.stringify({object_type:"text",text,link:{web_url:link,mobile_web_url:link},button_title:"관리자 열기"})})
     });

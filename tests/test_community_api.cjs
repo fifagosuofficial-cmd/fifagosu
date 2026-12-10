@@ -533,7 +533,8 @@ test("Kakao report compares complete KST days, rotates encrypted refresh tokens,
  const {connectKakao,deliverKakao}=await import("../functions/api/community/_kakao-ops.mjs");
  const day=Math.floor((Date.now()/1000+32400)/86400)-1;
  const messages=[],refreshes=[];
- t.mock.method(globalThis,"fetch",async (url,{body})=>{
+ t.mock.method(globalThis,"fetch",async (url,{body,redirect})=>{
+  assert.equal(redirect,"manual");
   if(url==="https://kauth.kakao.com/oauth/token"){
    const params=new URLSearchParams(body);
    if(params.get("grant_type")==="authorization_code")return Response.json({access_token:"access",refresh_token:"refresh-first",scope:"talk_message"});

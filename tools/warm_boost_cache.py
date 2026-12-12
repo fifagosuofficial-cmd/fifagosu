@@ -1,5 +1,8 @@
-"""Warm the existing public verified boost cache, using the production rate gate.
-Only the server verifies official gauge/cost; no inferred quotes are stored here.
+"""Warm the shared current-OVR/grade material cache through production.
+
+One official result is reused by every player with the same current enhanced
+OVR and grade. The production endpoint still verifies the target OVR, gauge,
+and cheapest mixed combination before writing D1.
 """
 import argparse
 import json
@@ -18,20 +21,22 @@ def read_json(path):
     with urllib.request.urlopen(req, timeout=40) as r:
         return json.load(r)
 
-def candidates(pool, checked, tick, limit=4):
-    """Rotate all stages and seven BP bands. Prefer promising unverified cards."""
+def candidates(pool, checked, tick, bonus, limit=4):
+    """Rotate stages/price bands while deduplicating shared OVR conditions."""
     groups = {}
     for row in pool:
         if not isinstance(row, list) or len(row) < 4:
             continue
-        spid, _, _, prices = row[:4]
-        if not isinstance(spid, int) or not 10**7 <= spid < 10**9 or not isinstance(prices, list):
+        spid, _, base_ovr, prices = row[:4]
+        if (not isinstance(spid, int) or not 10**7 <= spid < 10**9
+                or not isinstance(base_ovr, int) or not isinstance(prices, list)):
             continue
         for grade in range(1, min(13, len(prices))):
             buy, up = prices[grade-1:grade+1]
-            if type(buy) is not int or type(up) is not int or not 10**6 <= buy <= CAP or not 0 < up <= CAP:
+            if type(buy) is not int or type(up) is not int or not 0 < buy <= CAP or not 0 < up <= CAP:
                 continue
-            key = (spid, grade)
+            target_ovr = base_ovr + bonus[grade]
+            key = (target_ovr, grade)
             if key in checked:
                 continue
             # Candidate priority only, not verified return. Base price strata are
@@ -44,15 +49,16 @@ def candidates(pool, checked, tick, limit=4):
             score = max(life, min(100, rr*25))
             if margin <= 0 and rr <= 1:
                 continue
-            groups.setdefault((grade,band),[]).append((score,spid,grade))
+            groups.setdefault((grade,band),[]).append((score,spid,grade,target_ovr))
     keys=[(g,b) for b in range(7) for g in range(1,13)]
     start=(tick*limit)%len(keys)
     out=[]
     for i in range(len(keys)):
         bucket=groups.get(keys[(start+i)%len(keys)])
         if bucket:
-            _,spid,g=max(bucket)
-            out.append((spid,g))
+            _,spid,g,target_ovr=max(bucket)
+            if (target_ovr, g) not in {(x[2], x[1]) for x in out}:
+                out.append((spid,g,target_ovr))
         if len(out)>=limit:
             break
     return out
@@ -63,18 +69,21 @@ def main():
     args=p.parse_args()
     limit=max(1,min(4,args.limit))
     pool=read_json("/data/market/pool.json").get("items",[])
+    bonus=read_json("/data/rules/grade_bonus.json").get("bonus",[])
+    if len(bonus) < 14 or not all(type(x) is int for x in bonus[:14]):
+        raise RuntimeError("Grade bonus data unavailable")
     cache=read_json("/api/boost?cached=1&coverage=1")
     if "checked" not in cache:
         raise RuntimeError("Production coverage endpoint not ready; skip warmup")
-    checked={(x["spid"],x["grade"]) for x in cache["checked"]}
+    checked={(x["targetOvr"],x["grade"]) for x in cache["checked"]}
     tick=int(datetime.now(timezone.utc).timestamp()//600)
-    work=candidates(pool,checked,tick,limit)
+    work=candidates(pool,checked,tick,bonus,limit)
     print(f"Fresh checked: {len(checked)}, selected: {len(work)}",flush=True)
-    for i,(spid,g) in enumerate(work):
+    for i,(spid,g,target_ovr) in enumerate(work):
         if i: time.sleep(8)
         try:
-            data=read_json(f"/api/boost?spid={spid}&grade={g}")
-            print(f"{spid}:{g}: {'verified' if data.get('plan') else data.get('reason','unconfirmed')}",flush=True)
+            data=read_json(f"/api/boost?spid={spid}&grade={g}&ovr={target_ovr}")
+            print(f"OVR {target_ovr}:{g}: {'calculated' if data.get('plan') else data.get('reason','unconfirmed')}",flush=True)
         except urllib.error.HTTPError as exc:
             print(f"Stopped on HTTP {exc.code}; production gate respected",flush=True)
             break

@@ -1489,6 +1489,7 @@ function openCard(id){
   cardData(id).then(d=>{if(pmCard&&pmCard.id===id){pmData=d;renderCard()}});
   if(LIVE)loadPlayerRelations(id).then(items=>{if(pmCard&&pmCard.id===id){pmRelationList=items;pmRelationLoading=false;pmRelationFailed=false;renderCard()}}).catch(()=>{if(pmCard&&pmCard.id===id){pmRelationList=[];pmRelationLoading=false;pmRelationFailed=true;renderCard()}});
 }
+window.FGOpenCard=(id,grade=1)=>{openCard(Number(id));const g=Number(grade);if(Number.isInteger(g)&&g>=1&&g<=MAX_GRADE){pmGrade=g;renderCard()}};
 function renderCard(){
   const c=pmCard, g=pmGrade, b=GRADE_BONUS[g]||0, d=pmData, L=d&&d.l, D=d&&d.d;
   const name=c.name||(D&&D.name)||(L&&L.name)||'';

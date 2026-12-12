@@ -1,26 +1,4 @@
 const test=require("node:test"),assert=require("node:assert/strict");
-const {create}=require("../site/assets/js/material-engine.js");
-const data={items:[[1000001,"target",1,110,1],[1000002,"A",1,110,8],[1000003,"B",5,112,12],[1000004,"C",1,115,29],[1000005,"D",1,120,50]]};
-const rules={schema:1,verified:true,source:"https://fconline.nexon.com/DataCenter/PlayerGrow",fullPoints:10000,rows:[{grade:1,targetOvr:110,materials:[[110,2200],[112,3900],[115,7000],[120,10000]]},{grade:5,targetOvr:116,materials:[[110,1000],[112,2000],[115,3500],[120,5000]]}]};
-test("finds minimum mixed cost within five cards and excludes same player",()=>{
- const x=create(data,rules),p=x.solve(110,1,0,1);
- assert.equal(p.cost,32);assert.equal(p.cards.length,3);
- assert.ok(p.cards.every(c=>c.pid!==1));
- assert.ok(p.cards.reduce((s,c)=>s+c.points,0)>=10000);
- assert.equal(x.solve(110,5,6,1).cost,60);
-});
-test("does not invent missing rules or round near-full up",()=>{
- assert.equal(create(data,{...rules,verified:false}).solve(110,1,0,1),null);
- assert.equal(create(data,rules).solve(110,2,1,1),null);
- assert.equal(create(data,{...rules,rows:[{grade:1,targetOvr:110,materials:[[110,1999]]}]}).solve(110,1,0,1),null);
-});
-test("five-card price proxy is explicitly unverified, grade-aware and excludes target",()=>{
- const x=create(data,null),p=x.estimate(110,1,0,1);
- assert.equal(p.cost,40);assert.equal(p.cards.length,5);assert.equal(p.gauge,null);assert.equal(p.estimated,true);
- assert.equal(x.estimate(110,5,2,1).cost,60);
- assert.equal(x.estimate(130,1,0,1),null);
- assert.equal(x.solve(110,1,0,1),null);
-});
 
 test("official simulation no longer falls back to five-card price proxy",()=>{
  const fs=require("node:fs"),path=require("node:path");
@@ -33,13 +11,38 @@ const boostSource=require("node:fs").readFileSync(require("node:path").join(__di
 const boost=()=>import("data:text/javascript;base64,"+Buffer.from(boostSource).toString("base64"));
 test("official OVR quotes optimize and verify actual gauge instead of extrapolating",async()=>{
  const {quoteRows,cheapestFull,fetchOfficialPlan}=await boost();
- const raw=[{ovr:121,stretc:"20.44",monthly_average_price:15805},{ovr:124,stretc:"50.00",monthly_average_price:49510},{ovr:127,stretc:"100.00",monthly_average_price:116245},{ovr:130,stretc:"100.00",monthly_average_price:0}];
+ const candidate={min_price:15000,sp_id:101004000,season:"ICON",playername:"데니스 베르캄프",sp_grade:1};
+ const raw=[{ovr:121,stretc:"20.44",monthly_average_price:15805,daily_trade_info:[candidate]},{ovr:124,stretc:"50.00",monthly_average_price:49510},{ovr:127,stretc:"100.00",monthly_average_price:116245},{ovr:130,stretc:"100.00",monthly_average_price:0}];
+ const init={PlayerList:[{spid:100004000,n1strong:1,overallrating:121,playername:"데니스 베르캄프",sesaon:"ICON TM"}]};
  assert.equal(quoteRows(raw).length,3);
  const plan=cheapestFull(quoteRows(raw));assert.equal(plan.cost,79025);assert.equal(plan.cards.length,5);
- let calls=[];const result=await fetchOfficialPlan(100004000,1,async (endpoint,fields)=>{calls.push([endpoint,fields]);return endpoint==="RecommendOVRList"?raw:{strBoostPer:"100"}},async()=>{});
- assert.equal(result.plan.cost,79025);assert.equal(result.plan.gauge,100);assert.equal(calls[1][1].strCalinfo,",121,121,121,121,121,");
- const fail=await fetchOfficialPlan(100004000,1,async endpoint=>endpoint==="RecommendOVRList"?raw:{strBoostPer:"99.99"},async()=>{});
+ let calls=[];const result=await fetchOfficialPlan(100004000,1,async (endpoint,fields)=>{calls.push([endpoint,fields]);return endpoint==="PlayerGrowInit"?init:endpoint==="RecommendOVRList"?raw:{strBoostPer:"100"}},async()=>{});
+ assert.equal(result.targetOvr,121);assert.equal(result.plan.cost,79025);assert.equal(result.plan.gauge,100);assert.equal(calls[2][1].strCalinfo,",121,121,121,121,121,");
+ assert.equal(result.plan.cards[0].name,"데니스 베르캄프");assert.equal(result.plan.cards[0].marketPrice,15000);
+ const fail=await fetchOfficialPlan(100004000,1,async endpoint=>endpoint==="PlayerGrowInit"?init:endpoint==="RecommendOVRList"?raw:{strBoostPer:"99.99"},async()=>{});
  assert.equal(fail.plan,null);
+});
+
+test("optimizer considers mixed OVRs, fewer than five cards and rejects partial gauge",async()=>{
+ const {cheapestFull}=await boost();
+ const mixed=cheapestFull([
+  {ovr:130,points:2000,price:100},
+  {ovr:131,points:3000,price:130},
+  {ovr:132,points:4000,price:190}
+ ]);
+ assert.equal(mixed.cost,450);
+ assert.deepEqual(mixed.cards.map(x=>x.ovr).sort(),[131,131,132]);
+ assert.equal(mixed.cards.length,3);
+ assert.equal(cheapestFull([{ovr:130,points:1999,price:1}]),null);
+});
+
+test("high OVR prices retain the full official value instead of collapsing to millions",async()=>{
+ const {quoteRows,cheapestFull}=await boost();
+ const rows=quoteRows([{ovr:148,stretc:"20",monthly_average_price:61622222222}]);
+ const plan=cheapestFull(rows);
+ assert.equal(rows[0].price,61622222222);
+ assert.equal(plan.cost,308111111110);
+ assert.equal(plan.cards.length,5);
 });
 
 test("efficiency ranking subtracts verified cost and recomputes return, profit and budget",()=>{
@@ -55,17 +58,17 @@ test("efficiency ranking subtracts verified cost and recomputes return, profit a
  const other={...r,id:2,buy:90,inv:90,p:.5,rr:1.4,win:200},expensive={...r,id:3,buy:1000,inv:1000,p:.01,rr:5,win:1000};
  assert.equal(ctx.effCandidateOrder([{...r,inv:100,p:.1},other,expensive],"win")[0].id,2);
  assert.equal(ctx.effCandidateOrder([r,other,expensive],"top")[0].id,3);
- assert.ok(s.includes("await loadOfficial(r.g,r.id)"));
+ assert.ok(s.includes("await loadOfficial(r.g,r.id,r.ovr)"));
  assert.ok(!s.includes("if($('effMat').checked&&!MATERIALS?.ready)"));
 });
 
-test("efficiency defaults to verified costs with two rankings and bounded concurrent lookups",()=>{
+test("efficiency defaults to shared official costs with two rankings and bounded concurrent lookups",()=>{
  const fs=require("node:fs"),path=require("node:path"),s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8");
  assert.match(h,/id="effMat" checked/);assert.match(h,/href="\/sim\/" data-em="win"/);assert.match(h,/href="\/sim\/return\/" data-em="top"/);assert.ok(!h.includes('data-em="budget"'));
- assert.ok(s.includes('EFF_PARALLEL=1'));assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('function effRankPlan(r)'));assert.ok(s.includes('verifiedEngine?.hasRule(r.ovr,r.g'));assert.ok(!s.includes('ctx.candidates.length)effStart(ctx)'));
+ assert.ok(s.includes('EFF_PARALLEL=1'));assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('function effRankPlan(r)'));assert.ok(s.includes('rowPlanKey(r)'));assert.ok(!s.includes('verifiedEngine?.hasRule'));assert.ok(!s.includes('ctx.candidates.length)effStart(ctx)'));
 });
-test("cached boost endpoint returns only verified recent plans and never calls upstream",async()=>{
- const {onRequestGet}=await boost();let min=0;const good={spid:100004000,grade:1,plan:{official:true,gauge:100,cost:5}},bad={...good,plan:{official:true,gauge:99}};
+test("cached boost endpoint returns only full-gauge shared plans and never calls upstream",async()=>{
+ const {onRequestGet}=await boost();let min=0;const good={targetOvr:121,grade:1,generated:100,plan:{official:true,gauge:100,cost:5}},bad={...good,targetOvr:122,plan:{official:true,gauge:99}};
  const db={batch:async()=>[],prepare(sql){return {bind(v){min=v;return {all:async()=>({results:[{body:JSON.stringify(good)},{body:JSON.stringify(bad)},{body:"bad json"}]})}}}}};
  const r=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1"),env:{COMMUNITY_DB:db}});
  assert.equal(r.status,200);assert.deepEqual((await r.json()).items,[good]);assert.ok(min>0);
@@ -75,8 +78,8 @@ test("ranking cards preserve full names, odds and all monetary metrics",()=>{
  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
  const s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8"),css=fs.readFileSync(path.join(__dirname,"../site/assets/css/main.css"),"utf8");
  assert.match(h,/>인생강화 TOP<\/a>/);assert.ok(!h.includes('인생강화 TOP 30'));assert.match(h,/class="sim-note sim-intro">실제 시세로 강화 손익·팩 기댓값을 계산해요/);
- const ctx={bigImg:()=>"",bigBadge:()=>"",H:s=>s,gchip:g=>String(g)};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("function effLifeScore("),s.indexOf("let effCtx=")),ctx);vm.runInContext(s.slice(s.indexOf("function effRow("),s.indexOf("function effRender()")),ctx);
- const r={id:100004000,name:"크리스티아누 호날두",g:12,p:.01,inv:613905129000,mat:7951290325,up:1950000000000,ev:-242208729000,win:556048700000,rr:.61};
+ const ctx={bigImg:()=>"",bigBadge:()=>"",H:s=>s,gchip:g=>String(g),currentOvr:(o,g)=>o+g};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("function effLifeScore("),s.indexOf("let effCtx=")),ctx);vm.runInContext(s.slice(s.indexOf("function effRow("),s.indexOf("function effRender()")),ctx);
+ const r={id:100004000,name:"크리스티아누 호날두",ovr:130,g:12,p:.01,inv:613905129000,mat:7951290325,up:1950000000000,ev:-242208729000,win:556048700000,rr:.61};
  const win=ctx.effRow(r,0,"win"),rr=ctx.effRow(r,0);
  for(const out of [win,rr])for(const label of ["크리스티아누 호날두","성공 확률 1%","총 투자금","재료비","7,951,290,325 BP","성공 시 시세","회수율","성공 시 순이익"])assert.ok(out.includes(label),label);
  for(const out of [win,rr])assert.ok(out.includes('title="7,951,290,325 BP">79억 5,129만</b>'));
@@ -125,12 +128,14 @@ test("life ranking sort respects budget before selecting the top thirty",()=>{
 
 test("official quote absence is a candidate-local result, malformed responses stay errors",async()=>{
  const {fetchOfficialPlan}=await boost();
- const empty=await fetchOfficialPlan(100004000,1,async()=>[],async()=>{});
+ const init={PlayerList:[{spid:100004000,n1strong:1,overallrating:121}]};
+ const call=quotes=>async endpoint=>endpoint==="PlayerGrowInit"?init:quotes;
+ const empty=await fetchOfficialPlan(100004000,1,call([]),async()=>{});
  assert.equal(empty.reason,"no_quotes");assert.equal(empty.plan,null);
- const zero=await fetchOfficialPlan(100004000,1,async()=>[{ovr:121,stretc:"20",monthly_average_price:0}],async()=>{});
+ const zero=await fetchOfficialPlan(100004000,1,call([{ovr:121,stretc:"20",monthly_average_price:0}]),async()=>{});
  assert.equal(zero.reason,"no_quotes");
- await assert.rejects(fetchOfficialPlan(100004000,1,async()=>({error:"blocked"}),async()=>{}),e=>e.code==="quotes_format");
- await assert.rejects(fetchOfficialPlan(100004000,1,async()=>[{error:"blocked"}],async()=>{}),e=>e.code==="quotes_format");
+ await assert.rejects(fetchOfficialPlan(100004000,1,call({error:"blocked"}),async()=>{}),e=>e.code==="quotes_format");
+ await assert.rejects(fetchOfficialPlan(100004000,1,call([{error:"blocked"}]),async()=>{}),e=>e.code==="quotes_format");
 });
 test("ranking skips missing quotes and keeps lookup details below results",()=>{
  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8");
@@ -140,12 +145,4 @@ test("ranking skips missing quotes and keeps lookup details below results",()=>{
 });
 
 
-test("observed quotes are conservative estimates and require matching independent players",()=>{const {observedRules}=require("../site/assets/js/material-engine.js");const quotes=[{spid:1000001,grade:1,materials:[[110,2200],[112,3900]]},{spid:1000002,grade:1,materials:[[110,2200],[112,4000]]}];const rules=observedRules(quotes,[[1000001,"A",110],[1000002,"B",110]],[0,0]);assert.equal(rules.verified,false);assert.deepEqual(rules.rows[0].materials,[[110,2199]]);const plan=create(data,rules).solve(110,1,0,1);assert.equal(plan.estimated,true);assert.equal(plan.gauge,100);assert.equal(create(data,rules).solve(110,1,0,1,40).cost,16);});
-
-
-test("optimizer chooses best expectation across attainable gauge values",()=>{const x=create(data,rules);const p=x.best(110,1,0,1,100);assert.equal(p.cost,32);assert.equal(p.gauge,100);const small=x.best(110,1,0,1,0);assert.equal(small.cost,8);assert.equal(small.gauge,22);});
-
-
-test("historical reference rules stay estimated and exclude unverified higher stages",()=>{const {referenceRules}=require("../site/assets/js/material-engine.js");const model=create(data,referenceRules(data));const p=model.solve(110,4,0,1);assert.ok(p&&p.estimated&&p.gauge===100);assert.equal(model.solve(110,8,0,1),null);});
-
-test("unverified cheap reference plans cannot enter efficiency ranking",()=>{const fs=require("node:fs"),vm=require("node:vm"),s=fs.readFileSync(require("node:path").join(__dirname,"../site/assets/js/sim.js"),"utf8"),ctx={};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("function effWithMaterial("),s.indexOf("function parseEffBudget(")),ctx);const row={ovr:137,g:1,buy:1e12,ret:2e12,netUp:2e12};assert.equal(ctx.effWithMaterial(row,{local:true,estimated:true,reference:true,gauge:100,cost:1999999}),null);assert.equal(ctx.effWithMaterial(row,{local:true,gauge:100,cost:1999999}),null);assert.ok(ctx.effWithMaterial(row,{local:true,estimated:false,gauge:100,cost:1e10}));});
+test("non-official and partial-gauge plans cannot enter efficiency ranking",()=>{const fs=require("node:fs"),vm=require("node:vm"),s=fs.readFileSync(require("node:path").join(__dirname,"../site/assets/js/sim.js"),"utf8"),ctx={};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("function effWithMaterial("),s.indexOf("function parseEffBudget(")),ctx);const row={ovr:137,g:1,buy:1e12,ret:2e12,netUp:2e12};assert.equal(ctx.effWithMaterial(row,{local:true,gauge:100,cost:1999999}),null);assert.equal(ctx.effWithMaterial(row,{official:true,gauge:99.99,cost:1e10}),null);assert.ok(ctx.effWithMaterial(row,{official:true,gauge:100,cost:1e10}));});

@@ -206,13 +206,13 @@
       <div class="eff-steps" id="effSteps" role="group" aria-label="강화 단계"></div>
     </form>
     <div class="eff-opts">
-      <label class="eff-chk"><input type="checkbox" id="effMat" checked> 재료비 포함 <small>(검증된 재료비)</small></label>
+      <label class="eff-chk"><input type="checkbox" id="effMat" checked> 재료비 포함</label>
       <label class="eff-chk">실패하면<select id="effFail"><option value="keep">단계 유지</option><option value="down">1단계 하락 (5강 이상)</option></select></label>
     </div>
     <div class="eff-sortbar" id="effSort"><span>정렬 기준</span><div role="group" aria-label="인생강화 정렬 기준"><button type="button" data-order="score" aria-pressed="true">종합지수 높은 순</button><button type="button" data-order="profit" aria-pressed="false">순이익 높은 순</button></div></div>
     <details class="eff-score-help" id="effScoreHelp"><summary>종합지수 산정 기준 <span>ⓘ</span></summary><p>피파고수 자체 지표(100점): 성공 수익률 50점 + 성공 확률 30점 + 성공 순이익 20점. 수익률과 순이익은 로그 방식으로 환산하며 각각 1,000%와 1,000억 BP에서 만점입니다. 성공 순이익이 양수인 카드만 평가합니다. 높은 점수가 실제 이익을 보장하지 않으며, 성공 확률과 회수율도 확인하세요.</p></details>
     <div id="effLoading" class="fg-result-loading eff-result-loading" role="status" aria-live="polite" hidden><span class="fg-load-spinner" aria-hidden="true"></span><strong>강화효율 계산 중</strong><span id="effLoadingText" class="fg-load-detail">시세를 확인하는 중…</span><progress id="effLoadingProgress" aria-label="공식 재료비 조회 진행 상황"></progress><small id="effLoadingCount"></small></div>
-    <p class="sim-note" id="effCacheNotice">미리 검증된 재료비를 사용해 바로 검색합니다. 미확인 후보는 별도 표시되며 추가 공식 조회는 선택 사항입니다.</p>
+    <p class="sim-note" id="effCacheNotice">같은 현재 OVR과 강화 단계는 최저가 재료 조합을 공유해 빠르게 계산합니다.</p>
     <div class="eff-cols" id="effOut"></div>
     <div class="eff-lookup-footer">
       <details class="eff-lookup-details"><summary>재료비 계산 기준</summary><p class="sim-note" id="effInfo">시세를 불러오는 중…</p></details>
@@ -238,7 +238,7 @@
           <label>시작 강화<select id="smEFrom"></select></label>
           <label>목표 강화<select id="smETo"></select></label>
           <label>실패하면<select id="smEFail"><option value="keep">단계 유지</option><option value="down">1단계 하락 (5강 이상)</option></select></label>
-          <label class="mat-in">재료 카드 1장 가격 (BP)<input type="text" id="smEMat" placeholder="예: 2500000" inputmode="numeric" autocomplete="off"><span class="mat-v" id="smEMatV">재료비 불러오는 중</span></label><div class="mat-in" style="grid-column:1 / -1;min-width:0;display:grid;gap:8px;padding:12px;border:1px solid rgba(128,128,128,.25);border-radius:12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="smEMatAuto" checked style="width:auto;margin:0;accent-color:#00bf70"> 자동 재료비</label><details style="text-align:right;max-width:55%"><summary style="cursor:pointer;list-style:none" aria-label="재료비 기준 안내">ⓘ</summary><small>공식 월평균 거래가 또는 수집 시세 · 최대 5장 · 자체 예상·참고 추정은 실제 검증값 아님 (참고 추정: 과거 공개 자료 기반 1~7강 모델) · 이벤트 미적용</small></details></div><div id="smEMatCombo" class="mat-v" aria-live="polite" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0"></div><div id="smELocalControls" hidden style="width:100%"><label>자체 계산 목표 게이지 <select id="smELocalGauge" style="width:auto;margin-left:6px"><option value="20">20%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100" selected>100%</option></select></label><small id="smELocalHint" hidden aria-live="polite" style="display:block;margin-top:5px;line-height:1.5"></small></div><a href="https://fconline.nexon.com/DataCenter/PlayerGrow" target="_blank" rel="noopener" style="font-size:12px;color:inherit;opacity:.75;text-decoration:none">공식 도우미 ↗</a></div>
+          <label class="mat-in">수동 재료비 (BP)<input type="text" id="smEMat" placeholder="자동 계산을 끌 때만 사용" inputmode="numeric" autocomplete="off"><span class="mat-v" id="smEMatV">재료비 불러오는 중</span></label><div class="mat-in" style="grid-column:1 / -1;min-width:0;display:grid;gap:8px;padding:12px;border:1px solid rgba(128,128,128,.25);border-radius:12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px"><label style="display:flex;align-items:center;gap:8px;margin:0"><input type="checkbox" id="smEMatAuto" checked style="width:auto;margin:0;accent-color:#00bf70"> 자동 재료비</label><small>최대 5장 · 부스트 100% · 이벤트 미적용</small></div><div id="smEMatCombo" class="mat-v" aria-live="polite" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;min-width:0"></div><a href="https://fconline.nexon.com/DataCenter/PlayerGrow" target="_blank" rel="noopener" style="font-size:12px;color:inherit;opacity:.75;text-decoration:none">공식 강화 부스트 도우미 ↗</a></div>
         </div>
         </div>
         <div class="gauge5" id="smEGaugeBox" role="group" aria-label="강화 게이지">
@@ -311,6 +311,12 @@
     <aside class="slot" data-ad-slot="sim-cash-1" aria-label="광고"></aside>
     <p class="sim-note">기대 BP = 확률표의 모든 결과를 '확률 × 실수령 가치'로 더한 값이에요(선수는 위 판매 조건의 수수료를 뺀 시세, BP 카드는 그대로). 상자 안 상자는 끝까지 따라가서 계산하고, 패키지는 구성품을 개수만큼 더해요. 교환권처럼 확률이 없는 구성품은 빼고 계산해서 실제보다 낮게 나올 수 있어요.</p>
   </section>
+
+  <dialog id="materialDialog" class="material-dialog" aria-labelledby="materialDialogTitle">
+    <form method="dialog"><button type="submit" class="material-dialog-close" aria-label="닫기">×</button></form>
+    <h2 id="materialDialogTitle">최저가 재료 조합</h2>
+    <div id="materialDialogBody"></div>
+  </dialog>
 
 </main>
 
@@ -474,7 +480,6 @@
 <script>window.FG_ROUTES={"home":"/","market":"/market/","diag":"/diag","cards":"/cards","guide":"/guide/","sim":"/sim/","trade":"/trade/"};window.FG_TITLES={{ titles }};window.FG_SIM_PAGE={{ sim_tab|default("win")|tojson }};</script>
 <script src="{{ root }}assets/js/diag-tools.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/app.js?v={{ ver }}"></script>
-<script src="{{ root }}assets/js/material-engine.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/sim.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/trade.js?v={{ ver }}"></script>
 {% endblock %}

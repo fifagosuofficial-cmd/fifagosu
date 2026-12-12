@@ -110,14 +110,13 @@ function effCandidateOrder(rows,mode,order='score'){
   if(mode!=='win')return [...rows].sort((a,b)=>b.rr-a.rr);
   return rows.filter(r=>r.win>0).map(r=>({...r,lifeScore:effLifeScore(r)})).sort((a,b)=>(order==='profit'?b.win-a.win||b.lifeScore-a.lifeScore:b.lifeScore-a.lifeScore||b.win-a.win)||a.id-b.id||a.g-b.g);
 }
-let effCtx=null,effTimer=null,effWork=Promise.resolve(),effLastHTML='';
-const EFF_BATCH=4,EFF_PARALLEL=1,EFF_TARGET=30;
+let effCtx=null,effTimer=null,effLastHTML='';
+const EFF_TARGET=30;
 const effMissingQuote=code=>["no_quotes","no_full_combo","not_verified"].includes(code);
-const effLookupBlocked=code=>["request_limit","upstream_cooldown"].includes(code)||/(?:_http_(?:403|429|5\d\d)|_timeout|_network)$/.test(code||"")||["network","cache_init","cache_read","cache_write","request_budget"].includes(code);
 function effActive(ctx){return effCtx===ctx&&$('effMat').checked&&!$('simEff').hidden&&!$('v-sim').hidden}
 // Rankings only use plans calculated and confirmed at 100% by the official helper.
 function effRankPlan(r){
- const p=officialPlans.get(rowPlanKey(r));
+ const p=rankPlans.get(rowPlanKey(r));
  if(p&&(!p.checkedAt||p.checkedAt+86400>Date.now()/1000))return p;
  return null;
 }
@@ -129,30 +128,8 @@ function effMaterialRows(ctx){
 }
 function effStart(ctx,retry=false){
   if(!effActive(ctx)||ctx.running)return;
-  if(retry){clearTimeout(ctx.resume);ctx.resume=null;for(const k of ctx.retry)ctx.attempted.delete(k);ctx.retry.clear();ctx.issue=''}
-  const metricStart=Date.now();ctx.running=true;ctx.done=0;ctx.total=0;ctx.issue='';effPaint(ctx);
-  effWork=effWork.catch(()=>{}).then(async()=>{
-    await loadCachedPlans();
-    if(!effActive(ctx))return;
-    const next=[],seenNext=new Set();
-    for(const r of ctx.candidates){const k=rowPlanKey(r);if(seenNext.has(k)||effRankPlan(r)||ctx.attempted.has(k)||knownUnavailable(k))continue;seenNext.add(k);next.push(r);if(next.length>=EFF_BATCH)break}
-    ctx.total=next.length;effPaint(ctx);
-    for(let i=0;i<next.length&&effActive(ctx);i+=EFF_PARALLEL){
-      if(ctx.issue)break;
-      const delay=Math.max(0,officialNext-Date.now(),officialCooldown-Date.now());if(delay>10000){ctx.issue='공식 조회 제한 · '+Math.ceil(delay/1000)+'초 후 다시 조회 가능';break}if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
-      if(!effActive(ctx))break;
-      await Promise.all(next.slice(i,i+EFF_PARALLEL).map(async r=>{
-        const k=rowPlanKey(r);if(effRankPlan(r))return;
-        ctx.attempted.add(k);
-        const local=effRankPlan(r);if(local&&effWithMaterial(r,local)){ctx.done++;if(effActive(ctx))effPaint(ctx);return}
-        officialNext=Date.now()+8000;
-        const plan=await loadOfficial(r.g,r.id,r.ovr);
-        ctx.done++;
-        if(!plan){const code=officialErrorCodes.get(k);if(!effMissingQuote(code)){ctx.retry.add(k);if(effLookupBlocked(code)){if(officialCooldown<=Date.now())officialCooldown=Date.now()+65000;ctx.issue=officialErrors.get(k)||"공식 조회 일시 제한";}}}
-        if(effActive(ctx))effPaint(ctx);
-      }));
-    }
-  }).catch(()=>{ctx.issue='재료비 조회 실패 · 다시 조회해 주세요.'}).finally(()=>{ctx.running=false;if(effActive(ctx)){effPaint(ctx);window.FGMetric?.('boost_lookup',ctx.issue?'error':effMaterialRows(ctx).length?'ok':'empty',Date.now()-metricStart)}});
+  const metricStart=Date.now();ctx.running=true;ctx.loading=true;ctx.issue='';effPaint(ctx);
+  loadCachedPlans(retry).catch(()=>{ctx.issue='저장된 재료비를 불러오지 못했습니다.'}).finally(()=>{ctx.running=false;ctx.loading=false;if(effActive(ctx)){effPaint(ctx);window.FGMetric?.('boost_lookup',ctx.issue?'error':effMaterialRows(ctx).length?'ok':'empty',Date.now()-metricStart)}});
 }
 function effRow(r,i,kind){
   const win=kind==="win",score=win?effLifeScore(r):0,w=win?score:Math.max(4,Math.min(100,r.rr/2*100));
@@ -179,7 +156,7 @@ function effRender(){
   const key=[effMode,effStep,$('effFail').value,feeRate(),effBudget,effMode==='win'?effSort:'return'].join(':');
   if(!effCtx||effCtx.key!==key){
     const candidates=effCandidateOrder(effRows(),effMode,effSort);
-    effCtx={key,budget:effBudget,candidates,byKey:new Map(candidates.map(r=>[rowPlanKey(r),r])),attempted:new Set(),retry:new Set(),running:false,done:0,issue:'',started:false};
+    effCtx={key,budget:effBudget,candidates,byKey:new Map(candidates.map(r=>[rowPlanKey(r),r])),running:false,loading:false,issue:'',started:false};
   }
   const ctx=effCtx;effPaint(ctx);
   if(!ctx.started){ctx.started=true;window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',0);effStart(ctx)}
@@ -188,29 +165,29 @@ function effPaint(ctx,baseRows){
   $('effScoreHelp').hidden=$('effSort').hidden=effMode!=='win';
   const rows=ctx?effMaterialRows(ctx):effWithinBudget(baseRows,effBudget);
   const fee=(feeRate()*100).toFixed(1).replace(/\.0$/,'');
-  const empty=ctx?(ctx.candidates.length===0?'예산과 강화 단계에 맞는 후보가 없어요.':ctx.running?'공식 재료비를 조회하고 있어요…':ctx.issue?'공식 조회 대기 · 확인된 결과는 유지됩니다.':'예산·조건에 맞는 확인된 재료비 조합이 아직 없어요. 추가 조회를 눌러 주세요.'):'조건에 맞는 카드가 없어요.';
+  const empty=ctx?(ctx.candidates.length===0?'예산과 강화 단계에 맞는 후보가 없어요.':ctx.running?'저장된 재료비를 불러오고 있어요…':ctx.issue?'재료비 조회 오류 · 기존 결과는 유지됩니다.':'해당 조건의 재료 시세를 준비 중입니다.'):'조건에 맞는 카드가 없어요.';
   const win=effMode==='win',top=effCandidateOrder(rows,effMode,effSort).slice(0,30),title=win?'인생강화 TOP':'회수율 TOP 30';
   const pending=[];if(ctx&&top.length<EFF_TARGET)for(const r of ctx.candidates){const k=rowPlanKey(r);if(!effRankPlan(r)&&!knownUnavailable(k))pending.push(r);if(pending.length>=EFF_TARGET-top.length)break}
   const html='<div class="eff-col"><h3>'+title+' <small>'+(win?(effSort==='profit'?'순이익 높은 순':'종합지수 높은 순'):'투자금 대비 회수 비율 순')+(ctx?' · 계산 완료 '+top.length+'건':'')+'</small></h3>'+(top.map((r,i)=>effRow(r,i,win?'win':undefined)).join('')||'<p class="sim-note">'+empty+'</p>')+'</div>'+
-  (pending.length?'<section class="eff-pending"><h3>추가 강화 후보 <small>재료비 미확인 · 순위 제외</small></h3><p class="sim-note">선수 구매비 기준으로 예산에 맞는 후보입니다. 재료비 확인 후에만 총 투자금·성공 순이익·회수율을 확정합니다.</p><div class="eff-pending-list">'+pending.map(r=>'<button type="button" data-pick="'+r.id+'" data-g="'+r.g+'">'+bigImg(r.id)+'<span>'+bigBadge(Math.floor(r.id/1e6))+' <b>'+H(r.name)+'</b><small>'+r.g+' → '+(r.g+1)+'강 · 구매비 '+won(r.buy)+' BP</small></span><em>재료비 확인 필요</em></button>').join('')+'</div></section>':'');
+  (pending.length?'<section class="eff-pending"><h3>추가 강화 후보 <small>재료 시세 준비 중 · 순위 제외</small></h3><p class="sim-note">재료비는 서버에서 미리 계산해 순차 반영합니다. 검색 중에는 FC 온라인 공식 사이트를 호출하지 않습니다.</p><div class="eff-pending-list">'+pending.map(r=>'<button type="button" data-pick="'+r.id+'" data-g="'+r.g+'">'+bigImg(r.id)+'<span>'+bigBadge(Math.floor(r.id/1e6))+' <b>'+H(r.name)+'</b><small>'+r.g+' → '+(r.g+1)+'강 · 구매비 '+won(r.buy)+' BP</small></span><em>재료 시세 준비 중</em></button>').join('')+'</div></section>':'');
   if(html!==effLastHTML){$('effOut').className='eff-cols';$('effOut').innerHTML=html;effLastHTML=html}
   $('effActions').hidden=!ctx;$('effLoading').hidden=!(ctx&&(ctx.running||ctx.loading));
   if(ctx){
-    const remaining=ctx.candidates.some(r=>{const k=rowPlanKey(r);return !effRankPlan(r)&&!ctx.attempted.has(k)&&!knownUnavailable(k)});
-    $('effInfo').textContent='재료비 포함 · FC 온라인 공식 OVR 정상 단가와 100% 부스트 조합 · 표시 '+rows.length.toLocaleString()+' / 후보 '+ctx.candidates.length.toLocaleString()+'건 · 수수료 '+fee+'%'+(Number.isFinite(effBudget)?' · 예산 '+won(effBudget)+' 이하':'');
-    const message=ctx.loading?'저장된 재료비와 시세 확인 중…':ctx.running?'재료비 확인 중 ('+ctx.done+'/'+(ctx.total||EFF_BATCH)+')':ctx.issue?ctx.issue:rows.length?'계산 완료 '+top.length+'건'+(remaining?' · 추가 조회 가능':''):'재료 시세 데이터 부족';
+    const remaining=ctx.candidates.some(r=>{const k=rowPlanKey(r);return !effRankPlan(r)&&!knownUnavailable(k)});
+    $('effInfo').textContent='재료비 포함 · 사전 계산된 FC 온라인 공식 OVR 정상 단가와 100% 부스트 조합 · 표시 '+rows.length.toLocaleString()+' / 후보 '+ctx.candidates.length.toLocaleString()+'건 · 수수료 '+fee+'%'+(Number.isFinite(effBudget)?' · 예산 '+won(effBudget)+' 이하':'');
+    const message=ctx.loading||ctx.running?'저장된 재료비 확인 중…':ctx.issue?ctx.issue:rows.length?'계산 완료 '+top.length+'건'+(remaining?' · 일부 조건 준비 중':''):'재료 시세 준비 중';
     const newest=Math.max(0,...top.map(r=>r.plan?.checkedAt||0));$('effProgress').textContent=ctx.running||ctx.loading?'':message+(newest?' · 공식 확인 '+new Date(newest*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' (최신)':'');
     $('effLoadingText').textContent=message;$('effLoadingCount').textContent='계산 완료 '+top.length+' / 최대 '+EFF_TARGET+'개';
-    if(ctx.loading||!ctx.total)$('effLoadingProgress').removeAttribute('value');else{$('effLoadingProgress').max=ctx.total;$('effLoadingProgress').value=ctx.done}
-    $('effMore').textContent='추가 공식 조회 (선택)';
+    $('effLoadingProgress').removeAttribute('value');
+    $('effMore').textContent='저장 데이터 새로고침';
     $('effMore').disabled=ctx.running||!remaining;
-    $('effRetry').hidden=!ctx.retry.size;$('effRetry').disabled=ctx.running;
+    $('effRetry').hidden=true;$('effRetry').disabled=ctx.running;
   }else $('effInfo').textContent='시세 풀 '+POOL.length.toLocaleString()+'장 · 판매 수수료 '+fee+'% · 재료비 제외 · 줄을 누르면 강화 시뮬로 이어서 해 볼 수 있어요.';
 }
-$('effMore').addEventListener('click',()=>{if(effCtx){effCtx.started=true;effStart(effCtx)}});
+$('effMore').addEventListener('click',()=>{if(effCtx){effCtx.started=true;effStart(effCtx,true)}});
 $('effRetry').addEventListener('click',()=>{if(effCtx){effCtx.started=true;effStart(effCtx,true)}});
-$('effOut').addEventListener('click',e=>{const m=e.target.closest('[data-material]');if(m){e.preventDefault();e.stopPropagation();openMaterialPlan(officialPlans.get(planKey(+m.dataset.material,+m.dataset.materialGrade)));return}const b=e.target.closest('[data-pick]');if(!b)return;if(liveSim()){const q=new URLSearchParams({player:b.dataset.pick,grade:b.dataset.g});location.assign('/sim/enhance/?'+q);return}setTab('enh');pickPlayer(+b.dataset.pick,+b.dataset.g)});
-$('effOut').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-material]')){e.preventDefault();openMaterialPlan(officialPlans.get(planKey(+e.target.dataset.material,+e.target.dataset.materialGrade)))}});
+$('effOut').addEventListener('click',e=>{const m=e.target.closest('[data-material]');if(m){e.preventDefault();e.stopPropagation();const row=m.closest('[data-pick]');void openMaterialFor(+m.dataset.material,+m.dataset.materialGrade,+row?.dataset.pick);return}const b=e.target.closest('[data-pick]');if(!b)return;if(liveSim()){const q=new URLSearchParams({player:b.dataset.pick,grade:b.dataset.g});location.assign('/sim/enhance/?'+q);return}setTab('enh');pickPlayer(+b.dataset.pick,+b.dataset.g)});
+$('effOut').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-material]')){e.preventDefault();const row=e.target.closest('[data-pick]');void openMaterialFor(+e.target.dataset.material,+e.target.dataset.materialGrade,+row?.dataset.pick)}});
 
 /* ================= 강화 시뮬 ================= */
 const fill=(el,from,to,sel)=>{el.innerHTML='';for(let i=from;i<=to;i++)el.add(new Option(i+'강',i,false,i===sel))};
@@ -223,12 +200,13 @@ const baseOvr=()=>{if(!SEL)return 0;const x=typeof ix==='function'&&ix(SEL.c.id)
 const korBP=v=>{v=Math.round(+v||0);if(!v)return '0';const eok=Math.floor(v/1e8),man=Math.floor(v%1e8/1e4),rest=v%1e4,p=[];
   if(eok)p.push(eok.toLocaleString()+'억');if(man)p.push(man.toLocaleString()+'만');if(rest)p.push(rest%1000===0?(rest/1000)+'천':rest.toLocaleString());return p.join(' ')};
 const matPer=()=>Math.max(0,+String($('smEMat').value).replace(/[^\d]/g,'')||0);
-const officialPlans=new Map(),officialPending=new Map(),officialErrors=new Map(),officialErrorCodes=new Map(),officialUnavailable=new Map();
+const rankPlans=new Map(),officialPlans=new Map(),officialPending=new Map(),officialErrors=new Map(),officialUnavailable=new Map();
 const knownUnavailable=k=>(officialUnavailable.get(k)||0)>Date.now();
 const currentOvr=(base,g)=>Number(base)+(GRADE_BONUS[g]||0);
 const planKey=(ovr,g)=>ovr+":"+g;
 const rowPlanKey=r=>planKey(currentOvr(r.ovr,r.g),r.g);
 const validOfficialPlan=plan=>plan?.official&&plan.gauge===100&&Number.isSafeInteger(plan.cost)&&plan.cost>0&&Array.isArray(plan.cards)&&plan.cards.length>0&&plan.cards.length<=5&&plan.cards.every(c=>Number.isSafeInteger(c.ovr)&&Number.isSafeInteger(c.price)&&c.price>0)&&plan.cards.reduce((sum,c)=>sum+c.price,0)===plan.cost;
+const validRankPlan=plan=>plan?.official&&plan.gauge===100&&Number.isSafeInteger(plan.cost)&&plan.cost>0;
 function openMaterialPlan(plan){
  if(!validOfficialPlan(plan))return;
  const dialog=$('materialDialog'),body=$('materialDialogBody'),groups=new Map();
@@ -237,14 +215,18 @@ function openMaterialPlan(plan){
  body.innerHTML='<dl class="material-summary"><div><dt>총 재료비</dt><dd>'+korBP(plan.cost)+' BP</dd></div><div><dt>부스트 게이지</dt><dd>'+plan.gauge.toFixed(2)+'%</dd></div><div><dt>시세 기준 시간</dt><dd>'+H(at)+'</dd></div></dl><div class="material-cards">'+[...groups.values()].map(c=>'<button type="button" class="material-card"'+(c.spid?' data-material-spid="'+c.spid+'" data-material-card-grade="'+c.grade+'"':'')+'><span><b>'+(c.name?H(c.name):'OVR '+c.ovr)+'</b><small>'+(c.season?H(c.season)+' · ':'')+(c.grade?c.grade+'강 · ':'')+'OVR '+c.ovr+' · '+c.count+'장</small></span><em>'+korBP(c.price)+' BP'+(c.count>1?' × '+c.count:'')+'</em></button>').join('')+'</div><p class="sim-note">OVR별 단가는 FC 온라인 공식 도우미의 일일 최저 거래가 월평균입니다. 대표 카드는 공식 최근 저가 거래 후보이며 실제 매물은 달라질 수 있습니다.</p>';
  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
 }
+async function openMaterialFor(targetOvr,g,id){
+ const key=planKey(targetOvr,g),cached=officialPlans.get(key);if(validOfficialPlan(cached)){openMaterialPlan(cached);return}
+ const plan=await loadOfficial(g,id,targetOvr-(GRADE_BONUS[g]||0));if(validOfficialPlan(plan))openMaterialPlan(plan);
+}
 $('materialDialogBody').addEventListener('click',e=>{const b=e.target.closest('[data-material-spid]');if(!b)return;$('materialDialog').close?.();window.FGOpenCard?.(+b.dataset.materialSpid,+b.dataset.materialCardGrade)});
 let cachedPlansP=null,cachedPlansAt=0;
-let officialCooldown=0,officialNext=0;
-function loadCachedPlans(){
+function loadCachedPlans(force=false){
+ if(force){cachedPlansP=null;cachedPlansAt=0}
  if(Date.now()-cachedPlansAt>120000)cachedPlansP=null;
  if(!cachedPlansP){cachedPlansAt=Date.now();cachedPlansP=(async()=>{try{
-  const r=await fetch("/api/boost?cached=1&rules=1",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(5000):undefined});if(!r.ok){cachedPlansP=null;return;}
-  const d=await r.json();for(const item of d.items||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&item.grade>=1&&item.grade<MAX&&validOfficialPlan(item.plan)){const k=planKey(item.targetOvr,item.grade);officialPlans.set(k,{...item.plan,checkedAt:item.generated||null});effPlanRevision++}}
+  const r=await fetch("/api/boost?cached=1&summary=1",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(5000):undefined});if(!r.ok){cachedPlansP=null;return;}
+  const d=await r.json();for(const item of d.items||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&item.grade>=1&&item.grade<MAX&&validRankPlan(item.plan)){const k=planKey(item.targetOvr,item.grade);rankPlans.set(k,{...item.plan,checkedAt:item.generated||null});effPlanRevision++}}
   if(effCtx&&effActive(effCtx))effPaint(effCtx);
  }catch{cachedPlansP=null}})();}return cachedPlansP;
 }
@@ -256,16 +238,16 @@ async function loadOfficial(g,id=SEL?.c.id,base=SEL?.c.id===id?baseOvr():0){
  const key=planKey(targetOvr,g);
  if(officialPlans.has(key)){const p=officialPlans.get(key);if(!p.checkedAt||p.checkedAt+86400>Date.now()/1000)return p;officialPlans.delete(key);effPlanRevision++}
  if(officialPending.has(key))return officialPending.get(key);
- officialErrors.delete(key);officialErrorCodes.delete(key);
+ officialErrors.delete(key);
  const task=(async()=>{try{
-   const r=await timedFetch('/api/boost?spid='+encodeURIComponent(id)+'&grade='+g+'&ovr='+targetOvr,30000,{credentials:'same-origin'});
+   const r=await timedFetch('/api/boost?cacheOnly=1&spid='+encodeURIComponent(id)+'&grade='+g+'&ovr='+targetOvr,5000,{credentials:'same-origin'});
    const d=r.body;
-   if(!r.ok||!d){const e=Error(d?.message||"공식 도우미 연결 오류 ("+r.status+")");e.code=d?.code||"http_"+r.status;if(r.status===429)officialCooldown=Math.max(officialCooldown,Date.now()+1000*Math.max(1,Number(d?.retryAfter)||120));throw e}
+   if(!r.ok||!d){const e=Error(d?.message||"저장된 재료비 조회 오류 ("+r.status+")");e.code=d?.code||"http_"+r.status;throw e}
    const plan=d.plan?{...d.plan,checkedAt:d.generated||null}:null;
    if(!plan&&effMissingQuote(d.reason)){officialUnavailable.set(key,Date.now()+30*60*1000);const e=Error(d.reason==="no_quotes"?"이 선수의 공식 재료 시세가 없습니다.":"공식 데이터에서 풀게이지 조합을 찾지 못했습니다.");e.code=d.reason;throw e}
    if(d.grade!==g||d.targetOvr!==targetOvr||!validOfficialPlan(plan)){const e=Error("현재 OVR과 공식 재료비 응답이 일치하지 않습니다.");e.code="invalid_plan";throw e}
-   officialPlans.set(key,plan);effPlanRevision++;return plan;
- }catch(e){officialErrors.set(key,e.name==='AbortError'?'공식 조회 시간 초과 · 다시 조회해 주세요.':e.message||'공식 시세 조회 실패');officialErrorCodes.set(key,e.name==='AbortError'?'quotes_timeout':e.code||'network');return null}finally{
+   officialPlans.set(key,plan);rankPlans.set(key,plan);effPlanRevision++;return plan;
+ }catch(e){officialErrors.set(key,e.name==='AbortError'?'저장된 재료비 조회 시간 초과 · 다시 확인해 주세요.':e.message||'저장된 재료비 조회 실패');return null}finally{
    officialPending.delete(key);
    if(SEL?.c.id===id&&cur===g){matShow();drawEv();$('smEP').textContent=autoMat()&&!selectedPlan(cur)?"미확인":(pOf(cur)*100).toFixed(pOf(cur)<.1?1:0)+"%"}
  }})();
@@ -280,7 +262,7 @@ async function prepareStages(from,to,down){
  const id=SEL.c.id;
  for(let g=down?Math.min(from,4):from;g<to;g++){
    if(SEL?.c.id!==id||!autoMat())return false;
-   if(!selectedPlan(g)){$('smEMsg').textContent=g+"→"+(g+1)+"강 재료 조합 계산 중…";if(!await loadOfficial(g,id,baseOvr()))return false}
+   if(!selectedPlan(g)){$('smEMsg').textContent=g+"→"+(g+1)+"강 저장 재료비 확인 중…";if(!await loadOfficial(g,id,baseOvr()))return false}
  }
  return true;
 }
@@ -289,7 +271,7 @@ function matShow(){
  const v=matPer(),plan=autoMat()?selectedPlan(cur):null,key=SEL?planKey(currentOvr(baseOvr(),cur),cur):"";
  $('smEMat').disabled=autoMat()||preparing;
  $('smEMatV').textContent=autoMat()?'OVR별 정상 최저 시세':v?korBP(v)+' BP / 장':'재료비 입력 필요';
- $('smEMatCombo').innerHTML=!autoMat()?"수동 재료비 사용 중":plan?'<button type="button" class="material-combo-button" data-material-current><b>'+korBP(plan.cost)+' BP · '+plan.cards.length+'장 · 100%</b><span>최저가 재료 조합 보기</span></button>':cur>=MAX?"최대 강화":!SEL?"선수를 선택하세요":officialPending.has(key)?fgLoading("재료비 조회 중","최저가 조합 계산"):officialErrors.has(key)?'<span>'+H(officialErrors.get(key))+'</span><button type="button" id="smEBoostRetry" style="font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer" title="'+H(officialErrors.get(key))+'">다시 조회</button>':"재료비 조회 대기";
+ $('smEMatCombo').innerHTML=!autoMat()?"수동 재료비 사용 중":plan?'<button type="button" class="material-combo-button" data-material-current><b>'+korBP(plan.cost)+' BP · '+plan.cards.length+'장 · 100%</b><span>최저가 재료 조합 보기</span></button>':cur>=MAX?"최대 강화":!SEL?"선수를 선택하세요":officialPending.has(key)?fgLoading("저장 재료비 확인 중","D1 캐시 조회"):officialErrors.has(key)?'<span>'+H(officialErrors.get(key))+'</span><button type="button" id="smEBoostRetry" style="font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer" title="'+H(officialErrors.get(key))+'">다시 확인</button>':"재료 시세 준비 중";
  if($('smEBoostRetry'))$('smEBoostRetry').onclick=()=>{void loadOfficial(cur)};
  $('smEGaugeV').textContent=autoMat()?(plan?"풀게이지 · 100%":"게이지 미확인"):`${KAN}칸 · ${KAN*20}%`;
  $('smEGaugeBox').querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',autoMat()?!!plan:+x.dataset.k<=KAN));
@@ -349,7 +331,7 @@ function drawEv(){
       <div><dt>지금 팔면</dt><dd class="${nowSell-paid>=0?'up':'dn'}">${sgn(nowSell-paid)}</dd><small>${cur}강 ${won(priceAt(cur))} · 수수료 뒤 ${won(nowSell)}</small></div>
     </dl>`;
   if(cur>=MAX){E.innerHTML='<p class="sim-note">13강은 마지막 단계예요.</p>'+head;return}
-  if(mat===null){E.innerHTML='<p class="sim-note">재료비를 확인할 수 없어 손익을 계산할 수 없습니다. 공식 도우미 조회 또는 수동 입력을 확인하세요.</p>'+head;return}
+  if(mat===null){E.innerHTML='<p class="sim-note">사전 계산된 재료 시세가 준비되지 않아 손익을 계산할 수 없습니다. 잠시 후 다시 확인하거나 수동 재료비를 입력하세요.</p>'+head;return}
   const p=pOf(cur),up=priceAt(cur+1),fg=$('smEFail').value==='down'&&cur>=5?cur-1:cur,fv=priceAt(fg);
   if(!start||!up){E.innerHTML='<p class="sim-note">이 단계 시세가 없어 계산할 수 없어요.</p>';return}
   const cost=paid+mat,sUp=up*(1-fee),sFail=fv*(1-fee),winT=sUp-cost,loseT=sFail-cost,evT=p*winT+(1-p)*loseT;
@@ -390,9 +372,9 @@ function step(){
   if(cur>=to){draw(`목표 ${to}강 달성! 총 ${tries}회 시도했어요.${spent?' 재료비 약 '+won(spent)+' BP':''}`,'win');return false}
   return true;
 }
-$('smEOne').onclick=async()=>{if(preparing)return;const metricStart=Date.now();clearInterval(timer);timer=null;$('smEAuto').textContent='목표까지 자동';if(autoMat()&&SEL&&!selectedPlan(cur)){lockEnh(true);try{if(!await loadOfficial(cur)){window.FGMetric?.('enhance_sim','error',Date.now()-metricStart);draw('공식 재료비 확인 실패. 다시 조회하거나 수동 입력하세요.');return}}finally{lockEnh(false);matShow()}}const prev=tries;step();window.FGMetric?.('enhance_sim',tries>prev?'ok':'empty',Date.now()-metricStart)};
+$('smEOne').onclick=async()=>{if(preparing)return;const metricStart=Date.now();clearInterval(timer);timer=null;$('smEAuto').textContent='목표까지 자동';if(autoMat()&&SEL&&!selectedPlan(cur)){lockEnh(true);try{if(!await loadOfficial(cur)){window.FGMetric?.('enhance_sim','error',Date.now()-metricStart);draw('사전 계산된 재료 시세가 아직 준비되지 않았습니다. 잠시 후 다시 확인하거나 수동 입력하세요.');return}}finally{lockEnh(false);matShow()}}const prev=tries;step();window.FGMetric?.('enhance_sim',tries>prev?'ok':'empty',Date.now()-metricStart)};
 $('smEAuto').onclick=async()=>{if(preparing)return;if(timer){clearInterval(timer);timer=null;$('smEAuto').textContent='목표까지 자동';return}
-  if(autoMat()){lockEnh(true);try{if(!await prepareStages(cur,+$('smETo').value,$('smEFail').value==='down')){draw('일부 단계 공식 조합을 확인하지 못했습니다. 다시 시도하거나 수동 입력하세요.');return}}finally{lockEnh(false);matShow()}}
+  if(autoMat()){lockEnh(true);try{if(!await prepareStages(cur,+$('smETo').value,$('smEFail').value==='down')){draw('일부 단계의 사전 계산 재료 시세가 아직 준비되지 않았습니다. 잠시 후 다시 확인하거나 수동 입력하세요.');return}}finally{lockEnh(false);matShow()}}
   $('smEAuto').textContent='멈추기';let n=0;timer=setInterval(()=>{if(!step()||++n>5000){clearInterval(timer);timer=null;$('smEAuto').textContent='목표까지 자동'}},90)};
 $('smEReset').onclick=reset;['smEFrom','smEFail'].forEach(id=>$(id).onchange=reset);
 $('smETo').onchange=()=>{if(+$('smETo').value<=+$('smEFrom').value)$('smETo').value=Math.min(13,+$('smEFrom').value+1);draw()};

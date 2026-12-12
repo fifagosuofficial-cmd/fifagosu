@@ -109,9 +109,9 @@ export async function onRequestGet({request,env}){
  if(u.searchParams.get("cached")==="1"){
   if(request.headers.get("sec-fetch-site")==="cross-site")return json(400,{message:"잘못된 요청입니다."});
   const db=env.COMMUNITY_DB;if(!db)return json(503,{items:[]});
-  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1";
-   for(const row of result.results||[]){try{const d=JSON.parse(row.body),key=d.targetOvr+":"+d.grade;if(seen.has(key))continue;seen.add(key);if(safe(d.targetOvr)&&safe(d.grade)&&safe(d.generated))checked.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(d.plan?.official&&d.plan.gauge===100)items.push({targetOvr:d.targetOvr,grade:d.grade,plan:d.plan,generated:d.generated});if(Array.isArray(d.rows)){const materials=d.rows.filter(r=>safe(r.ovr)&&safe(r.points)&&r.points<=10000).map(r=>[r.ovr,r.points]);if(materials.length)quotes.push({targetOvr:d.targetOvr,grade:d.grade,materials})}}catch{}}
-   return json(200,coverage?{checked}:{items,quotes},30);
+  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1",summary=u.searchParams.get("summary")==="1";
+   for(const row of result.results||[]){try{const d=JSON.parse(row.body),key=d.targetOvr+":"+d.grade;if(seen.has(key))continue;seen.add(key);if(safe(d.targetOvr)&&safe(d.grade)&&safe(d.generated))checked.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(d.plan?.official&&d.plan.gauge===100)items.push({targetOvr:d.targetOvr,grade:d.grade,plan:summary?{official:true,gauge:100,cost:d.plan.cost,grade:d.grade,targetOvr:d.targetOvr}:d.plan,generated:d.generated});if(!summary&&Array.isArray(d.rows)){const materials=d.rows.filter(r=>safe(r.ovr)&&safe(r.points)&&r.points<=10000).map(r=>[r.ovr,r.points]);if(materials.length)quotes.push({targetOvr:d.targetOvr,grade:d.grade,materials})}}catch{}}
+   return json(200,coverage?{checked}:summary?{items}:{items,quotes},summary?60:30);
   }catch{return json(503,{items:[]})}
  }
  if(!/^\d{8,9}$/.test(id)||! /^(?:[1-9]|1[012])$/.test(g)||ovrText&&!/^\d{1,3}$/.test(ovrText)||request.headers.get("sec-fetch-site")==="cross-site")return json(400,{message:"선수와 강화 단계를 확인해 주세요."});
@@ -122,6 +122,9 @@ export async function onRequestGet({request,env}){
   let targetOvr=requestedOvr;
   if(!targetOvr){const mapped=await db.prepare("SELECT target_ovr FROM boost_target_map WHERE spid=? AND grade=? AND updated>?").bind(spid,grade,now-86400).first();targetOvr=Number(mapped?.target_ovr)||0}
   if(targetOvr){const hit=await readCache(db,cacheKey(targetOvr,grade),now);if(hit)return json(200,cacheBody(hit.data,spid),hit.ttl)}
+  // User-facing searches are cache-only.  The scheduled warmer is the only
+  // caller that should wait for the official helper and populate D1.
+  if(u.searchParams.get("cacheOnly")==="1")return json(404,{code:"cache_miss",message:"재료 시세를 준비 중입니다. 잠시 후 다시 확인해 주세요."},30);
   const requestKey=targetOvr?cacheKey(targetOvr,grade):spid+":"+grade;
   if(!inflight.has(requestKey)){
    const task=(async()=>{

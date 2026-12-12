@@ -21,9 +21,13 @@ def read_json(path):
     with urllib.request.urlopen(req, timeout=40) as r:
         return json.load(r)
 
-def candidates(pool, checked, tick, bonus, limit=4):
-    """Rotate stages/price bands while deduplicating shared OVR conditions."""
-    groups = {}
+def candidates(pool, checked, tick, bonus, limit=24):
+    """Return distinct uncached OVR/stage conditions from the full market.
+
+    Player profitability must not decide cache coverage: the same shared plan
+    is also used by the simulator and by future market-price changes.
+    """
+    representatives = {}
     for row in pool:
         if not isinstance(row, list) or len(row) < 4:
             continue
@@ -39,29 +43,20 @@ def candidates(pool, checked, tick, bonus, limit=4):
             key = (target_ovr, grade)
             if key in checked:
                 continue
-            # Candidate priority only, not verified return. Base price strata are
-            # deliberately broad; cover cheap cards as well as wealthy squads.
             band = min(6, max(0, int(math.log10(buy))-6))
             margin = .6 * up - buy
             roi = margin / buy
             rr = (.6*(SUCCESS[grade]*up+(1-SUCCESS[grade])*buy))/buy
             life = 50*min(1,math.log1p(max(0,roi))/math.log(11))+30*SUCCESS[grade]+20*min(1,math.log1p(max(0,margin)/1e8)/math.log1p(1000))
             score = max(life, min(100, rr*25))
-            if margin <= 0 and rr <= 1:
-                continue
-            groups.setdefault((grade,band),[]).append((score,spid,grade,target_ovr))
-    keys=[(g,b) for b in range(7) for g in range(1,13)]
-    start=(tick*limit)%len(keys)
-    out=[]
-    for i in range(len(keys)):
-        bucket=groups.get(keys[(start+i)%len(keys)])
-        if bucket:
-            _,spid,g,target_ovr=max(bucket)
-            if (target_ovr, g) not in {(x[2], x[1]) for x in out}:
-                out.append((spid,g,target_ovr))
-        if len(out)>=limit:
-            break
-    return out
+            priority=(score, band, buy, spid)
+            old=representatives.get(key)
+            if old is None or priority > old[0]:
+                representatives[key]=(priority,(spid,grade,target_ovr))
+    grade_order={g:i for i,g in enumerate((5,4,6,3,7,2,8,1,9,10,11,12))}
+    missing=[value[1] for key,value in representatives.items() if key not in checked]
+    missing.sort(key=lambda x:(grade_order.get(x[1],99),-x[2],x[0]))
+    return missing[:limit]
 
 def coverage_keys(rows):
     """Accept new coverage rows and ignore a short-lived legacy CDN response."""
@@ -71,9 +66,9 @@ def coverage_keys(rows):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--limit",type=int,default=8)
+    p.add_argument("--limit",type=int,default=24)
     args=p.parse_args()
-    limit=max(1,min(8,args.limit))
+    limit=max(1,min(48,args.limit))
     pool=read_json("/data/market/pool.json").get("items",[])
     bonus=read_json("/data/rules/grade_bonus.json").get("bonus",[])
     if len(bonus) < 14 or not all(type(x) is int for x in bonus[:14]):

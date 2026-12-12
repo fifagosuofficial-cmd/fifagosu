@@ -18,3 +18,10 @@ def test_rotation_skips_fresh_and_invalid_candidates():
 def test_coverage_transition_ignores_legacy_rows():
     rows=[{"spid":100000001,"grade":1},{"targetOvr":121,"grade":1}]
     assert warm.coverage_keys(rows) == {(121,1)}
+
+
+def test_candidates_cover_unprofitable_conditions_for_simulator():
+    pool=[[100000001,"A",100,[1000000,1000001]],[100000002,"B",101,[1000000,1000001]]]
+    bonus=[0,0,1,2,4,6,8,11,15,17,19,21,24,27]
+    result=warm.candidates(pool,set(),0,bonus,24)
+    assert {(ovr,g) for _,g,ovr in result} == {(100,1),(101,1)}

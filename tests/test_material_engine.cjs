@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict");
 test("official simulation no longer falls back to five-card price proxy",()=>{
  const fs=require("node:fs"),path=require("node:path");
  const s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8");
- assert.ok(s.includes('/api/boost?spid='));
+ assert.ok(s.includes('/api/boost?cacheOnly=1&spid='));
  assert.ok(s.includes('plan.gauge!==100'));
  assert.ok(!s.includes('MATERIALS?.estimate'));
 });
@@ -58,20 +58,29 @@ test("efficiency ranking subtracts verified cost and recomputes return, profit a
  const other={...r,id:2,buy:90,inv:90,p:.5,rr:1.4,win:200},expensive={...r,id:3,buy:1000,inv:1000,p:.01,rr:5,win:1000};
  assert.equal(ctx.effCandidateOrder([{...r,inv:100,p:.1},other,expensive],"win")[0].id,2);
  assert.equal(ctx.effCandidateOrder([r,other,expensive],"top")[0].id,3);
- assert.ok(s.includes("await loadOfficial(r.g,r.id,r.ovr)"));
+ assert.ok(s.includes("loadCachedPlans(retry)"));
  assert.ok(!s.includes("if($('effMat').checked&&!MATERIALS?.ready)"));
 });
 
-test("efficiency defaults to shared official costs with two rankings and bounded concurrent lookups",()=>{
+test("efficiency ranks only from precomputed shared official costs",()=>{
  const fs=require("node:fs"),path=require("node:path"),s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8");
  assert.match(h,/id="effMat" checked/);assert.match(h,/href="\/sim\/" data-em="win"/);assert.match(h,/href="\/sim\/return\/" data-em="top"/);assert.ok(!h.includes('data-em="budget"'));
- assert.ok(s.includes('EFF_PARALLEL=1'));assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('function effRankPlan(r)'));assert.ok(s.includes('rowPlanKey(r)'));assert.ok(s.includes('seenNext.has(k)'));assert.ok(s.includes('effStart(ctx)'));assert.ok(!s.includes('verifiedEngine?.hasRule'));assert.ok(!s.includes('ctx.candidates.length)effStart(ctx)'));
+ assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('/api/boost?cacheOnly=1&spid='));assert.ok(s.includes('function effRankPlan(r)'));assert.ok(s.includes('rowPlanKey(r)'));assert.ok(s.includes('loadCachedPlans(retry)'));assert.ok(s.includes('effStart(ctx)'));assert.ok(!s.includes('officialNext'));assert.ok(!s.includes('verifiedEngine?.hasRule'));
 });
 test("cached boost endpoint returns only full-gauge shared plans and never calls upstream",async()=>{
  const {onRequestGet}=await boost();let min=0;const good={targetOvr:121,grade:1,generated:100,plan:{official:true,gauge:100,cost:5}},bad={...good,targetOvr:122,plan:{official:true,gauge:99}};
  const db={batch:async()=>[],prepare(sql){return {bind(v){min=v;return {all:async()=>({results:[{body:JSON.stringify(good)},{body:JSON.stringify(bad)},{body:"bad json"}]})}}}}};
  const r=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1"),env:{COMMUNITY_DB:db}});
  assert.equal(r.status,200);assert.deepEqual((await r.json()).items,[good]);assert.ok(min>0);
+ const compact=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1&summary=1"),env:{COMMUNITY_DB:db}}),body=await compact.json();
+ assert.deepEqual(body,{items:[{targetOvr:121,grade:1,plan:{official:true,gauge:100,cost:5,grade:1,targetOvr:121},generated:100}]});
+});
+
+test("cache-only player lookup returns immediately without calling the official helper",async()=>{
+ const {onRequestGet}=await boost();
+ const db={batch:async()=>[],prepare(){return {bind(){return {first:async()=>null}}}}};
+ const r=await onRequestGet({request:new Request("https://example.test/api/boost?cacheOnly=1&spid=100004000&grade=5&ovr=129"),env:{COMMUNITY_DB:db}});
+ assert.equal(r.status,404);assert.equal((await r.json()).code,"cache_miss");
 });
 
 test("ranking cards preserve full names, odds and all monetary metrics",()=>{
@@ -122,7 +131,7 @@ test("life ranking sort respects budget before selecting the top thirty",()=>{
  assert.deepEqual(Array.from(ctx.effCandidateOrder(eligible,"win","profit"),r=>r.id),[4,2,3]);
  assert.ok(ctx.effCandidateOrder(eligible,"win","score").every(r=>r.inv<=100e8));
  assert.equal(ctx.effCandidateOrder(rows,"top","profit")[0].id,3);
- assert.ok(s.includes("effCandidateOrder(effRows(),effMode,effSort)"));assert.ok(s.includes("effCandidateOrder(rows,effMode,effSort).slice(0,30)"));assert.ok(s.includes("재료비 미확인 · 순위 제외"));assert.ok(s.includes("EFF_BATCH=4,EFF_PARALLEL=1"));assert.match(h,/id="effLoading"/);
+ assert.ok(s.includes("effCandidateOrder(effRows(),effMode,effSort)"));assert.ok(s.includes("effCandidateOrder(rows,effMode,effSort).slice(0,30)"));assert.ok(s.includes("재료 시세 준비 중 · 순위 제외"));assert.ok(!s.includes("EFF_BATCH"));assert.match(h,/id="effLoading"/);
  assert.ok(h.includes('data-order="score" aria-pressed="true"'));assert.ok(h.includes('data-order="profit" aria-pressed="false"'));
 });
 
@@ -137,11 +146,11 @@ test("official quote absence is a candidate-local result, malformed responses st
  await assert.rejects(fetchOfficialPlan(100004000,1,call({error:"blocked"}),async()=>{}),e=>e.code==="quotes_format");
  await assert.rejects(fetchOfficialPlan(100004000,1,call([{error:"blocked"}]),async()=>{}),e=>e.code==="quotes_format");
 });
-test("ranking skips missing quotes and keeps lookup details below results",()=>{
+test("ranking skips missing quotes and keeps precompute status below results",()=>{
  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8");
  const ctx={};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("const effMissingQuote="),s.indexOf("function effActive(")),ctx);
- assert.equal(vm.runInContext('effMissingQuote("no_quotes")',ctx),true);assert.equal(vm.runInContext('effLookupBlocked("quotes_http_403")',ctx),true);assert.equal(vm.runInContext('effLookupBlocked("request_limit")',ctx),true);assert.equal(vm.runInContext('effLookupBlocked("quotes_http_400")',ctx),false);
- assert.ok(s.includes("||knownUnavailable(k)"));assert.ok(h.indexOf('id="effOut"')<h.indexOf('id="effActions"'));assert.ok(h.includes('class="eff-lookup-details"'));
+ assert.equal(vm.runInContext('effMissingQuote("no_quotes")',ctx),true);assert.equal(vm.runInContext('effMissingQuote("quotes_http_403")',ctx),false);
+ assert.ok(s.includes("!knownUnavailable(k)"));assert.ok(h.indexOf('id="effOut"')<h.indexOf('id="effActions"'));assert.ok(h.includes('class="eff-lookup-details"'));
 });
 
 

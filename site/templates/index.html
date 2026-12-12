@@ -35,12 +35,17 @@
     <a class="home-hero-cta" href="/diag"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H2"/></svg>내 전적 분석하기 <span aria-hidden="true">→</span></a>
   </section>
   {% if market %}{% set fg = market.fgIndex %}{% endif %}
-  <div class="home-dashboard home-dashboard-top">
-    <div class="home-primary home-editorial">
+  <div class="home-dashboard home-dashboard-top home-portal-grid">
+    <nav class="home-quick-tools" aria-label="주요 기능 바로가기">
+      <a href="/diag" class="home-quick-primary"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H2"/></svg><span>전적 진단</span></a>
+      <a href="/trade/"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h18M17 3l4 4-4 4M21 17H3m4-4-4 4 4 4"/></svg><span>선수 거래소</span></a>
+      <a href="/squad/"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18v16H3zM12 4v16M3 8h4v8H3m18-8h-4v8h4M10 12h4"/></svg><span>AI 스쿼드</span></a>
+      <a href="/sim/"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-10m-6 0h6v6"/></svg><span>강화·현질 효율</span></a>
+      <a href="/meta-lab/"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6m-5 0v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M8 15h8"/></svg><span>메타 연구소</span></a>
+      <a href="/events/"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M7 14h2m4 0h2m-8 3h2"/></svg><span>이벤트 캘린더</span></a>
+      <a href="/fun/"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h10a4 4 0 0 1 4 3l1 5a3 3 0 0 1-5 3l-2-2H9l-2 2a3 3 0 0 1-5-3l1-5a4 4 0 0 1 4-3Zm0 3v5m-2-2h4m7 0h.01m3-2h.01"/></svg><span>킥킥</span></a>
+    </nav>
     <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 오늘의 축구 소식<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small>{{ x.source|e }} · {{ N.date_md(x.date) }}</small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
-    <section class="portal-list home-notices" aria-labelledby="homeNoticeTitle"><h2 id="homeNoticeTitle"><span class="section-icon" aria-hidden="true">◁</span> FC온라인 공지<a href="{{ root }}news/#notice">더보기 →</a></h2><ol class="portal-headlines">{% if news %}{% for x in news.official[:5] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="portal-news-label">{{ x.label }}</span><span>{{ x.title }}</span></a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}{% endif %}</ol></section>
-    </div>
-    <aside class="home-rail home-rail-top">
 {% if market %}
   <section class="fg-index" data-fg-index aria-label="피파고수 종합지수">
     <div class="fgix-head"><div><h2><span class="section-icon" aria-hidden="true">▥</span> FG INDEX <span>피파고수 종합지수</span></h2><strong class="fgix-value" data-fgix-value>{% if fg.points %}{{ '{:,.2f}'.format(fg.points[-1].value) }}{% else %}—{% endif %}</strong><div class="fgix-change" data-fgix-change>집계 중</div></div><time data-fgix-date>{% if fg.points %}{{ fg.points[-1].date[5:]|replace("-", ".") }} 기준{% endif %}</time></div>
@@ -50,10 +55,12 @@
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
 {% endif %}
-    <section class="portal-login home-login-compact" aria-labelledby="homeLoginTitle">
-      <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>회원 전용 기능 이용하기</p></div>
+    <aside class="home-rail home-rail-top home-portal-side">
+    <section class="portal-login home-login-compact home-login-feature" aria-labelledby="homeLoginTitle">
+      <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>관심 선수와 내 활동을 한곳에서 관리하세요.</p></div>
       <a class="portal-login-button" href="/mypage/" data-portal-login>로그인 / 회원가입</a>
     </section>
+    <section class="portal-list home-notices" aria-labelledby="homeNoticeTitle"><h2 id="homeNoticeTitle"><span class="section-icon" aria-hidden="true">◁</span> FC온라인 공지<a href="{{ root }}news/#notice">더보기 →</a></h2><ol class="portal-headlines">{% if news %}{% for x in news.official[:5] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="portal-news-label">{{ x.label }}</span><span>{{ x.title }}</span></a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}{% endif %}</ol></section>
     </aside>
   </div>
   <aside class="slot" data-ad-slot="home-top" aria-label="광고" hidden></aside>
@@ -95,6 +102,7 @@
   </section>
 {% endif %}
   </div>
+    <aside class="slot home-market-ad" data-ad-slot="home-market-right" aria-label="광고" hidden></aside>
   </div>
   <aside class="slot" data-ad-slot="home-1" aria-label="광고"></aside>
   <div class="home-lower-grid portal-board-grid">

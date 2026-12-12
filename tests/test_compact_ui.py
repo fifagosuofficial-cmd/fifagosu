@@ -238,7 +238,7 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
     home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    assert home.index('home-hero') < home.index('portal-news') < home.index('home-notices') < home.index('data-fg-index') < home.index('portal-login') < home.index('data-market-dashboard') < home.index('portal-board-grid')
+    assert home.index('home-hero') < home.index('home-quick-tools') < home.index('portal-news') < home.index('data-fg-index') < home.index('portal-login') < home.index('home-notices') < home.index('data-market-dashboard') < home.index('portal-board-grid')
     assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
     assert 'fg-portal-search' in base and 'assets/css/renewal.css' in base
     assert '--fg-brand-lime: #78f321' in css and '.home-dashboard {' in css
@@ -269,46 +269,46 @@ def test_renewal_second_pass_home_and_ad_slots():
     assert 'data-ad-slot="home-top"' in home and 'data-ad-slot="home-1"' in home
     assert 'home-top' in cfg["ads"]["slots"]
 
-def test_renewal_third_pass_nav_and_compact_editorial_grid():
-    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+def test_renewal_nav_keeps_accent_and_animated_current_state():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
-    home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    top = home.split('home-dashboard-top', 1)[1].split('data-ad-slot="home-top"', 1)[0]
-    assert top.count('data-fg-index') == 1
-    assert 'home-editorial' in top and 'home-notices' in top and 'portal-news' in top
-    assert 'portal-login' in top and 'home-rail-top' in top
-    assert 'home-rail-notices' not in home
     assert '--fg-menu-accent: #78F321' in css
     assert '--fg-menu-accent: #FFE16A' in css
     assert 'width: 46% !important' in css and 'width: calc(100% - 12px) !important' in css
     assert 'transition: width .22s ease' in css and '[aria-current="page"]' in css
-    assert 'grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr)' in css
     assert 'header.top .fg-nav-shell nav.menu > a::after { transition: none !important; }' in css
 
-def test_home_index_precedes_compact_login_in_right_column():
-    html = (ROOT / "site/templates/index.html").read_text("utf-8")
-    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
-    top = html.split('class="home-dashboard home-dashboard-top"', 1)[1].split('data-ad-slot="home-top"', 1)[0]
-    rail = top.split('class="home-rail home-rail-top"', 1)[1]
-    assert rail.index('data-fg-index') < rail.index('home-login-compact')
-    assert 'data-portal-member' in rail and 'data-portal-login' in rail
-    assert 'href="/mypage/"' in rail
-    assert 'portal-account-links' not in rail
-    assert '#v-home .home-rail-top { align-self: start; }' in css
-    assert '#v-home .home-rail-top .home-login-compact { order: -1; }' in css
 
-def test_home_eight_real_news_and_login_fills_desktop_remaining_height():
+def test_home_portal_approved_three_column_grid_and_live_links():
     html = (ROOT / "site/templates/index.html").read_text("utf-8")
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     build = (ROOT / "site/build.py").read_text("utf-8")
-    news = html.split('aria-labelledby="portalNewsTitle"', 1)[1].split('</section>', 1)[0]
-    assert 'for x in news.world[:8]' in news
-    assert 'world[:8]' in build
-    assert 'news.world[1:4]' not in news
-    assert 'target="_blank"' in news and '{{ x.url|e }}' in news
-    assert 'home-news-thumb' not in news
-    fifth = css.split('/* Fifth pass:', 1)[1]
-    assert '@media (min-width: 761px)' in fifth
-    assert '#v-home .home-dashboard-top { align-items: stretch; }' in fifth
-    assert '#v-home .home-rail-top:has(> .fg-index) { grid-template-rows: auto minmax(min-content, 1fr); }' in fifth
-    assert 'justify-content: center;' in fifth
+    top = html.split('class="home-dashboard home-dashboard-top home-portal-grid"', 1)[1].split('data-ad-slot="home-top"', 1)[0]
+    assert top.count('data-fg-index') == 1
+    quick = top.split('class="home-quick-tools"', 1)[1].split('</nav>', 1)[0]
+    for url in ("/diag", "/trade/", "/squad/", "/sim/", "/meta-lab/", "/events/", "/fun/"):
+        assert 'href="' + url + '"' in quick
+    assert 'for x in news.world[:8]' in top and 'world[:8]' in build
+    assert 'target="_blank"' in top and '{{ x.url|e }}' in top
+    assert 'home-news-thumb' not in top
+    side = top.split('class="home-rail home-rail-top home-portal-side"', 1)[1]
+    assert side.index('portal-login') < side.index('home-notices')
+    assert 'data-portal-member' in side and 'data-portal-login' in side and 'href="/mypage/"' in side
+    assert 'grid-template-areas: "quick quick account" "news index account"' in css
+    assert 'grid-template-areas: "quick" "news" "index" "account"' in css
+    assert 'grid-template-columns: repeat(4,minmax(0,1fr))' in css
+
+
+def test_home_portal_preserves_middle_and_both_external_ad_rails():
+    import json
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    base = (ROOT / "site/templates/base.html").read_text("utf-8")
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    cfg = json.loads((ROOT / "site/config.json").read_text("utf-8"))
+    for slot in ("home-top", "home-1", "home-market-right"):
+        assert 'data-ad-slot="' + slot + '"' in html
+        assert slot in cfg["ads"]["slots"]
+    for slot in ("side-left", "side-right"):
+        assert 'data-ad-slot="' + slot + '"' in base
+        assert slot in cfg["ads"]["slots"]
+    assert 'calc(100% - 384px)' in css
+    assert 'home-market-ad:is(.is-preview,.is-live):not([hidden])' in css

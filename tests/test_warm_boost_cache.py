@@ -32,3 +32,9 @@ def test_warm_prioritizes_common_ovr_and_interleaves_stages():
     bonus=[0,0,1,2,4,6,8,11,15,17,19,21,24,27]
     work=warm.candidates(pool,set(),0,bonus,2)
     assert {(g,ovr) for _,g,ovr in work} == {(1,110),(2,111)}
+
+
+def test_unattempted_conditions_are_preferred_to_expired_negatives():
+    pool=[[100000001,"A",150,[100,200]],[100000002,"B",110,[100,200]],[100000003,"C",110,[100,200]]]
+    bonus=[0,0,1,2,4,6,8,11,15,17,19,21,24,27]
+    assert warm.candidates(pool,set(),0,bonus,1,{(110,1)}) == [(100000001,1,150)]

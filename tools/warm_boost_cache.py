@@ -21,7 +21,7 @@ def read_json(path):
     with urllib.request.urlopen(req, timeout=40) as r:
         return json.load(r)
 
-def candidates(pool, checked, tick, bonus, limit=24):
+def candidates(pool, checked, tick, bonus, limit=24, attempted=None):
     """Return distinct uncached OVR/stage conditions from the full market.
 
     Player profitability must not decide cache coverage: the same shared plan
@@ -29,6 +29,7 @@ def candidates(pool, checked, tick, bonus, limit=24):
     """
     representatives = {}
     demand = {}
+    attempted = attempted or set()
     for row in pool:
         if not isinstance(row, list) or len(row) < 4:
             continue
@@ -63,7 +64,22 @@ def candidates(pool, checked, tick, bonus, limit=24):
     for item in missing:
         buckets.setdefault(item[1], []).append(item)
     for g, rows in buckets.items():
-        rows.sort(key=lambda x: (-demand[(x[2],g)], -representatives[(x[2],g)][0][0], -x[2], x[0]))
+        # Prioritize never-attempted conditions, then alternate common
+        # OVRs and high-potential conditions to avoid low-OVR starvation.
+        def key(x):
+            return (x[2],g)
+        fresh = [x for x in rows if key(x) not in attempted]
+        retry = [x for x in rows if key(x) in attempted]
+        rows[:] = []
+        for group in (fresh, retry):
+            common = sorted(group, key=lambda x: (-demand[key(x)],-representatives[key(x)][0][0],-x[2],x[0]))
+            value = sorted(group, key=lambda x: (-representatives[key(x)][0][0],-representatives[key(x)][0][2],-demand[key(x)],x[0]))
+            emitted = set()
+            for i in range(len(group)):
+                for item in (common[i],value[i]):
+                    if key(item) not in emitted:
+                        rows.append(item)
+                        emitted.add(key(item))
     ordered = sorted(buckets, key=lambda g: grade_order.get(g,99))
     result = []
     while ordered and len(result) < limit:
@@ -92,17 +108,18 @@ def main():
     bonus=read_json("/data/rules/grade_bonus.json").get("bonus",[])
     if len(bonus) < 14 or not all(type(x) is int for x in bonus[:14]):
         raise RuntimeError("Grade bonus data unavailable")
-    cache=read_json("/api/boost?cached=1&coverage=1&v=4")
+    cache=read_json("/api/boost?cached=1&coverage=1&v=4&policy=2")
     if "checked" not in cache:
         raise RuntimeError("Production coverage endpoint not ready; skip warmup")
     checked=coverage_keys(cache["checked"])
     tick=int(datetime.now(timezone.utc).timestamp()//600)
-    work=candidates(pool,checked,tick,bonus,limit)
+    attempted=coverage_keys(cache.get("attempted",[]))
+    work=candidates(pool,checked,tick,bonus,limit,attempted)
     print(f"Fresh checked: {len(checked)}, selected: {len(work)}",flush=True)
     for i,(spid,g,target_ovr) in enumerate(work):
         if i: time.sleep(8)
         try:
-            data=read_json(f"/api/boost?spid={spid}&grade={g}&ovr={target_ovr}&v=4")
+            data=read_json(f"/api/boost?spid={spid}&grade={g}&ovr={target_ovr}&v=4&policy=2")
             print(f"OVR {target_ovr}:{g}: {'calculated' if data.get('plan') else data.get('reason','unconfirmed')}",flush=True)
         except urllib.error.HTTPError as exc:
             print(f"Stopped on HTTP {exc.code}; production gate respected",flush=True)

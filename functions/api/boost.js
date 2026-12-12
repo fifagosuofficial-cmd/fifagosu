@@ -3,13 +3,14 @@
  * The official helper is the source of both the gauge contribution and the
  * normalized OVR price (the monthly average of daily low trades). A cache row
  * is shared by every target with the same current enhanced OVR and grade.
- * Require at least three distinct eligible card/grade records in the
- * official daily low-trade list per OVR. This is a conservative lower bound
+ * Require at least three distinct eligible card/grade records across the
+ * official daily low-trade material pool for this target. Each selected
+ * card must itself have a daily trade record. This is a conservative lower bound
  * on observed trades, not total trade volume or live sell inventory.
  * Weekly-only records never qualify. Each card/grade is used at most once.
  * The official monthly OVR average remains a price floor.
  */
-const BASE="https://fconline.nexon.com",SOURCE=BASE+"/DataCenter/PlayerGrow",TTL=24*3600,NEGATIVE_TTL=60*60,SCHEMA=4,MIN_DAILY_CARDS=3;
+const BASE="https://fconline.nexon.com",SOURCE=BASE+"/DataCenter/PlayerGrow",TTL=24*3600,NEGATIVE_TTL=60*60,SCHEMA=4,POLICY=2,MIN_DAILY_CARDS=3;
 const safe=v=>Number.isSafeInteger(v)&&v>0;
 const json=(status,body,ttl=0,retry=0)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":ttl?"public, max-age="+ttl:"no-store","x-content-type-options":"nosniff",...(retry?{"retry-after":String(retry)}:{})}});
 const rowsOf=j=>Array.isArray(j)?j:Array.isArray(j?.PlayerList)?j.PlayerList:Array.isArray(j?.ResultData)?j.ResultData:Array.isArray(j?.ResultData?.PlayerList)?j.ResultData.PlayerList:null;
@@ -44,11 +45,13 @@ export function quoteRows(raw){
   const ovr=Number(r?.ovr),price=Number(r?.monthly_average_price),g=pct(r?.stretc);
   if(!Number.isInteger(ovr)||ovr<1||ovr>250||!safe(price)||!Number.isFinite(g)||g<=0||g>100)continue;
   const candidates=candidatesOf(r);
-  if(candidates.length<MIN_DAILY_CARDS)continue;
+  if(!candidates.length)continue;
   const v={ovr,price:Math.max(price,candidates[0].marketPrice),floor:price,points:Math.round(g*100),percent:g,candidates,dailyDistinct:candidates.length};
   if(!out.has(ovr)||price<out.get(ovr).price)out.set(ovr,v);
  }
- return [...out.values()].sort((a,b)=>a.ovr-b.ovr);
+ const result=[...out.values()].sort((a,b)=>a.ovr-b.ovr);
+ const distinct=new Set(result.flatMap(r=>r.candidates.map(c=>c.spid+":"+c.grade)));
+ return distinct.size>=MIN_DAILY_CARDS?result:[];
 }
 
 export function cheapestFull(rows,conservative=false){
@@ -142,21 +145,21 @@ export async function fetchOfficialPlan(spid,grade,call=upstream,delay=pause){
  let chosen=plan,gauge=await verify(chosen);
  if(gauge!==100){const conservative=cheapestAvailable(rows,true);if(!conservative||conservative.cards.map(c=>c.ovr).join()===chosen.cards.map(c=>c.ovr).join())return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:null,reason:"not_verified"};chosen=conservative;gauge=await verify(chosen)}
  const cards=chosen.cards.map(({points,...card})=>card);
- return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:gauge===100?{cost:chosen.cost,cards,gauge,grade,targetOvr:init.targetOvr,official:true,priceBasis:"distinct_daily_trade_with_official_monthly_floor",supplyBasis:"daily_trade_lower_bound",liveSupplyVerified:false,minDailyCards:MIN_DAILY_CARDS}:null,reason:gauge===100?null:"not_verified"};
+ return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:gauge===100?{cost:chosen.cost,cards,gauge,grade,targetOvr:init.targetOvr,official:true,priceBasis:"distinct_daily_trade_with_official_monthly_floor",supplyBasis:"daily_trade_lower_bound",liveSupplyVerified:false,minDailyCards:MIN_DAILY_CARDS,liquidityScope:"target_material_pool"}:null,reason:gauge===100?null:"not_verified"};
 }
 
 const cacheKey=(ovr,grade)=>"v"+SCHEMA+":"+ovr+":"+grade+":0";
 const cacheBody=(data,spid)=>({...data,spid});
-async function readCache(db,key,now){const hit=await db.prepare("SELECT body,created FROM boost_material_cache WHERE key=? AND created>?").bind(key,now-TTL).first();if(!hit)return null;const data=JSON.parse(hit.body),ttl=data.plan?TTL:NEGATIVE_TTL;return data.schema===SCHEMA&&hit.created+ttl>now?{data,ttl:Math.max(1,ttl-now+hit.created)}:null}
+async function readCache(db,key,now){const hit=await db.prepare("SELECT body,created FROM boost_material_cache WHERE key=? AND created>?").bind(key,now-TTL).first();if(!hit)return null;const data=JSON.parse(hit.body),ttl=data.plan?TTL:NEGATIVE_TTL;return data.schema===SCHEMA&&(data.plan||data.policy===POLICY)&&hit.created+ttl>now?{data,ttl:Math.max(1,ttl-now+hit.created)}:null}
 
 export async function onRequestGet({request,env}){
  const u=new URL(request.url),id=u.searchParams.get("spid")||"",g=u.searchParams.get("grade")||"",ovrText=u.searchParams.get("ovr")||"";
  if(u.searchParams.get("cached")==="1"){
   if(request.headers.get("sec-fetch-site")==="cross-site")return json(400,{message:"잘못된 요청입니다."});
   const db=env.COMMUNITY_DB;if(!db)return json(503,{items:[]});
-  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE key LIKE 'v4:%' AND created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],unavailable=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1",summary=u.searchParams.get("summary")==="1";
-   for(const row of result.results||[]){try{const d=JSON.parse(row.body),key=d.targetOvr+":"+d.grade;if(d.schema!==SCHEMA||seen.has(key)||!safe(d.generated))continue;const verified=d.plan?.official&&d.plan.gauge===100;if(d.generated+(verified?TTL:NEGATIVE_TTL)<=now)continue;seen.add(key);if(safe(d.targetOvr)&&safe(d.grade)){checked.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(!verified&&d.reason)unavailable.push({targetOvr:d.targetOvr,grade:d.grade,reason:d.reason,generated:d.generated})}if(d.plan?.official&&d.plan.gauge===100)items.push({targetOvr:d.targetOvr,grade:d.grade,plan:summary?{official:true,gauge:100,cost:d.plan.cost,grade:d.grade,targetOvr:d.targetOvr}:d.plan,generated:d.generated});if(!summary&&Array.isArray(d.rows)){const materials=d.rows.filter(r=>safe(r.ovr)&&safe(r.points)&&r.points<=10000).map(r=>[r.ovr,r.points]);if(materials.length)quotes.push({targetOvr:d.targetOvr,grade:d.grade,materials})}}catch{}}
-   return json(200,coverage?{checked}:summary?{items,...(unavailable.length?{unavailable}:{})}:{items,quotes,...(unavailable.length?{unavailable}:{})},summary?30:15);
+  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE key LIKE 'v4:%' AND created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],unavailable=[],attempted=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1",summary=u.searchParams.get("summary")==="1";
+   for(const row of result.results||[]){try{const d=JSON.parse(row.body),key=d.targetOvr+":"+d.grade;if(d.schema!==SCHEMA||seen.has(key)||!safe(d.generated))continue;const verified=d.plan?.official&&d.plan.gauge===100;if(!verified&&d.policy!==POLICY)continue;seen.add(key);if(safe(d.targetOvr)&&safe(d.grade))attempted.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(d.generated+(verified?TTL:NEGATIVE_TTL)<=now)continue;if(safe(d.targetOvr)&&safe(d.grade)){checked.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(!verified&&d.reason)unavailable.push({targetOvr:d.targetOvr,grade:d.grade,reason:d.reason,generated:d.generated})}if(d.plan?.official&&d.plan.gauge===100)items.push({targetOvr:d.targetOvr,grade:d.grade,plan:summary?{official:true,gauge:100,cost:d.plan.cost,grade:d.grade,targetOvr:d.targetOvr}:d.plan,generated:d.generated});if(!summary&&Array.isArray(d.rows)){const materials=d.rows.filter(r=>safe(r.ovr)&&safe(r.points)&&r.points<=10000).map(r=>[r.ovr,r.points]);if(materials.length)quotes.push({targetOvr:d.targetOvr,grade:d.grade,materials})}}catch{}}
+   return json(200,coverage?{checked,attempted}:summary?{items,...(unavailable.length?{unavailable}:{})}:{items,quotes,...(unavailable.length?{unavailable}:{})},summary?30:15);
   }catch{return json(503,{items:[]})}
  }
  if(!/^\d{8,9}$/.test(id)||! /^(?:[1-9]|1[012])$/.test(g)||ovrText&&!/^\d{1,3}$/.test(ovrText)||request.headers.get("sec-fetch-site")==="cross-site")return json(400,{message:"선수와 강화 단계를 확인해 주세요."});
@@ -175,7 +178,7 @@ export async function onRequestGet({request,env}){
    const task=(async()=>{
     stage="request_budget";const cool=await db.prepare("SELECT until_ts FROM boost_cooldown WHERE id=1").first();if(cool?.until_ts>now){const e=fault("upstream_cooldown",429);e.retry=cool.until_ts-now;throw e}
     const bucket=Math.floor(now/60),gate=await db.prepare("INSERT INTO boost_quote_gate(id,bucket,n) VALUES(1,?,1) ON CONFLICT(id) DO UPDATE SET bucket=excluded.bucket,n=CASE WHEN bucket=excluded.bucket THEN n+1 ELSE 1 END WHERE bucket<>excluded.bucket OR n<8 RETURNING n").bind(bucket).first();if(!gate)throw fault("request_limit",429);
-    stage="official";let data;try{data={...await fetchOfficialPlan(spid,grade),generated:now}}catch(e){if(e.status===429){const until=Math.floor(Date.now()/1000)+120;await db.prepare("INSERT INTO boost_cooldown(id,until_ts) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET until_ts=MAX(until_ts,excluded.until_ts)").bind(until).run();e.retry=120}throw e}
+    stage="official";let data;try{data={...await fetchOfficialPlan(spid,grade),policy:POLICY,generated:now}}catch(e){if(e.status===429){const until=Math.floor(Date.now()/1000)+120;await db.prepare("INSERT INTO boost_cooldown(id,until_ts) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET until_ts=MAX(until_ts,excluded.until_ts)").bind(until).run();e.retry=120}throw e}
     stage="cache_write";const key=cacheKey(data.targetOvr,grade);
     try{await db.batch([db.prepare("INSERT INTO boost_material_cache(key,target_ovr,grade,created,body) VALUES(?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET created=excluded.created,body=excluded.body,target_ovr=excluded.target_ovr,grade=excluded.grade").bind(key,data.targetOvr,grade,now,JSON.stringify(data)),db.prepare("INSERT INTO boost_target_map(spid,grade,target_ovr,updated) VALUES(?,?,?,?) ON CONFLICT(spid,grade) DO UPDATE SET target_ovr=excluded.target_ovr,updated=excluded.updated").bind(spid,grade,data.targetOvr,now)])}catch(e){console.warn("boost cache write failed",String(e))}
     if(Math.random()<.02)try{await db.prepare("DELETE FROM boost_material_cache WHERE created<?").bind(now-2*86400).run()}catch{}

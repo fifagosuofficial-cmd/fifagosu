@@ -189,14 +189,16 @@ test("daily liquidity lower bound excludes weekly-only and duplicated cards",asy
  const rows=quoteRows([{...r,daily_trade_info:[a,b,c]}]);
  assert.equal(rows[0].dailyDistinct,3);
  assert.equal(cheapestAvailable(rows),null);
- const mix=quoteRows([{...r,daily_trade_info:[a,b,c]},{...r,ovr:131,stretc:"40",daily_trade_info:[card(4,130),card(5,140),card(6,150)]}]);
+ const mix=quoteRows([{...r,daily_trade_info:[a,b]},{...r,ovr:131,stretc:"40",daily_trade_info:[card(4,130),card(5,140)]}]);
  const plan=cheapestAvailable(mix);
  assert.equal(plan.cost,370);assert.equal(plan.cards.length,3);
+ assert.equal(mix.length,2);
+ assert.ok(plan.cards.every(c=>c.grade<=9));
 });
 
 test("expired negative cache is retried and fresh unavailable is distinguished from pending",async()=>{
  const {onRequestGet}=await boost(),now=Math.floor(Date.now()/1000);
- const fresh={schema:4,targetOvr:130,grade:5,generated:now,plan:null,reason:"no_quotes"};
+ const fresh={schema:4,policy:2,targetOvr:130,grade:5,generated:now,plan:null,reason:"no_quotes"};
  const stale={...fresh,targetOvr:131,generated:now-3601};
  const db={batch:async()=>[],prepare(){return {bind(){return {all:async()=>({results:[{body:JSON.stringify(fresh)},{body:JSON.stringify(stale)}]})}}}}};
  const get=async q=>(await onRequestGet({request:new Request("https://example.test/api/boost?cached=1&"+q),env:{COMMUNITY_DB:db}})).json();

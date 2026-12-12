@@ -238,7 +238,7 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
     home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    assert home.index('home-hero') < home.index('portal-news') < home.index('home-notices') < home.index('portal-login') < home.index('data-fg-index') < home.index('data-market-dashboard') < home.index('portal-board-grid')
+    assert home.index('home-hero') < home.index('portal-news') < home.index('home-notices') < home.index('data-fg-index') < home.index('portal-login') < home.index('data-market-dashboard') < home.index('portal-board-grid')
     assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
     assert 'fg-portal-search' in base and 'assets/css/renewal.css' in base
     assert '--fg-brand-lime: #78f321' in css and '.home-dashboard {' in css
@@ -284,3 +284,15 @@ def test_renewal_third_pass_nav_and_compact_editorial_grid():
     assert 'transition: width .22s ease' in css and '[aria-current="page"]' in css
     assert 'grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr)' in css
     assert 'header.top .fg-nav-shell nav.menu > a::after { transition: none !important; }' in css
+
+def test_home_index_precedes_compact_login_in_right_column():
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    top = html.split('class="home-dashboard home-dashboard-top"', 1)[1].split('data-ad-slot="home-top"', 1)[0]
+    rail = top.split('class="home-rail home-rail-top"', 1)[1]
+    assert rail.index('data-fg-index') < rail.index('home-login-compact')
+    assert 'data-portal-member' in rail and 'data-portal-login' in rail
+    assert 'href="/mypage/"' in rail
+    assert 'portal-account-links' not in rail
+    assert '#v-home .home-rail-top { align-self: start; }' in css
+    assert '#v-home .home-rail-top .home-login-compact { order: -1; }' in css

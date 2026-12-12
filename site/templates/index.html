@@ -41,7 +41,6 @@
     <section class="portal-list home-notices" aria-labelledby="homeNoticeTitle"><h2 id="homeNoticeTitle"><span class="section-icon" aria-hidden="true">◁</span> FC온라인 공지<a href="{{ root }}news/#notice">더보기 →</a></h2><ol class="portal-headlines">{% if news %}{% for x in news.official[:5] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="portal-news-label">{{ x.label }}</span><span>{{ x.title }}</span></a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}{% endif %}</ol></section>
     </div>
     <aside class="home-rail home-rail-top">
-    <section class="portal-login"><h2>피파고수 로그인</h2><p data-portal-member>로그인하고 관심 선수와 내 활동을 한곳에서 관리하세요.</p><a class="portal-login-button" href="/mypage/" data-portal-login>로그인 / 회원가입</a><div class="portal-account-links"><a href="/mypage/">마이페이지</a><a href="/board/">게시판</a></div></section>
 {% if market %}
   <section class="fg-index" data-fg-index aria-label="피파고수 종합지수">
     <div class="fgix-head"><div><h2><span class="section-icon" aria-hidden="true">▥</span> FG INDEX <span>피파고수 종합지수</span></h2><strong class="fgix-value" data-fgix-value>{% if fg.points %}{{ '{:,.2f}'.format(fg.points[-1].value) }}{% else %}—{% endif %}</strong><div class="fgix-change" data-fgix-change>집계 중</div></div><time data-fgix-date>{% if fg.points %}{{ fg.points[-1].date[5:]|replace("-", ".") }} 기준{% endif %}</time></div>
@@ -51,6 +50,10 @@
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
 {% endif %}
+    <section class="portal-login home-login-compact" aria-labelledby="homeLoginTitle">
+      <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>회원 전용 기능 이용하기</p></div>
+      <a class="portal-login-button" href="/mypage/" data-portal-login>로그인 / 회원가입</a>
+    </section>
     </aside>
   </div>
   <aside class="slot" data-ad-slot="home-top" aria-label="광고" hidden></aside>

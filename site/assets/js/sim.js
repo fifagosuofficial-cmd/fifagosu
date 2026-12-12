@@ -162,14 +162,14 @@ function effRender(){
   if(!ctx.started){ctx.started=true;window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',0);effStart(ctx)}
 }
 function effPaint(ctx,baseRows){
-  $('effScoreHelp').hidden=$('effSort').hidden=effMode!=='win';
+  $('effSort').hidden=effMode!=='win';
   const rows=ctx?effMaterialRows(ctx):effWithinBudget(baseRows,effBudget);
   const fee=(feeRate()*100).toFixed(1).replace(/\.0$/,'');
   const empty=ctx?(ctx.candidates.length===0?'예산과 강화 단계에 맞는 후보가 없어요.':ctx.running?'저장된 재료비를 불러오고 있어요…':ctx.issue?'재료비 조회 오류 · 기존 결과는 유지됩니다.':ctx.candidates.every(r=>knownUnavailable(rowPlanKey(r)))?'최근 거래 조건을 충족하는 재료 조합이 없습니다.':'해당 조건의 재료 시세를 준비 중입니다.'):'조건에 맞는 카드가 없어요.';
   const win=effMode==='win',top=effCandidateOrder(rows,effMode,effSort).slice(0,30),title=win?'인생강화 TOP':'회수율 TOP 30';
   const pending=[];if(ctx&&top.length<EFF_TARGET)for(const r of ctx.candidates){const k=rowPlanKey(r);if(!effRankPlan(r)&&!knownUnavailable(k))pending.push(r);if(pending.length>=EFF_TARGET-top.length)break}
   const html='<div class="eff-col"><h3>'+title+' <small>'+(win?(effSort==='profit'?'순이익 높은 순':'종합지수 높은 순'):'투자금 대비 회수 비율 순')+(ctx?' · 계산 완료 '+top.length+'건'+(ctx.candidates.some(r=>!effRankPlan(r)&&!knownUnavailable(rowPlanKey(r)))?' · 부분 결과':''):'')+'</small></h3>'+(top.map((r,i)=>effRow(r,i,win?'win':undefined)).join('')||'<p class="sim-note">'+empty+'</p>')+'</div>'+
-  (pending.length?'<p class="sim-note">일부 강화 조건은 재료비 검증 전입니다. 미검증 후보는 표시하지 않습니다. 재료 시세 준비 중 · 순위 제외</p>':'');
+  (pending.length?'<p class="sim-note">일부 선수는 재료 시세 준비 중 · 순위 제외</p>':'');
   if(html!==effLastHTML){$('effOut').className='eff-cols';$('effOut').innerHTML=html;effLastHTML=html}
   $('effActions').hidden=!ctx;$('effLoading').hidden=!(ctx&&(ctx.running||ctx.loading));
   if(ctx){
@@ -212,7 +212,7 @@ function openMaterialPlan(plan){
  const dialog=$('materialDialog'),body=$('materialDialogBody'),groups=new Map();
  for(const c of plan.cards){const key=[c.spid||0,c.grade||0,c.ovr,c.price].join(':'),old=groups.get(key);if(old)old.count++;else groups.set(key,{...c,count:1})}
  const at=plan.checkedAt?new Date(plan.checkedAt*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'방금 전';
- body.innerHTML='<dl class="material-summary"><div><dt>총 재료비</dt><dd>'+korBP(plan.cost)+' BP</dd></div><div><dt>부스트 게이지</dt><dd>'+plan.gauge.toFixed(2)+'%</dd></div><div><dt>시세 기준 시간</dt><dd>'+H(at)+'</dd></div></dl><div class="material-cards">'+[...groups.values()].map(c=>'<button type="button" class="material-card"'+(c.spid?' data-material-spid="'+c.spid+'" data-material-card-grade="'+c.grade+'"':'')+'><span><b>'+(c.name?H(c.name):'OVR '+c.ovr)+'</b><small>'+(c.season?H(c.season)+' · ':'')+(c.grade?c.grade+'강 · ':'')+'OVR '+c.ovr+' · '+c.count+'장</small></span><em>'+korBP(c.price)+' BP'+(c.count>1?' × '+c.count:'')+'</em></button>').join('')+'</div><p class="sim-note">재료는 9강 이하이며, 전체 재료 후보 중 당일 거래 카드 3종 이상이 확인된 경우만 사용하고, 추천 카드 자체에도 당일 거래 기록이 있어야 합니다. 같은 선수·강화 단계는 1장만 추천합니다. 단가는 공식 월평균과 최근 거래가 중 높은 값입니다. 실시간 판매 매물과 전체 거래량은 확인되지 않습니다.</p>';
+ body.innerHTML='<dl class="material-summary"><div><dt>총 재료비</dt><dd>'+korBP(plan.cost)+' BP</dd></div><div><dt>부스트 게이지</dt><dd>'+plan.gauge.toFixed(2)+'%</dd></div><div><dt>시세 기준 시간</dt><dd>'+H(at)+'</dd></div></dl><div class="material-cards">'+[...groups.values()].map(c=>'<button type="button" class="material-card"'+(c.spid?' data-material-spid="'+c.spid+'" data-material-card-grade="'+c.grade+'"':'')+'><span><b>'+(c.name?H(c.name):'OVR '+c.ovr)+'</b><small>'+(c.season?H(c.season)+' · ':'')+(c.grade?c.grade+'강 · ':'')+'OVR '+c.ovr+' · '+c.count+'장</small></span><em>'+korBP(c.price)+' BP'+(c.count>1?' × '+c.count:'')+'</em></button>').join('')+'</div><p class="sim-note">실제 매물 가격은 다를 수 있어요.</p>';
  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
 }
 async function openMaterialFor(targetOvr,g,id){

@@ -73,7 +73,7 @@ def main():
     bonus=read_json("/data/rules/grade_bonus.json").get("bonus",[])
     if len(bonus) < 14 or not all(type(x) is int for x in bonus[:14]):
         raise RuntimeError("Grade bonus data unavailable")
-    cache=read_json("/api/boost?cached=1&coverage=1")
+    cache=read_json("/api/boost?cached=1&coverage=1&v=3")
     if "checked" not in cache:
         raise RuntimeError("Production coverage endpoint not ready; skip warmup")
     checked=coverage_keys(cache["checked"])
@@ -83,7 +83,7 @@ def main():
     for i,(spid,g,target_ovr) in enumerate(work):
         if i: time.sleep(8)
         try:
-            data=read_json(f"/api/boost?spid={spid}&grade={g}&ovr={target_ovr}")
+            data=read_json(f"/api/boost?spid={spid}&grade={g}&ovr={target_ovr}&v=3")
             print(f"OVR {target_ovr}:{g}: {'calculated' if data.get('plan') else data.get('reason','unconfirmed')}",flush=True)
         except urllib.error.HTTPError as exc:
             print(f"Stopped on HTTP {exc.code}; production gate respected",flush=True)

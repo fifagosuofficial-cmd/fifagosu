@@ -3,27 +3,37 @@
  * The official helper is the source of both the gauge contribution and the
  * normalized OVR price (the monthly average of daily low trades). A cache row
  * is shared by every target with the same current enhanced OVR and grade.
- * Candidate player names are display examples from the official daily/weekly
- * low-trade lists; their observed trade is never substituted for the official
- * normalized OVR price.
+ * Eligible recent low-trade cards (maximum +9, excluding older annual
+ * classes) are required for every material OVR. The normalized OVR price
+ * is a floor; a higher eligible recent trade price raises the estimate.
+ * Recent trades are evidence, not a guarantee of current sell listings.
  */
-const BASE="https://fconline.nexon.com",SOURCE=BASE+"/DataCenter/PlayerGrow",TTL=24*3600,NEGATIVE_TTL=60*60,SCHEMA=2;
+const BASE="https://fconline.nexon.com",SOURCE=BASE+"/DataCenter/PlayerGrow",TTL=24*3600,NEGATIVE_TTL=60*60,SCHEMA=3;
 const safe=v=>Number.isSafeInteger(v)&&v>0;
 const json=(status,body,ttl=0,retry=0)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":ttl?"public, max-age="+ttl:"no-store","x-content-type-options":"nosniff",...(retry?{"retry-after":String(retry)}:{})}});
 const rowsOf=j=>Array.isArray(j)?j:Array.isArray(j?.PlayerList)?j.PlayerList:Array.isArray(j?.ResultData)?j.ResultData:Array.isArray(j?.ResultData?.PlayerList)?j.ResultData.PlayerList:null;
 const pct=x=>typeof x==="number"||typeof x==="string"&&/^\d+(\.\d+)?$/.test(x)?Number(x):NaN;
 const short=(x,n=80)=>String(x||"").slice(0,n);
 
+// Annual class age is a conservative supply proxy, not live pack availability.
+export function eligibleMaterialSeason(value,year=new Date().getUTCFullYear()){
+ const season=String(value||"").trim().toUpperCase().replace(/\s+/g,"");
+ if(!season||season==="UNKNOWN"||season==="미확인"||season==="-")return false;
+ const match=season.match(/^(20\d{2}|\d{2})(?=[A-Z가-힣]|[-_/]\d{2})/);
+ if(!match)return true;
+ const classYear=Number(match[1])+(match[1].length===2?2000:0);
+ return classYear>year-2;
+}
 function candidatesOf(row){
- const seen=new Set(),out=[];
+ const seen=new Map();
  for(const x of [...(Array.isArray(row?.daily_trade_info)?row.daily_trade_info:[]),...(Array.isArray(row?.weekly_trade_info)?row.weekly_trade_info:[])]){
   const spid=Number(x?.sp_id),grade=Number(x?.sp_grade),marketPrice=Number(x?.min_price);
-  if(!/^\d{8,9}$/.test(String(spid))||!Number.isInteger(grade)||grade<1||grade>13||!safe(marketPrice))continue;
-  const key=spid+":"+grade;if(seen.has(key))continue;seen.add(key);
-  out.push({spid,grade,name:short(x.playername),season:short(x.season,30),marketPrice});
-  if(out.length===20)break;
+  if(!/^\d{8,9}$/.test(String(spid))||!Number.isInteger(grade)||grade<1||grade>9||!safe(marketPrice)||!eligibleMaterialSeason(x?.season))continue;
+  const key=spid+":"+grade,prev=seen.get(key);
+  // Keep the more recent daily observation when the same card appears twice.
+  if(!prev)seen.set(key,{spid,grade,name:short(x.playername),season:short(x.season,30),marketPrice});
  }
- return out;
+ return [...seen.values()].sort((a,b)=>a.marketPrice-b.marketPrice||a.grade-b.grade||a.spid-b.spid).slice(0,20);
 }
 
 export function quoteRows(raw){
@@ -32,7 +42,9 @@ export function quoteRows(raw){
  for(const r of rows){
   const ovr=Number(r?.ovr),price=Number(r?.monthly_average_price),g=pct(r?.stretc);
   if(!Number.isInteger(ovr)||ovr<1||ovr>250||!safe(price)||!Number.isFinite(g)||g<=0||g>100)continue;
-  const v={ovr,price,points:Math.round(g*100),percent:g,candidates:candidatesOf(r)};
+  const candidates=candidatesOf(r);
+  if(!candidates.length)continue;
+  const v={ovr,price:Math.max(price,candidates[0].marketPrice),points:Math.round(g*100),percent:g,candidates};
   if(!out.has(ovr)||price<out.get(ovr).price)out.set(ovr,v);
  }
  return [...out.values()].sort((a,b)=>a.ovr-b.ovr);
@@ -78,7 +90,7 @@ function targetOf(raw,spid,grade){
 }
 function publicCard(row,index){
  const candidates=Array.isArray(row.candidates)?row.candidates:[];
- const c=candidates.length?candidates[index%candidates.length]:null;
+ const c=candidates[0]||null;
  return {ovr:row.ovr,price:row.price,percent:row.percent,...(c||{})};
 }
 
@@ -97,20 +109,20 @@ export async function fetchOfficialPlan(spid,grade,call=upstream,delay=pause){
  let chosen=plan,gauge=await verify(chosen);
  if(gauge!==100){const conservative=cheapestFull(rows,true);if(!conservative||conservative.cards.map(c=>c.ovr).join()===chosen.cards.map(c=>c.ovr).join())return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:null,reason:"not_verified"};chosen=conservative;gauge=await verify(chosen)}
  const used=new Map(),cards=chosen.cards.map(r=>{const i=used.get(r.ovr)||0;used.set(r.ovr,i+1);return publicCard(r,i)});
- return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:gauge===100?{cost:chosen.cost,cards,gauge,grade,targetOvr:init.targetOvr,official:true,priceBasis:"official_monthly_daily_low_average"}:null,reason:gauge===100?null:"not_verified"};
+ return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:gauge===100?{cost:chosen.cost,cards,gauge,grade,targetOvr:init.targetOvr,official:true,priceBasis:"eligible_recent_trade_with_official_monthly_floor"}:null,reason:gauge===100?null:"not_verified"};
 }
 
-const cacheKey=(ovr,grade)=>"v2:"+ovr+":"+grade+":0";
+const cacheKey=(ovr,grade)=>"v"+SCHEMA+":"+ovr+":"+grade+":0";
 const cacheBody=(data,spid)=>({...data,spid});
-async function readCache(db,key,now){const hit=await db.prepare("SELECT body,created FROM boost_material_cache WHERE key=? AND created>?").bind(key,now-TTL).first();if(!hit)return null;const data=JSON.parse(hit.body),ttl=data.plan?TTL:NEGATIVE_TTL;return hit.created+ttl>now?{data,ttl:Math.max(1,ttl-now+hit.created)}:null}
+async function readCache(db,key,now){const hit=await db.prepare("SELECT body,created FROM boost_material_cache WHERE key=? AND created>?").bind(key,now-TTL).first();if(!hit)return null;const data=JSON.parse(hit.body),ttl=data.plan?TTL:NEGATIVE_TTL;return data.schema===SCHEMA&&hit.created+ttl>now?{data,ttl:Math.max(1,ttl-now+hit.created)}:null}
 
 export async function onRequestGet({request,env}){
  const u=new URL(request.url),id=u.searchParams.get("spid")||"",g=u.searchParams.get("grade")||"",ovrText=u.searchParams.get("ovr")||"";
  if(u.searchParams.get("cached")==="1"){
   if(request.headers.get("sec-fetch-site")==="cross-site")return json(400,{message:"잘못된 요청입니다."});
   const db=env.COMMUNITY_DB;if(!db)return json(503,{items:[]});
-  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1",summary=u.searchParams.get("summary")==="1";
-   for(const row of result.results||[]){try{const d=JSON.parse(row.body),key=d.targetOvr+":"+d.grade;if(seen.has(key))continue;seen.add(key);if(safe(d.targetOvr)&&safe(d.grade)&&safe(d.generated))checked.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(d.plan?.official&&d.plan.gauge===100)items.push({targetOvr:d.targetOvr,grade:d.grade,plan:summary?{official:true,gauge:100,cost:d.plan.cost,grade:d.grade,targetOvr:d.targetOvr}:d.plan,generated:d.generated});if(!summary&&Array.isArray(d.rows)){const materials=d.rows.filter(r=>safe(r.ovr)&&safe(r.points)&&r.points<=10000).map(r=>[r.ovr,r.points]);if(materials.length)quotes.push({targetOvr:d.targetOvr,grade:d.grade,materials})}}catch{}}
+  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE key LIKE 'v3:%' AND created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1",summary=u.searchParams.get("summary")==="1";
+   for(const row of result.results||[]){try{const d=JSON.parse(row.body),key=d.targetOvr+":"+d.grade;if(d.schema!==SCHEMA||seen.has(key))continue;seen.add(key);if(safe(d.targetOvr)&&safe(d.grade)&&safe(d.generated))checked.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(d.plan?.official&&d.plan.gauge===100)items.push({targetOvr:d.targetOvr,grade:d.grade,plan:summary?{official:true,gauge:100,cost:d.plan.cost,grade:d.grade,targetOvr:d.targetOvr}:d.plan,generated:d.generated});if(!summary&&Array.isArray(d.rows)){const materials=d.rows.filter(r=>safe(r.ovr)&&safe(r.points)&&r.points<=10000).map(r=>[r.ovr,r.points]);if(materials.length)quotes.push({targetOvr:d.targetOvr,grade:d.grade,materials})}}catch{}}
    return json(200,coverage?{checked}:summary?{items}:{items,quotes},summary?60:30);
   }catch{return json(503,{items:[]})}
  }

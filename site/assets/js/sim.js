@@ -212,7 +212,7 @@ function openMaterialPlan(plan){
  const dialog=$('materialDialog'),body=$('materialDialogBody'),groups=new Map();
  for(const c of plan.cards){const key=[c.spid||0,c.grade||0,c.ovr,c.price].join(':'),old=groups.get(key);if(old)old.count++;else groups.set(key,{...c,count:1})}
  const at=plan.checkedAt?new Date(plan.checkedAt*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'방금 전';
- body.innerHTML='<dl class="material-summary"><div><dt>총 재료비</dt><dd>'+korBP(plan.cost)+' BP</dd></div><div><dt>부스트 게이지</dt><dd>'+plan.gauge.toFixed(2)+'%</dd></div><div><dt>시세 기준 시간</dt><dd>'+H(at)+'</dd></div></dl><div class="material-cards">'+[...groups.values()].map(c=>'<button type="button" class="material-card"'+(c.spid?' data-material-spid="'+c.spid+'" data-material-card-grade="'+c.grade+'"':'')+'><span><b>'+(c.name?H(c.name):'OVR '+c.ovr)+'</b><small>'+(c.season?H(c.season)+' · ':'')+(c.grade?c.grade+'강 · ':'')+'OVR '+c.ovr+' · '+c.count+'장</small></span><em>'+korBP(c.price)+' BP'+(c.count>1?' × '+c.count:'')+'</em></button>').join('')+'</div><p class="sim-note">OVR별 단가는 FC 온라인 공식 도우미의 일일 최저 거래가 월평균입니다. 대표 카드는 공식 최근 저가 거래 후보이며 실제 매물은 달라질 수 있습니다.</p>';
+ body.innerHTML='<dl class="material-summary"><div><dt>총 재료비</dt><dd>'+korBP(plan.cost)+' BP</dd></div><div><dt>부스트 게이지</dt><dd>'+plan.gauge.toFixed(2)+'%</dd></div><div><dt>시세 기준 시간</dt><dd>'+H(at)+'</dd></div></dl><div class="material-cards">'+[...groups.values()].map(c=>'<button type="button" class="material-card"'+(c.spid?' data-material-spid="'+c.spid+'" data-material-card-grade="'+c.grade+'"':'')+'><span><b>'+(c.name?H(c.name):'OVR '+c.ovr)+'</b><small>'+(c.season?H(c.season)+' · ':'')+(c.grade?c.grade+'강 · ':'')+'OVR '+c.ovr+' · '+c.count+'장</small></span><em>'+korBP(c.price)+' BP'+(c.count>1?' × '+c.count:'')+'</em></button>').join('')+'</div><p class="sim-note">재료는 9강 이하의 최근 거래 카드만 사용하며 오래된 연도형 시즌을 제외합니다. 단가는 공식 월평균과 추천 카드 최근 거래가 중 높은 값입니다. 실제 매물과 가격은 달라질 수 있습니다.</p>';
  if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','');
 }
 async function openMaterialFor(targetOvr,g,id){
@@ -225,7 +225,7 @@ function loadCachedPlans(force=false){
  if(force){cachedPlansP=null;cachedPlansAt=0}
  if(Date.now()-cachedPlansAt>120000)cachedPlansP=null;
  if(!cachedPlansP){cachedPlansAt=Date.now();cachedPlansP=(async()=>{try{
-  const r=await fetch("/api/boost?cached=1&summary=1",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(5000):undefined});if(!r.ok){cachedPlansP=null;return;}
+  const r=await fetch("/api/boost?cached=1&summary=1&v=3",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(5000):undefined});if(!r.ok){cachedPlansP=null;return;}
   const d=await r.json();for(const item of d.items||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&item.grade>=1&&item.grade<MAX&&validRankPlan(item.plan)){const k=planKey(item.targetOvr,item.grade);rankPlans.set(k,{...item.plan,checkedAt:item.generated||null});effPlanRevision++}}
   if(effCtx&&effActive(effCtx))effPaint(effCtx);
  }catch{cachedPlansP=null}})();}return cachedPlansP;
@@ -240,7 +240,7 @@ async function loadOfficial(g,id=SEL?.c.id,base=SEL?.c.id===id?baseOvr():0){
  if(officialPending.has(key))return officialPending.get(key);
  officialErrors.delete(key);
  const task=(async()=>{try{
-   const r=await timedFetch('/api/boost?cacheOnly=1&spid='+encodeURIComponent(id)+'&grade='+g+'&ovr='+targetOvr,5000,{credentials:'same-origin'});
+   const r=await timedFetch('/api/boost?cacheOnly=1&spid='+encodeURIComponent(id)+'&grade='+g+'&ovr='+targetOvr+'&v=3',5000,{credentials:'same-origin'});
    const d=r.body;
    if(!r.ok||!d){const e=Error(d?.message||"저장된 재료비 조회 오류 ("+r.status+")");e.code=d?.code||"http_"+r.status;throw e}
    const plan=d.plan?{...d.plan,checkedAt:d.generated||null}:null;

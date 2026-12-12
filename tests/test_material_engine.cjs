@@ -12,7 +12,7 @@ const boost=()=>import("data:text/javascript;base64,"+Buffer.from(boostSource).t
 test("official OVR quotes optimize and verify actual gauge instead of extrapolating",async()=>{
  const {quoteRows,cheapestFull,fetchOfficialPlan}=await boost();
  const candidate={min_price:15000,sp_id:101004000,season:"ICON",playername:"데니스 베르캄프",sp_grade:1};
- const raw=[{ovr:121,stretc:"20.44",monthly_average_price:15805,daily_trade_info:[candidate]},{ovr:124,stretc:"50.00",monthly_average_price:49510},{ovr:127,stretc:"100.00",monthly_average_price:116245},{ovr:130,stretc:"100.00",monthly_average_price:0}];
+ const raw=[{ovr:121,stretc:"20.44",monthly_average_price:15805,daily_trade_info:[candidate]},{ovr:124,stretc:"50.00",monthly_average_price:49510,daily_trade_info:[{...candidate,sp_id:101004001}]},{ovr:127,stretc:"100.00",monthly_average_price:116245,daily_trade_info:[{...candidate,sp_id:101004002}]},{ovr:130,stretc:"100.00",monthly_average_price:0}];
  const init={PlayerList:[{spid:100004000,n1strong:1,overallrating:121,playername:"데니스 베르캄프",sesaon:"ICON TM"}]};
  assert.equal(quoteRows(raw).length,3);
  const plan=cheapestFull(quoteRows(raw));assert.equal(plan.cost,79025);assert.equal(plan.cards.length,5);
@@ -38,7 +38,7 @@ test("optimizer considers mixed OVRs, fewer than five cards and rejects partial 
 
 test("high OVR prices retain the full official value instead of collapsing to millions",async()=>{
  const {quoteRows,cheapestFull}=await boost();
- const rows=quoteRows([{ovr:148,stretc:"20",monthly_average_price:61622222222}]);
+ const rows=quoteRows([{ovr:148,stretc:"20",monthly_average_price:61622222222,daily_trade_info:[{min_price:60000000000,sp_id:101004000,season:"ICON",sp_grade:8}]}]);
  const plan=cheapestFull(rows);
  assert.equal(rows[0].price,61622222222);
  assert.equal(plan.cost,308111111110);
@@ -69,7 +69,7 @@ test("efficiency ranks only from precomputed shared official costs",()=>{
 });
 test("cached boost endpoint returns only full-gauge shared plans and never calls upstream",async()=>{
  const {onRequestGet}=await boost();let min=0;const good={targetOvr:121,grade:1,generated:100,plan:{official:true,gauge:100,cost:5}},bad={...good,targetOvr:122,plan:{official:true,gauge:99}};
- const db={batch:async()=>[],prepare(sql){return {bind(v){min=v;return {all:async()=>({results:[{body:JSON.stringify(good)},{body:JSON.stringify(bad)},{body:"bad json"}]})}}}}};
+ const db={batch:async()=>[],prepare(sql){return {bind(v){min=v;return {all:async()=>({results:[{body:JSON.stringify({...good,schema:2})},{body:JSON.stringify({...good,schema:3})},{body:JSON.stringify({...bad,schema:3})},{body:"bad json"}]})}}}}};
  const r=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1"),env:{COMMUNITY_DB:db}});
  assert.equal(r.status,200);assert.deepEqual((await r.json()).items,[good]);assert.ok(min>0);
  const compact=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1&summary=1"),env:{COMMUNITY_DB:db}}),body=await compact.json();
@@ -155,3 +155,23 @@ test("ranking skips missing quotes and keeps precompute status below results",()
 
 
 test("non-official and partial-gauge plans cannot enter efficiency ranking",()=>{const fs=require("node:fs"),vm=require("node:vm"),s=fs.readFileSync(require("node:path").join(__dirname,"../site/assets/js/sim.js"),"utf8"),ctx={};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("function effWithMaterial("),s.indexOf("function parseEffBudget(")),ctx);const row={ovr:137,g:1,buy:1e12,ret:2e12,netUp:2e12};assert.equal(ctx.effWithMaterial(row,{local:true,gauge:100,cost:1999999}),null);assert.equal(ctx.effWithMaterial(row,{official:true,gauge:99.99,cost:1e10}),null);assert.ok(ctx.effWithMaterial(row,{official:true,gauge:100,cost:1e10}));});
+
+test("material quotes exclude +10 through +13 and old annual classes before optimization",async()=>{
+ const {quoteRows,cheapestFull,eligibleMaterialSeason,fetchOfficialPlan}=await boost();
+ assert.equal(eligibleMaterialSeason("23UCL",2026),false);
+ assert.equal(eligibleMaterialSeason("22TOTS",2026),false);
+ assert.equal(eligibleMaterialSeason("26UCL",2026),true);
+ assert.equal(eligibleMaterialSeason("ICON",2026),true);
+ const card=(sp_id,sp_grade,season,min_price)=>({sp_id,sp_grade,season,min_price,playername:"재료"});
+ const invalid=[card(101004001,13,"ICON",1),card(101004002,10,"ICON",2),card(101004003,1,"23UCL",3),card(101004004,8,"22TOTS",4)];
+ const valid=[card(101004005,9,"ICON",250),card(101004006,8,"ICON",300)];
+ const raw=[{ovr:130,stretc:"20",monthly_average_price:100,daily_trade_info:[...invalid,...valid]},{ovr:131,stretc:"100",monthly_average_price:1,weekly_trade_info:invalid}];
+ const rows=quoteRows(raw);
+ assert.equal(rows.length,1);assert.equal(rows[0].price,250);
+ assert.deepEqual(rows[0].candidates.map(c=>c.grade),[9,8]);assert.equal(cheapestFull(rows).cost,1250);
+ const init={PlayerList:[{spid:100004000,n1strong:1,overallrating:130}]};
+ const result=await fetchOfficialPlan(100004000,1,async endpoint=>endpoint==="PlayerGrowInit"?init:endpoint==="RecommendOVRList"?raw:{strBoostPer:"100"},async()=>{});
+ assert.equal(result.schema,3);assert.equal(result.plan.cost,1250);
+ assert.ok(result.plan.cards.every(c=>c.grade<=9&&c.season==="ICON"&&c.price>=c.marketPrice));
+ assert.equal(quoteRows([{ovr:130,stretc:"100",monthly_average_price:1,daily_trade_info:invalid}]).length,0);
+});

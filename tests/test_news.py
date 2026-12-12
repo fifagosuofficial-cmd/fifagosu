@@ -142,7 +142,18 @@ def test_press_links_go_directly_to_publisher_and_legacy_pages_only_redirect():
     home = (root / "site" / "templates" / "index.html").read_text("utf-8")
     board = (root / "site" / "templates" / "news.html").read_text("utf-8")
     build = (root / "site" / "build.py").read_text("utf-8")
-    assert 'href="{{ lead.url|e }}"' in home
-    assert 'href="{{ x.url|e }}"' in home
+    # The home now renders all headlines in a single loop; test the actual HTML,
+    # not the obsolete lead variable. Verify escaping and every publisher link.
+    section = '<section ' + home.split('<section class="portal-list portal-news home-news"', 1)[1].split('</section>', 1)[0] + '</section>'
+    section = section.replace('<section ', '<section class="portal-list portal-news home-news" ', 1)
+    articles = [dict(x, id=str(i), url=f"https://example.com/article/{i}?a=1&b=2") for i in range(9)]
+    rendered = env.from_string('{% import "_news.html" as N with context %}' + section).render(
+        root="/", news={"world": articles}
+    )
+    headlines = BeautifulSoup(rendered, "html.parser").select(".home-news-list a")
+    assert len(headlines) == 8
+    assert [a["href"] for a in headlines] == [a["url"] for a in articles[:8]]
+    assert all(a["target"] == "_blank" and "noopener" in a["rel"] and "noreferrer" in a["rel"] for a in headlines)
+    assert x["summary"][0] not in rendered
     assert '{% if P %}href="{{ x.url|e }}"' in board
     assert '"press_redirect.html"' in build and "valid_press_url" in build

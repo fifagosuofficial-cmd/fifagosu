@@ -1218,7 +1218,14 @@ async function runDiag(nick){
   Promise.allSettled([dLoadRanker(a,dMode,seq),dLoadRating(a,dMode,seq)]).then(()=>{if(seq===diagSeq)dEnrich(a,seq)});
 }
 function dClear(){['dCards','dPanel','dMatches','dSum','dReport','dReportHead'].forEach(id=>$(id).innerHTML='');$('dTip').hidden=true;$('dReportShell').hidden=true;$('dTc').hidden=true;$('dAllN').textContent=''}
-$('dForm').addEventListener('submit',e=>{e.preventDefault();$('dQuick').open=false;runDiag($('dNick').value)});
+$('dForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  $('dQuick').open=false;
+  const input=$('dNick');
+  const nick=input.value.trim();
+  if(!nick){input.focus();return}
+  runDiag(nick);
+});
 $('dBoard').addEventListener('click',e=>{const fav=e.target.closest('[data-dfavorite-toggle]');if(fav){dChangeFavorite(fav.dataset.dfavoriteToggle);return}if(e.target.closest('[data-sample]')){$('dNick').value='예시';runDiag('예시')}});
 $('dCount').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;dCount=+b.dataset.n;$('dCount').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));runDiag($('dNick').value)});
 $('dMode').addEventListener('click',e=>{const b=e.target.closest('[data-mode]');if(!b)return;dMode=b.dataset.mode;$('dMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));runDiag($('dNick').value)});
@@ -1605,12 +1612,11 @@ if($('hCardForm'))$('hCardForm').addEventListener('submit',e=>{e.preventDefault(
 
 if(LIVE){
   $('notice').hidden=true;
-  if(!dQueryStarted){$('dNick').value='';$('dBoard').innerHTML='<div><div class="nick">구단주 검색</div><div class="meta">닉네임을 넣고 진단하기를 누르세요.</div></div>'}
+  if(!dQueryStarted)$('dNick').value='';
 }else{
   $('notice').hidden=false;
   const ks=window.FG_SNAP?Object.keys(FG_SNAP):[];const k=ks.find(x=>FG_SNAP[x].matches.length>=5);
   if(k){const m=k.split('|')[1];if(m!==dMode){dMode=m;$('dMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m))}$('dNick').value=FG_SNAP[k].basic.nickname;runDiag($('dNick').value)}
-  else{$('dBoard').innerHTML='<div><div class="nick">구단주 검색</div><div class="meta">닉네임을 넣고 진단하기를 누르세요.</div></div>'}
 }
 initCards();
 {const h=location.hash.replace('#',''),bv=document.body.dataset.view;

@@ -114,14 +114,20 @@
 
 <!-- ================= 전적 진단 ================= -->
 <main id="v-diag" class="wrap"{% if view!='diag' %} hidden{% endif %}>
-  <form class="ask" id="dForm" autocomplete="off">
-    <div class="d-search-row"><input id="dNick" value="" placeholder="구단주 닉네임" aria-label="구단주 닉네임"><details id="dQuick" class="dquick-menu"><summary class="dquick-trigger" aria-label="즐겨찾기 및 구단 메뉴"><span class="dquick-star" aria-hidden="true">★</span><span>즐겨찾기</span><small id="dFavCount" hidden></small><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="dquick-popover"><div class="dquick-pop-head"><b>즐겨찾기</b><span>최대 10개</span></div><div id="dFavs" class="dquick-list"><span class="muted">즐겨찾기가 없어요.</span></div><div class="dquick-actions"><button type="button" class="ghost" id="dFav" disabled>☆ 즐겨찾기 추가</button><button type="button" class="ghost" id="dMine" disabled>내 구단 등록</button><button type="button" class="ghost" id="dShare" disabled>진단 공유</button></div><small id="dUpdated"></small></div></details></div>
-    <div class="seg" role="group" aria-label="경기 모드" id="dMode">
-      <button type="button" data-mode="50" aria-pressed="true">공식경기</button>
-      <button type="button" data-mode="52" aria-pressed="false">감독모드</button>
+  <form class="ask" id="dForm" autocomplete="off" role="search" aria-labelledby="dSearchTitle">
+    <h1 id="dSearchTitle"><label for="dNick">구단주 검색</label></h1>
+    <div class="d-search-row">
+      <input id="dNick" placeholder="FC 온라인 구단주 닉네임 입력" enterkeyhint="search">
+      <button class="go" type="submit">진단하기</button>
     </div>
-    <div class="seg" role="group" aria-label="분석 경기 수" id="dCount"><button type="button" data-n="30" aria-pressed="true">30경기</button><button type="button" data-n="50" aria-pressed="false">50경기</button><button type="button" data-n="100" aria-pressed="false">100경기</button></div>
-    <button class="go" type="submit">진단하기</button>
+    <div class="d-search-options">
+      <div class="seg" role="group" aria-label="경기 모드" id="dMode">
+        <button type="button" data-mode="50" aria-pressed="true">공식경기</button>
+        <button type="button" data-mode="52" aria-pressed="false">감독모드</button>
+      </div>
+      <div class="seg" role="group" aria-label="분석 경기 수" id="dCount"><button type="button" data-n="30" aria-pressed="true">30경기</button><button type="button" data-n="50" aria-pressed="false">50경기</button><button type="button" data-n="100" aria-pressed="false">100경기</button></div>
+      <details id="dQuick" class="dquick-menu"><summary class="dquick-trigger" aria-label="즐겨찾기 및 구단 메뉴"><span class="dquick-star" aria-hidden="true">★</span><span>즐겨찾기</span><small id="dFavCount" hidden></small><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="dquick-popover"><div class="dquick-pop-head"><b>즐겨찾기</b><span>최대 10개</span></div><div id="dFavs" class="dquick-list"><span class="muted">즐겨찾기가 없어요.</span></div><div class="dquick-actions"><button type="button" class="ghost" id="dFav" disabled>☆ 즐겨찾기 추가</button><button type="button" class="ghost" id="dMine" disabled>내 구단 등록</button><button type="button" class="ghost" id="dShare" disabled>진단 공유</button></div><small id="dUpdated"></small></div></details>
+    </div>
   </form>
   <div class="diag-intro">
     <div class="board" id="dBoard"></div>

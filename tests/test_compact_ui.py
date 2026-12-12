@@ -296,7 +296,7 @@ def test_home_portal_approved_three_column_grid_and_live_links():
     assert side.index('portal-login') < side.index('home-notices')
     assert 'data-portal-member' in side and 'data-portal-login' in side and 'href="/mypage/"' in side
     assert 'grid-template-areas: "news index account"' in css
-    assert 'grid-template-areas: "login" "index" "news" "notices"' in css
+    assert 'grid-template-areas: "index" "news" "notices"' in css
     assert 'home-hero-tactics' in css
     assert 'background: var(--fg-surface); color: var(--fg-text)' in css
 
@@ -322,11 +322,22 @@ def test_home_mobile_layout_prioritizes_account_and_index_without_changing_deskt
     html = (ROOT / "site/templates/index.html").read_text("utf-8")
     mobile = css.split("/* Mobile-first homepage:", 1)[1]
     assert '@media (max-width: 760px)' in mobile
-    assert 'grid-template-areas: "login" "index" "news" "notices"' in mobile
-    assert 'grid-template-areas: "login" "news" "notices"' in mobile
-    assert 'grid-template-areas: "login login" "index news" "notices notices"' in mobile
+    assert 'grid-template-areas: "index" "news" "notices"' in mobile
+    assert 'grid-template-areas: "news" "notices"' in mobile
+    assert 'grid-template-areas: "index news" "notices notices"' in mobile
     assert '.home-portal-side { display: contents; }' in mobile
     assert '.fg-brand-tagline { display: none !important; }' in mobile
     assert 'grid-template-areas: "news index account"' in css
     assert 'for x in news.world[:8]' in html
     assert 'data-portal-login' in html and 'data-fgix-period' in html
+
+
+def test_mobile_home_hides_duplicate_login_but_retains_header_account_access():
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    base = (ROOT / "site/templates/base.html").read_text("utf-8")
+    mobile = css.split("/* Mobile-first homepage:", 1)[1]
+    assert mobile.count(".home-portal-side > .home-login-feature { display: none !important; }") == 2
+    assert 'grid-template-areas: "login' not in mobile
+    assert 'body[data-view="home"] header.top > .row { display: flex !important;' in mobile
+    assert 'class="fg-account-icon" href="/mypage/"' in base
+    assert 'grid-template-areas: "news index account"' in css

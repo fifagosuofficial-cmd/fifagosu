@@ -824,7 +824,7 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
   #v-home .home-portal-grid > .home-portal-side { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); grid-template-rows: auto; }
   #v-home .home-portal-grid:not(:has(> .fg-index)) > .home-news { grid-column: 1 / -1; }
 }
-/* Mobile-first homepage: essential actions and index before editorial content.
+/* Mobile-first homepage: index before editorial content; login is accessible from the header.
    Preserve the approved desktop three-column layout and every real data row. */
 @media (max-width: 760px) {
   body[data-view="home"] > .wrap[data-ad-layout="public"] { width: calc(100% - 16px); max-width: 100%; }
@@ -854,19 +854,13 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
   #v-home .home-hero-cta svg { width: 16px; height: 16px; }
   #v-home .home-portal-grid {
     grid-template-columns: minmax(0,1fr);
-    grid-template-areas: "login" "index" "news" "notices";
+    grid-template-areas: "index" "news" "notices";
     grid-template-rows: auto; gap: 8px; align-items: start;
   }
-  #v-home .home-portal-grid:not(:has(> .fg-index)) { grid-template-areas: "login" "news" "notices"; }
+  #v-home .home-portal-grid:not(:has(> .fg-index)) { grid-template-areas: "news" "notices"; }
   #v-home .home-portal-grid > .home-portal-side { display: contents; }
-  #v-home .home-portal-side > .home-login-feature {
-    grid-area: login; display: grid; grid-template-columns: minmax(0,1fr) auto;
-    align-items: center; gap: 8px; padding: 8px 10px;
-  }
+  #v-home .home-portal-side > .home-login-feature { display: none !important; }
   #v-home .home-portal-side > .home-notices { grid-area: notices; }
-  #v-home .home-login-feature h2 { font-size: 13px; margin: 0 0 2px; }
-  #v-home .home-login-feature p { font-size: 11px; line-height: 1.35; }
-  #v-home .home-login-feature .portal-login-button { width: auto; min-height: 36px; padding: 7px 9px; font-size: 12px; white-space: nowrap; }
   #v-home .home-portal-grid > .fg-index { padding: 9px 10px; gap: 4px; grid-template-rows: auto auto auto auto; }
   #v-home .home-portal-grid .fgix-head { gap: 5px; }
   #v-home .home-portal-grid .fgix-head h2 { font-size: 14px; margin: 0 0 4px; }
@@ -890,15 +884,23 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
   #v-home .slot[data-ad-slot].is-preview { min-height: 60px; margin: 0; }
 }
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 1000px) {
+  body[data-view="home"] header.top > .row { display: flex !important; min-height: 0 !important; padding: 3px 9px !important; gap: 8px !important; }
+  body[data-view="home"] .fg-brand-tagline, body[data-view="home"] .top .fg-install-top { display: none !important; }
+  body[data-view="home"] .top .logo img { width: 90px !important; max-height: 30px !important; }
+  body[data-view="home"] .fg-portal-search { flex: 1 1 0 !important; min-width: 0; }
+  body[data-view="home"] .fg-portal-search .ask { min-height: 32px; }
+  body[data-view="home"] .fg-portal-search .ask input, body[data-view="home"] .fg-portal-search .ask .go { min-height: 30px; padding-block: 3px !important; }
+  body[data-view="home"] .top .fg-account-icon { width: auto !important; min-height: 32px; padding: 3px 7px !important; white-space: nowrap; }
   #v-home .home-hero { min-height: 0; padding: 10px 14px; grid-template-columns: minmax(0,1fr) auto; }
   #v-home .home-hero h1 { font-size: 24px; }
   #v-home .home-hero h1 strong { display: inline; }
   #v-home .home-hero p { margin-top: 4px; }
-  #v-home .home-portal-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "login login" "index news" "notices notices"; gap: 8px; align-items: start; }
-  #v-home .home-portal-grid:not(:has(> .fg-index)) { grid-template-areas: "login login" "news news" "notices notices"; }
+  #v-home .home-portal-grid { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "index news" "notices notices"; gap: 8px; align-items: start; }
+  #v-home .home-portal-grid:not(:has(> .fg-index)) { grid-template-areas: "news news" "notices notices"; }
   #v-home .home-portal-grid > .home-portal-side { display: contents; }
-  #v-home .home-portal-side > .home-login-feature { grid-area: login; display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 6px 10px; }
-  #v-home .home-login-feature .portal-login-button { width: auto; padding: 6px 12px; }
+  #v-home .home-portal-side > .home-login-feature { display: none !important; }
+  /* Keep account access in the compact landscape navigation rather than a home card. */
+  body[data-view="home"] .top .fg-account-text { display: inline !important; }
   #v-home .home-portal-side > .home-notices { grid-area: notices; }
   #v-home .market-dashboard .mk-panel { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 }

@@ -63,6 +63,12 @@ def candidates(pool, checked, tick, bonus, limit=4):
             break
     return out
 
+def coverage_keys(rows):
+    """Accept new coverage rows and ignore a short-lived legacy CDN response."""
+    return {(x["targetOvr"], x["grade"]) for x in rows
+            if isinstance(x, dict) and type(x.get("targetOvr")) is int
+            and type(x.get("grade")) is int}
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--limit",type=int,default=4)
@@ -75,7 +81,7 @@ def main():
     cache=read_json("/api/boost?cached=1&coverage=1")
     if "checked" not in cache:
         raise RuntimeError("Production coverage endpoint not ready; skip warmup")
-    checked={(x["targetOvr"],x["grade"]) for x in cache["checked"]}
+    checked=coverage_keys(cache["checked"])
     tick=int(datetime.now(timezone.utc).timestamp()//600)
     work=candidates(pool,checked,tick,bonus,limit)
     print(f"Fresh checked: {len(checked)}, selected: {len(work)}",flush=True)

@@ -13,3 +13,8 @@ def test_rotation_skips_fresh_and_invalid_candidates():
     assert (100000003,1,120) in result
     assert len(result)<=4
     assert all(1<=g<=12 for _,g,_ in result)
+
+
+def test_coverage_transition_ignores_legacy_rows():
+    rows=[{"spid":100000001,"grade":1},{"targetOvr":121,"grade":1}]
+    assert warm.coverage_keys(rows) == {(121,1)}

@@ -27,12 +27,15 @@ def test_candidates_cover_unprofitable_conditions_for_simulator():
     assert {(ovr,g) for _,g,ovr in result} == {(100,1),(101,1)}
 
 
-def test_warm_prioritizes_common_ovr_and_interleaves_stages():
-    pool=[[100000001,"A",150,[100,200,300]],[100000002,"B",110,[100,200,300]],[100000003,"C",110,[100,200,300]]]
+def test_warm_prioritizes_profitable_high_value_conditions_over_low_ovr():
     bonus=[0,0,1,2,4,6,8,11,15,17,19,21,24,27]
-    work=warm.candidates(pool,set(),0,bonus,2)
-    assert {(g,ovr) for _,g,ovr in work} == {(1,110),(2,111)}
-
+    low=[[100000000+i,"low",58+i%4,[100,200,300]] for i in range(1,101)]
+    high=[[200000001,"high",130,[10**10,4*10**10,10**11]],
+          [200000002,"high2",135,[2*10**10,10**11,5*10**11]]]
+    work=warm.candidates(low+high,set(),0,bonus,4)
+    assert len(work)==4
+    assert all(ovr>=130 for _,_,ovr in work[:3])
+    assert any(ovr<100 for _,_,ovr in warm.candidates(low+high,set(),0,bonus,24))
 
 def test_unattempted_conditions_are_preferred_to_expired_negatives():
     pool=[[100000001,"A",150,[100,200]],[100000002,"B",110,[100,200]],[100000003,"C",110,[100,200]]]

@@ -341,3 +341,20 @@ def test_mobile_home_hides_duplicate_login_but_retains_header_account_access():
     assert 'body[data-view="home"] header.top > .row { display: flex !important;' in mobile
     assert 'class="fg-account-icon" href="/mypage/"' in base
     assert 'grid-template-areas: "news index account"' in css
+
+def test_mobile_shared_header_reserves_logo_space_and_truncates_long_member_name():
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    base = (ROOT / "site/templates/base.html").read_text("utf-8")
+    welcome = (ROOT / "site/assets/js/welcome.js").read_text("utf-8")
+    mobile = css.split("/* Mobile shared header:", 1)[1]
+    assert 'grid-template-columns: auto minmax(0, 1fr) !important' in mobile
+    assert 'grid-column: 1; grid-row: 1;' in mobile
+    assert 'grid-column: 2; grid-row: 1;' in mobile
+    assert 'width: 100% !important; max-width: 100% !important; min-width: 0;' in mobile
+    assert 'text-overflow: ellipsis; white-space: nowrap' in mobile
+    assert '.fg-welcome-suffix' in mobile and 'class="fg-welcome-suffix"' in base
+    assert ':has(.fg-welcome:not([hidden])) .fg-account-text' in mobile
+    assert 'class="fg-account-icon" href="/mypage/"' in base
+    assert 'name.textContent=m.nickname' in welcome
+    assert 'welcome.title=m.nickname' in welcome
+    assert 'max-width: 42% !important' in mobile

@@ -905,3 +905,55 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
   #v-home .market-dashboard .mk-panel { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
 }
 
+
+/* Mobile shared header: reserve separate logo and member columns.
+   The greeting can shrink, but the account control and rank never overlap. */
+@media (max-width: 760px) {
+  header.top > .row, body[data-view="home"] header.top > .row {
+    grid-template-columns: auto minmax(0, 1fr) !important;
+    box-sizing: border-box; min-width: 0;
+    gap: 5px 8px !important;
+  }
+  header.top > .row > .fg-brand-lockup {
+    grid-column: 1; grid-row: 1; min-width: 0; max-width: 100%;
+  }
+  header.top > .row .fg-brand-tagline { display: none !important; }
+  header.top > .row .logo img { width: 116px !important; height: auto !important; max-width: 100%; }
+  header.top > .row > .fg-account-group {
+    grid-column: 2; grid-row: 1; justify-self: stretch;
+    width: 100% !important; max-width: 100% !important; min-width: 0;
+    margin: 0 !important; gap: 5px !important;
+    display: flex; align-items: center; justify-content: flex-end;
+  }
+  header.top > .row > .fg-portal-search { min-width: 0; grid-column: 1/-1; grid-row: 2; }
+  header.top > .row .fg-welcome:not([hidden]) {
+    display: flex; flex: 0 1 auto; min-width: 0; max-width: 100%;
+    overflow: hidden; gap: 4px; padding: 0; white-space: nowrap;
+  }
+  header.top > .row .fg-welcome-rank { width: 23px; height: 23px; flex: none; }
+  header.top > .row .fg-welcome-copy, header.top > .row .fg-welcome-message {
+    min-width: 0; flex: 1 1 auto; overflow: hidden;
+  }
+  header.top > .row .fg-welcome-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  header.top > .row .fg-welcome-suffix, header.top > .row .fg-welcome-xp { display: none !important; }
+  header.top > .row .fg-account-group .fg-account-icon {
+    flex: 0 0 auto; margin: 0 !important; min-height: 36px;
+    width: auto !important; max-width: 100%; padding: 4px 7px !important;
+  }
+  header.top > .row .fg-account-group:has(.fg-welcome:not([hidden])) .fg-account-text { display: none !important; }
+}
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1000px) {
+  body[data-view="home"] header.top > .row > .fg-brand-lockup { flex: 0 0 auto; }
+  body[data-view="home"] header.top > .row .logo img { width: 90px !important; }
+  body[data-view="home"] header.top > .row > .fg-account-group {
+    flex: 0 1 42%; width: auto !important; max-width: 42% !important; min-width: 0; margin: 0 !important;
+  }
+  body[data-view="home"] header.top > .row .fg-welcome:not([hidden]) { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; }
+  body[data-view="home"] header.top > .row .fg-welcome-copy,
+  body[data-view="home"] header.top > .row .fg-welcome-message,
+  body[data-view="home"] header.top > .row .fg-welcome-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body[data-view="home"] header.top > .row .fg-welcome-suffix,
+  body[data-view="home"] header.top > .row .fg-welcome-xp,
+  body[data-view="home"] header.top > .row .fg-account-group:has(.fg-welcome:not([hidden])) .fg-account-text { display: none !important; }
+  body[data-view="home"] header.top > .row .fg-account-icon { flex: 0 0 auto; margin: 0 !important; }
+}

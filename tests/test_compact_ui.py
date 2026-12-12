@@ -296,7 +296,7 @@ def test_home_portal_approved_three_column_grid_and_live_links():
     assert side.index('portal-login') < side.index('home-notices')
     assert 'data-portal-member' in side and 'data-portal-login' in side and 'href="/mypage/"' in side
     assert 'grid-template-areas: "news index account"' in css
-    assert 'grid-template-areas: "news" "index" "account"' in css
+    assert 'grid-template-areas: "login" "index" "news" "notices"' in css
     assert 'home-hero-tactics' in css
     assert 'background: var(--fg-surface); color: var(--fg-text)' in css
 
@@ -316,3 +316,17 @@ def test_home_portal_preserves_middle_and_both_external_ad_rails():
     assert 'calc(100% - 384px)' in css
     assert 'data-ad-slot="home-market-right"' not in html
     assert 'home-market-right' not in cfg["ads"]["slots"]
+
+def test_home_mobile_layout_prioritizes_account_and_index_without_changing_desktop():
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    mobile = css.split("/* Mobile-first homepage:", 1)[1]
+    assert '@media (max-width: 760px)' in mobile
+    assert 'grid-template-areas: "login" "index" "news" "notices"' in mobile
+    assert 'grid-template-areas: "login" "news" "notices"' in mobile
+    assert 'grid-template-areas: "login login" "index news" "notices notices"' in mobile
+    assert '.home-portal-side { display: contents; }' in mobile
+    assert '.fg-brand-tagline { display: none !important; }' in mobile
+    assert 'grid-template-areas: "news index account"' in css
+    assert 'for x in news.world[:8]' in html
+    assert 'data-portal-login' in html and 'data-fgix-period' in html

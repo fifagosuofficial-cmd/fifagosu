@@ -58,16 +58,15 @@
 - [x] 디자인 가이드와 롤백 문서 작성
 - [x] 전체 자동 테스트 1차/2차
 - [x] 로컬 실브라우저 PC/태블릿/모바일 검증 및 스크린샷
-- [ ] `renewal` 미리보기 배포
-- [ ] 미리보기 URL 및 검증 결과 사용자 보고
+- [x] `renewal` 미리보기 배포
+- [x] 미리보기 URL 및 검증 결과 사용자 보고
 - [ ] 사용자 운영 배포 승인 대기
 
 ## 다음 작업
 
-1. 변경을 커밋하고 기능 브랜치를 원격에 푸시한다.
-2. `origin/renewal`이 여전히 작업 시작 기준 커밋의 조상이고 고유 커밋이 없는지 재확인한다.
-3. `renewal`을 fast-forward하여 미리보기 Actions와 Cloudflare Pages 배포를 확인한다.
-4. 미리보기 URL을 PC/모바일에서 최종 확인하고 사용자에게 승인을 요청한다.
+1. 사용자에게 `https://renewal.fifagosu.pages.dev` 확인과 운영 반영 승인 여부를 묻는다.
+2. 명시적 승인 전에는 `main`에 푸시하거나 병합하지 않는다.
+3. 승인 후 기능 브랜치를 `main`에 반영하고 운영 Actions 성공 및 실제 도메인을 재검증한다.
 
 ## 최종 로컬 검증 결과
 
@@ -77,6 +76,18 @@
 - 문서 가로 넘침: 1920×1080, 1440×900, 1280×720, 768×1024, 430×932, 390×844, 360×800, 844×390 모두 0px.
 - 확인 페이지: 홈, 전적 진단, 카드 검색, 강화 시뮬레이터, 게시판, 마이페이지, 관리자.
 - 비교 스크린샷은 `C:\Users\hanky\Documents\Codex\2026-12-13\new-chat\outputs`에 저장했다.
+
+## 프리뷰 배포 결과
+
+- UI 커밋: `594b33cb37a80b4873268a1ef2446a2ab96ac386`
+- 기능 브랜치: `feature/ui-renewal-20261213`
+- 프리뷰 브랜치: `renewal` (강제 푸시 없이 fast-forward)
+- GitHub Actions 테스트: `49001674346`, `49001669959` 모두 success
+- GitHub Actions 배포: `49001674447` (`crawl-and-deploy` #374), success
+- Cloudflare 고유 URL: `https://082f2190.fifagosu.pages.dev`
+- 확인용 별칭 URL: `https://renewal.fifagosu.pages.dev`
+- 실제 프리뷰 PC/모바일 화면과 브라우저 콘솔을 재확인했고 오류·경고는 0개였다.
+- `main`은 시작 커밋 `f4a99abe7d81a594a80294012f76056c0af7e2f7` 그대로이며 운영 배포하지 않았다.
 
 ## 절대 금지
 

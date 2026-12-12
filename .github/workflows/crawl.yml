@@ -154,3 +154,9 @@ jobs:
       - name: 운영 채팅 화면 및 WebSocket 확인
         if: github.event_name == 'push' && github.ref_name == 'main' && env.CF_TOKEN != ''
         run: python tools/verify_social_live.py
+
+      - name: 강화 재료비 배포 직후 사전 계산
+        if: github.event_name == 'push' && github.ref_name == 'main' && env.CF_TOKEN != ''
+        continue-on-error: true
+        timeout-minutes: 12
+        run: python tools/warm_boost_cache.py --limit 24

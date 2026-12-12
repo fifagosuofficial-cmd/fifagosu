@@ -69,12 +69,12 @@ test("efficiency ranks only from precomputed shared official costs",()=>{
  assert.ok(s.includes('/api/boost?cached=1'));assert.ok(s.includes('/api/boost?cacheOnly=1&spid='));assert.ok(s.includes('function effRankPlan(r)'));assert.ok(s.includes('rowPlanKey(r)'));assert.ok(s.includes('loadCachedPlans(retry)'));assert.ok(s.includes('effStart(ctx)'));assert.ok(!s.includes('officialNext'));assert.ok(!s.includes('verifiedEngine?.hasRule'));
 });
 test("cached boost endpoint returns only full-gauge shared plans and never calls upstream",async()=>{
- const {onRequestGet}=await boost();let min=0;const good={targetOvr:121,grade:1,generated:100,plan:{official:true,gauge:100,cost:5}},bad={...good,targetOvr:122,plan:{official:true,gauge:99}};
+ const {onRequestGet}=await boost();let min=0;const good={targetOvr:121,grade:1,generated:Math.floor(Date.now()/1000),plan:{official:true,gauge:100,cost:5}},bad={...good,targetOvr:122,plan:{official:true,gauge:99}};
  const db={batch:async()=>[],prepare(sql){return {bind(v){min=v;return {all:async()=>({results:[{body:JSON.stringify({...good,schema:2})},{body:JSON.stringify({...good,schema:3})},{body:JSON.stringify({...good,schema:4})},{body:JSON.stringify({...bad,schema:4})},{body:"bad json"}]})}}}}};
  const r=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1"),env:{COMMUNITY_DB:db}});
  assert.equal(r.status,200);assert.deepEqual((await r.json()).items,[good]);assert.ok(min>0);
  const compact=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1&summary=1"),env:{COMMUNITY_DB:db}}),body=await compact.json();
- assert.deepEqual(body,{items:[{targetOvr:121,grade:1,plan:{official:true,gauge:100,cost:5,grade:1,targetOvr:121},generated:100}]});
+ assert.deepEqual(body,{items:[{targetOvr:121,grade:1,plan:{official:true,gauge:100,cost:5,grade:1,targetOvr:121},generated:good.generated}]});
 });
 
 test("cache-only player lookup returns immediately without calling the official helper",async()=>{
@@ -192,4 +192,14 @@ test("daily liquidity lower bound excludes weekly-only and duplicated cards",asy
  const mix=quoteRows([{...r,daily_trade_info:[a,b,c]},{...r,ovr:131,stretc:"40",daily_trade_info:[card(4,130),card(5,140),card(6,150)]}]);
  const plan=cheapestAvailable(mix);
  assert.equal(plan.cost,370);assert.equal(plan.cards.length,3);
+});
+
+test("expired negative cache is retried and fresh unavailable is distinguished from pending",async()=>{
+ const {onRequestGet}=await boost(),now=Math.floor(Date.now()/1000);
+ const fresh={schema:4,targetOvr:130,grade:5,generated:now,plan:null,reason:"no_quotes"};
+ const stale={...fresh,targetOvr:131,generated:now-3601};
+ const db={batch:async()=>[],prepare(){return {bind(){return {all:async()=>({results:[{body:JSON.stringify(fresh)},{body:JSON.stringify(stale)}]})}}}}};
+ const get=async q=>(await onRequestGet({request:new Request("https://example.test/api/boost?cached=1&"+q),env:{COMMUNITY_DB:db}})).json();
+ assert.deepEqual((await get("coverage=1")).checked.map(x=>x.targetOvr),[130]);
+ assert.deepEqual((await get("summary=1")).unavailable.map(x=>x.targetOvr),[130]);
 });

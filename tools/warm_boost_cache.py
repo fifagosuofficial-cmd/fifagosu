@@ -28,6 +28,7 @@ def candidates(pool, checked, tick, bonus, limit=24):
     is also used by the simulator and by future market-price changes.
     """
     representatives = {}
+    demand = {}
     for row in pool:
         if not isinstance(row, list) or len(row) < 4:
             continue
@@ -43,6 +44,7 @@ def candidates(pool, checked, tick, bonus, limit=24):
             key = (target_ovr, grade)
             if key in checked:
                 continue
+            demand[key] = demand.get(key, 0) + 1
             band = min(6, max(0, int(math.log10(buy))-6))
             margin = .6 * up - buy
             roi = margin / buy
@@ -55,8 +57,25 @@ def candidates(pool, checked, tick, bonus, limit=24):
                 representatives[key]=(priority,(spid,grade,target_ovr))
     grade_order={g:i for i,g in enumerate((5,4,6,3,7,2,8,1,9,10,11,12))}
     missing=[value[1] for key,value in representatives.items() if key not in checked]
-    missing.sort(key=lambda x:(grade_order.get(x[1],99),-x[2],x[0]))
-    return missing[:limit]
+    # Start with commonly traded target OVRs, not rare high-OVR extremes.
+    # Interleave popular stages so one stage cannot monopolize a whole run.
+    buckets = {}
+    for item in missing:
+        buckets.setdefault(item[1], []).append(item)
+    for g, rows in buckets.items():
+        rows.sort(key=lambda x: (-demand[(x[2],g)], -representatives[(x[2],g)][0][0], -x[2], x[0]))
+    ordered = sorted(buckets, key=lambda g: grade_order.get(g,99))
+    result = []
+    while ordered and len(result) < limit:
+        next_order = []
+        for g in ordered:
+            if len(result) >= limit:
+                break
+            result.append(buckets[g].pop(0))
+            if buckets[g]:
+                next_order.append(g)
+        ordered = next_order
+    return result
 
 def coverage_keys(rows):
     """Accept new coverage rows and ignore a short-lived legacy CDN response."""

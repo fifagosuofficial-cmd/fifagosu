@@ -165,7 +165,7 @@ function effPaint(ctx,baseRows){
   $('effScoreHelp').hidden=$('effSort').hidden=effMode!=='win';
   const rows=ctx?effMaterialRows(ctx):effWithinBudget(baseRows,effBudget);
   const fee=(feeRate()*100).toFixed(1).replace(/\.0$/,'');
-  const empty=ctx?(ctx.candidates.length===0?'예산과 강화 단계에 맞는 후보가 없어요.':ctx.running?'저장된 재료비를 불러오고 있어요…':ctx.issue?'재료비 조회 오류 · 기존 결과는 유지됩니다.':'해당 조건의 재료 시세를 준비 중입니다.'):'조건에 맞는 카드가 없어요.';
+  const empty=ctx?(ctx.candidates.length===0?'예산과 강화 단계에 맞는 후보가 없어요.':ctx.running?'저장된 재료비를 불러오고 있어요…':ctx.issue?'재료비 조회 오류 · 기존 결과는 유지됩니다.':ctx.candidates.every(r=>knownUnavailable(rowPlanKey(r)))?'최근 거래 조건을 충족하는 재료 조합이 없습니다.':'해당 조건의 재료 시세를 준비 중입니다.'):'조건에 맞는 카드가 없어요.';
   const win=effMode==='win',top=effCandidateOrder(rows,effMode,effSort).slice(0,30),title=win?'인생강화 TOP':'회수율 TOP 30';
   const pending=[];if(ctx&&top.length<EFF_TARGET)for(const r of ctx.candidates){const k=rowPlanKey(r);if(!effRankPlan(r)&&!knownUnavailable(k))pending.push(r);if(pending.length>=EFF_TARGET-top.length)break}
   const html='<div class="eff-col"><h3>'+title+' <small>'+(win?(effSort==='profit'?'순이익 높은 순':'종합지수 높은 순'):'투자금 대비 회수 비율 순')+(ctx?' · 계산 완료 '+top.length+'건':'')+'</small></h3>'+(top.map((r,i)=>effRow(r,i,win?'win':undefined)).join('')||'<p class="sim-note">'+empty+'</p>')+'</div>'+
@@ -175,7 +175,7 @@ function effPaint(ctx,baseRows){
   if(ctx){
     const remaining=ctx.candidates.some(r=>{const k=rowPlanKey(r);return !effRankPlan(r)&&!knownUnavailable(k)});
     $('effInfo').textContent='재료비 포함 · 사전 계산된 FC 온라인 공식 OVR 정상 단가와 100% 부스트 조합 · 표시 '+rows.length.toLocaleString()+' / 후보 '+ctx.candidates.length.toLocaleString()+'건 · 수수료 '+fee+'%'+(Number.isFinite(effBudget)?' · 예산 '+won(effBudget)+' 이하':'');
-    const message=ctx.loading||ctx.running?'저장된 재료비 확인 중…':ctx.issue?ctx.issue:rows.length?'계산 완료 '+top.length+'건'+(remaining?' · 일부 조건 준비 중':''):'재료 시세 준비 중';
+    const message=ctx.loading||ctx.running?'저장된 재료비 확인 중…':ctx.issue?ctx.issue:rows.length?'계산 완료 '+top.length+'건'+(remaining?' · 일부 조건 준비 중':''):remaining?'재료 시세 준비 중':'거래 조건 충족 재료 없음';
     const newest=Math.max(0,...top.map(r=>r.plan?.checkedAt||0));$('effProgress').textContent=ctx.running||ctx.loading?'':message+(newest?' · 공식 확인 '+new Date(newest*1000).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})+' (최신)':'');
     $('effLoadingText').textContent=message;$('effLoadingCount').textContent='계산 완료 '+top.length+' / 최대 '+EFF_TARGET+'개';
     $('effLoadingProgress').removeAttribute('value');
@@ -226,7 +226,7 @@ function loadCachedPlans(force=false){
  if(Date.now()-cachedPlansAt>120000)cachedPlansP=null;
  if(!cachedPlansP){cachedPlansAt=Date.now();cachedPlansP=(async()=>{try{
   const r=await fetch("/api/boost?cached=1&summary=1&v=4",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(5000):undefined});if(!r.ok){cachedPlansP=null;return;}
-  const d=await r.json();for(const item of d.items||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&item.grade>=1&&item.grade<MAX&&validRankPlan(item.plan)){const k=planKey(item.targetOvr,item.grade);rankPlans.set(k,{...item.plan,checkedAt:item.generated||null});effPlanRevision++}}
+  const d=await r.json();for(const item of d.unavailable||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&effMissingQuote(item.reason)){const k=planKey(item.targetOvr,item.grade);officialUnavailable.set(k,(item.generated+3600)*1000);rankPlans.delete(k);effPlanRevision++}}for(const item of d.items||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&item.grade>=1&&item.grade<MAX&&validRankPlan(item.plan)){const k=planKey(item.targetOvr,item.grade);officialUnavailable.delete(k);rankPlans.set(k,{...item.plan,checkedAt:item.generated||null});effPlanRevision++}}
   if(effCtx&&effActive(effCtx))effPaint(effCtx);
  }catch{cachedPlansP=null}})();}return cachedPlansP;
 }
@@ -244,7 +244,7 @@ async function loadOfficial(g,id=SEL?.c.id,base=SEL?.c.id===id?baseOvr():0){
    const d=r.body;
    if(!r.ok||!d){const e=Error(d?.message||"저장된 재료비 조회 오류 ("+r.status+")");e.code=d?.code||"http_"+r.status;throw e}
    const plan=d.plan?{...d.plan,checkedAt:d.generated||null}:null;
-   if(!plan&&effMissingQuote(d.reason)){officialUnavailable.set(key,Date.now()+30*60*1000);const e=Error(d.reason==="no_quotes"?"이 선수의 공식 재료 시세가 없습니다.":"공식 데이터에서 풀게이지 조합을 찾지 못했습니다.");e.code=d.reason;throw e}
+   if(!plan&&effMissingQuote(d.reason)){officialUnavailable.set(key,Date.now()+30*60*1000);const e=Error(d.reason==="no_quotes"?"최근 거래 조건을 충족하는 재료 시세가 없습니다.":"거래 조건을 충족하는 100% 재료 조합이 없습니다.");e.code=d.reason;throw e}
    if(d.grade!==g||d.targetOvr!==targetOvr||!validOfficialPlan(plan)){const e=Error("현재 OVR과 공식 재료비 응답이 일치하지 않습니다.");e.code="invalid_plan";throw e}
    officialPlans.set(key,plan);rankPlans.set(key,plan);effPlanRevision++;return plan;
  }catch(e){officialErrors.set(key,e.name==='AbortError'?'저장된 재료비 조회 시간 초과 · 다시 확인해 주세요.':e.message||'저장된 재료비 조회 실패');return null}finally{

@@ -134,8 +134,8 @@ function effStart(ctx,retry=false){
   effWork=effWork.catch(()=>{}).then(async()=>{
     await loadCachedPlans();
     if(!effActive(ctx))return;
-    const next=[];
-    for(const r of ctx.candidates){const k=rowPlanKey(r);if(effRankPlan(r)||ctx.attempted.has(k)||knownUnavailable(k))continue;next.push(r);if(next.length>=EFF_BATCH)break}
+    const next=[],seenNext=new Set();
+    for(const r of ctx.candidates){const k=rowPlanKey(r);if(seenNext.has(k)||effRankPlan(r)||ctx.attempted.has(k)||knownUnavailable(k))continue;seenNext.add(k);next.push(r);if(next.length>=EFF_BATCH)break}
     ctx.total=next.length;effPaint(ctx);
     for(let i=0;i<next.length&&effActive(ctx);i+=EFF_PARALLEL){
       if(ctx.issue)break;
@@ -165,7 +165,7 @@ function effRow(r,i,kind){
     '<span class="er-rank">'+(i+1)+'</span>'+
     '<span class="er-img">'+bigImg(r.id)+'</span>'+
     '<span class="er-who"><span class="er-name">'+bigBadge(Math.floor(r.id/1e6))+'<b>'+H(r.name)+'</b></span>'+
-    '<span class="er-step">'+gchip(r.g)+'<i>→</i>'+gchip(r.g+1)+'<em>성공 확률 '+(r.p*100).toFixed(1).replace(/\.0$/,"")+'%</em></span></span>'+
+    '<span class="er-step">'+gchip(r.g)+'<i>→</i>'+gchip(r.g+1)+'<em>현재 OVR '+currentOvr(r.ovr,r.g)+' · 성공 확률 '+(r.p*100).toFixed(1).replace(/\.0$/,"")+'%</em></span></span>'+
     '<span class="er-main"><small>'+(win?"종합지수":"회수율")+'</small>'+main+'</span>'+
     '<span class="er-money'+(win?' er-money-life':' er-money-return')+'">'+metric("총 투자금",money(r.inv),"",r.inv)+metric("재료비",r.mat?money(r.mat):"미포함","",r.mat||null,'data-material="'+currentOvr(r.ovr,r.g)+'" data-material-grade="'+r.g+'" role="button" tabindex="0" title="최저가 재료 조합 보기"')+metric("성공 시 시세",money(r.up),"",r.up)+metric("성공 시 순이익",signed(r.win),r.win>=0?"up":"dn",r.win)+metric(win?"회수율":"성공 수익률",win?r.rr.toFixed(2):(r.win/r.inv*100).toFixed(1)+"%",win?(r.rr>=1?"up":"dn"):(r.win>=0?"up":"dn"))+(win?metric("성공 수익률",(r.win/r.inv*100).toFixed(1)+"%","up"):"")+'</span>'+
     '<span class="er-meter'+(win?' er-score-meter':'')+'" aria-hidden="true"><i style="width:'+w+'%"></i><u></u></span></button>';
@@ -182,7 +182,7 @@ function effRender(){
     effCtx={key,budget:effBudget,candidates,byKey:new Map(candidates.map(r=>[rowPlanKey(r),r])),attempted:new Set(),retry:new Set(),running:false,done:0,issue:'',started:false};
   }
   const ctx=effCtx;effPaint(ctx);
-  if(!ctx.started){ctx.started=true;window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',0)}
+  if(!ctx.started){ctx.started=true;window.FGMetric?.('boost_rank',effMaterialRows(ctx).length?'ok':'empty',0);effStart(ctx)}
 }
 function effPaint(ctx,baseRows){
   $('effScoreHelp').hidden=$('effSort').hidden=effMode!=='win';

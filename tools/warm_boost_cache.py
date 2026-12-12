@@ -71,9 +71,9 @@ def coverage_keys(rows):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("--limit",type=int,default=4)
+    p.add_argument("--limit",type=int,default=8)
     args=p.parse_args()
-    limit=max(1,min(4,args.limit))
+    limit=max(1,min(8,args.limit))
     pool=read_json("/data/market/pool.json").get("items",[])
     bonus=read_json("/data/rules/grade_bonus.json").get("bonus",[])
     if len(bonus) < 14 or not all(type(x) is int for x in bonus[:14]):

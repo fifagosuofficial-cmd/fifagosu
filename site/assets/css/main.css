@@ -1,4 +1,4 @@
-﻿/* Layout: white + mint analysis console — sticky header + scrolling nav, one 760px column; home = coach prompt + answer card + quick starts; tools share form-panel / result-panel pattern */
+/* Layout: white + mint analysis console — sticky header + scrolling nav, one 760px column; home = coach prompt + answer card + quick starts; tools share form-panel / result-panel pattern */
 :root{
   --bg:#F6F8F7; --surface:#FFFFFF; --sunk:#EEF2F0; --raise:#FAFBFB; --line:#DDE5E1;
   --fg:#111816; --muted:#5E6E67; --accent:#00C775; --accent-ink:#04261A; --accent-soft:#DDFBEC; --brand:#02EA7F;
@@ -8,7 +8,7 @@
   --t-sc:#A86F00; --t-ch:#7A4BD0; --t-cl:#C2412F; --t-ma:#0E8C86; --t-wc:#2C66C9; --t-pr:#1E7F4F; --t-lo:#66736D; --halo:rgba(2,234,127,.10);
   --f-display:"Black Han Sans","IBM Plex Sans KR",system-ui,sans-serif;
   --f-body:"IBM Plex Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;
-  --f-data:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  --f-data:"IBM Plex Mono","IBM Plex Sans KR","Malgun Gothic",ui-monospace,Menlo,Consolas,monospace;
   color-scheme:light;
 }
 /* 다크는 사용자가 직접 고를 때만 (기본은 화이트 + 민트) */

@@ -852,3 +852,22 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
   #v-home .home-rail-top .home-login-compact { order: -1; }
   #v-home .home-login-compact .portal-login-button { min-height: 40px; }
 }
+
+/* Fifth pass: eight live news headlines, desktop login fills only the remaining rail height. */
+@media (min-width: 761px) {
+  #v-home .home-dashboard-top { align-items: stretch; }
+  #v-home .home-editorial { align-self: start; }
+  #v-home .home-rail-top { align-self: stretch; align-content: stretch; grid-template-rows: auto; }
+  #v-home .home-rail-top:has(> .fg-index) { grid-template-rows: auto minmax(min-content, 1fr); }
+  #v-home .home-rail-top .home-login-compact {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 14px;
+  }
+  #v-home .home-login-compact h2 { font-size: 15px; }
+  #v-home .home-login-compact p { font-size: 12px; margin-top: 4px; }
+  #v-home .home-login-compact .portal-login-button { width: 100%; min-height: 36px; box-sizing: border-box; }
+}

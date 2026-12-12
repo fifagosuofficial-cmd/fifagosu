@@ -296,3 +296,19 @@ def test_home_index_precedes_compact_login_in_right_column():
     assert 'portal-account-links' not in rail
     assert '#v-home .home-rail-top { align-self: start; }' in css
     assert '#v-home .home-rail-top .home-login-compact { order: -1; }' in css
+
+def test_home_eight_real_news_and_login_fills_desktop_remaining_height():
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    build = (ROOT / "site/build.py").read_text("utf-8")
+    news = html.split('aria-labelledby="portalNewsTitle"', 1)[1].split('</section>', 1)[0]
+    assert 'for x in news.world[:8]' in news
+    assert 'world[:8]' in build
+    assert 'news.world[1:4]' not in news
+    assert 'target="_blank"' in news and '{{ x.url|e }}' in news
+    assert 'home-news-thumb' not in news
+    fifth = css.split('/* Fifth pass:', 1)[1]
+    assert '@media (min-width: 761px)' in fifth
+    assert '#v-home .home-dashboard-top { align-items: stretch; }' in fifth
+    assert '#v-home .home-rail-top:has(> .fg-index) { grid-template-rows: auto minmax(min-content, 1fr); }' in fifth
+    assert 'justify-content: center;' in fifth

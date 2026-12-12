@@ -87,7 +87,7 @@ test("cache-only player lookup returns immediately without calling the official 
 test("ranking cards preserve full names, odds and all monetary metrics",()=>{
  const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
  const s=fs.readFileSync(path.join(__dirname,"../site/assets/js/sim.js"),"utf8"),h=fs.readFileSync(path.join(__dirname,"../site/templates/index.html"),"utf8"),css=fs.readFileSync(path.join(__dirname,"../site/assets/css/main.css"),"utf8");
- assert.match(h,/>인생강화 TOP<\/a>/);assert.ok(!h.includes('인생강화 TOP 30'));assert.match(h,/class="sim-note sim-intro">실제 시세로 강화 손익·팩 기댓값을 계산해요/);
+ assert.match(h,/>인생강화 TOP<\/a>/);assert.ok(!h.includes('인생강화 TOP 30'));assert.ok(!h.includes("sim-intro"));
  const ctx={bigImg:()=>"",bigBadge:()=>"",H:s=>s,gchip:g=>String(g),currentOvr:(o,g)=>o+g};vm.createContext(ctx);vm.runInContext(s.slice(s.indexOf("function effLifeScore("),s.indexOf("let effCtx=")),ctx);vm.runInContext(s.slice(s.indexOf("function effRow("),s.indexOf("function effRender()")),ctx);
  const r={id:100004000,name:"크리스티아누 호날두",ovr:130,g:12,p:.01,inv:613905129000,mat:7951290325,up:1950000000000,ev:-242208729000,win:556048700000,rr:.61};
  const win=ctx.effRow(r,0,"win"),rr=ctx.effRow(r,0);

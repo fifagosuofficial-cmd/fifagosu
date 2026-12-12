@@ -238,7 +238,7 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
     home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    assert home.index('home-hero') < home.index('data-fg-index') < home.index('data-market-dashboard') < home.index('portal-news') < home.index('portal-board-grid')
+    assert home.index('home-hero') < home.index('data-fg-index') < home.index('portal-login') < home.index('portal-news') < home.index('data-market-dashboard') < home.index('portal-board-grid')
     assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
     assert 'fg-portal-search' in base and 'assets/css/renewal.css' in base
     assert '--fg-brand-lime: #78f321' in css and '.home-dashboard {' in css
@@ -254,3 +254,17 @@ def test_home_new_card_chips_open_shared_player_modal():
     handler = js.split("document.querySelectorAll('[data-new-cards]')", 1)[1].split('/* FG INDEX', 1)[0]
     assert "button[data-card]" in handler and "openCard(id)" in handler
     assert "Number.isSafeInteger(id)" in handler
+
+def test_renewal_second_pass_home_and_ad_slots():
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
+    import json
+    cfg = json.loads((ROOT / "site/config.json").read_text("utf-8"))
+    home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
+    assert '--fg-primary: #155C37' in css
+    assert 'home-news-thumb' not in home
+    assert "k in ('3m','6m','1y')" in home
+    assert 'fgIndexRange(points,period).partial' in js
+    assert 'data-ad-slot="home-top"' in home and 'data-ad-slot="home-1"' in home
+    assert 'home-top' in cfg["ads"]["slots"]

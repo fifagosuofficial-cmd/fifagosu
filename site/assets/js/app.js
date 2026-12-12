@@ -1708,6 +1708,11 @@ function initFGIndex(root){
   const data=JSON.parse(root.querySelector("[data-fgix-data]").textContent),points=data.points||[],$=k=>root.querySelector("[data-fgix-"+k+"]");
   const num=v=>v.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2});
   const signed=(v,places=2)=>(v>0?"+":v<0?"−":"")+Math.abs(v).toFixed(places);
+  // Long ranges appear only after verified index history spans the full calendar range.
+  for(const button of root.querySelectorAll("[data-fgix-period]")){
+    const period=button.dataset.fgixPeriod;
+    if(["3m","6m","1y"].includes(period))button.hidden=!points.length||fgIndexRange(points,period).partial;
+  }
   let chosen="1w",zoom=1,offset=0,drag=null;const fingers=new Map();let pinch=0;
   function render(period){
     chosen=period;root.querySelectorAll("[data-fgix-period]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.fgixPeriod===period)));
@@ -1720,7 +1725,7 @@ function initFGIndex(root){
     $("status").textContent=(partial?"수집 중 · ":"")+first.date.slice(5).replace("-",".")+" ~ "+last.date.slice(5).replace("-",".")+(data.latestSnapshot&&data.latestSnapshot!==last.date?" · 최신 비교 대기":"");
     if(rows.length<2){chart.textContent="다음 전체 시세 수집 후 그래프가 표시됩니다.";return}
     const values=rows.map(p=>p.value),min=Math.min(...values),max=Math.max(...values),pad=Math.max((max-min)*.12,max*.001),low=min-pad,high=max+pad;
-    const W=Math.max(280,Math.round(chart.clientWidth||327)),H=W<500?140:180,R=W-68,B=H-24,start=Date.parse(first.date),span=Math.max(86400000,Date.parse(last.date)-start),X=p=>8+(Date.parse(p.date)-start)/span*(R-8),Y=v=>12+(high-v)/(high-low)*(B-12);
+    const W=Math.max(280,Math.round(chart.clientWidth||327)),H=W<500?102:112,R=W-68,B=H-24,start=Date.parse(first.date),span=Math.max(86400000,Date.parse(last.date)-start),X=p=>8+(Date.parse(p.date)-start)/span*(R-8),Y=v=>12+(high-v)/(high-low)*(B-12);
     const line=rows.map((p,i)=>(i?"L":"M")+X(p).toFixed(2)+" "+Y(p.value).toFixed(2)).join(" "),fill=line+" L"+R+" "+B+" L8 "+B+" Z";
     const color=cls==="up"?"var(--up)":cls==="down"?"var(--down)":"var(--muted)";
     const mid=(low+high)/2,axes=[high,mid,low].map(v=>'<line x1="8" x2="'+R+'" y1="'+Y(v)+'" y2="'+Y(v)+'" class="fgix-grid"/><text x="'+(R+7)+'" y="'+(Y(v)+3)+'">'+num(v)+'</text>').join("");

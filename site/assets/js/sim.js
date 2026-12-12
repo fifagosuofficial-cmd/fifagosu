@@ -200,7 +200,7 @@ const baseOvr=()=>{if(!SEL)return 0;const x=typeof ix==='function'&&ix(SEL.c.id)
 const korBP=v=>{v=Math.round(+v||0);if(!v)return '0';const eok=Math.floor(v/1e8),man=Math.floor(v%1e8/1e4),rest=v%1e4,p=[];
   if(eok)p.push(eok.toLocaleString()+'억');if(man)p.push(man.toLocaleString()+'만');if(rest)p.push(rest%1000===0?(rest/1000)+'천':rest.toLocaleString());return p.join(' ')};
 const matPer=()=>Math.max(0,+String($('smEMat').value).replace(/[^\d]/g,'')||0);
-const rankPlans=new Map(),officialPlans=new Map(),officialPending=new Map(),officialErrors=new Map(),officialUnavailable=new Map();
+const rankPlans=new Map(),officialPlans=new Map(),officialPending=new Map(),officialLive=new Set(),officialErrors=new Map(),officialUnavailable=new Map();
 const knownUnavailable=k=>(officialUnavailable.get(k)||0)>Date.now();
 const currentOvr=(base,g)=>Number(base)+(GRADE_BONUS[g]||0);
 const planKey=(ovr,g)=>ovr+":"+g;
@@ -225,7 +225,7 @@ function loadCachedPlans(force=false){
  if(force){cachedPlansP=null;cachedPlansAt=0}
  if(Date.now()-cachedPlansAt>120000)cachedPlansP=null;
  if(!cachedPlansP){cachedPlansAt=Date.now();cachedPlansP=(async()=>{try{
-  const r=await fetch("/api/boost?cached=1&summary=1&v=4&policy=2",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(5000):undefined});if(!r.ok){cachedPlansP=null;return;}
+  const r=await fetch("/api/boost?cached=1&summary=1&v=5&policy=3",{signal:typeof AbortSignal.timeout==="function"?AbortSignal.timeout(5000):undefined});if(!r.ok){cachedPlansP=null;return;}
   const d=await r.json();for(const item of d.unavailable||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&effMissingQuote(item.reason)){const k=planKey(item.targetOvr,item.grade);officialUnavailable.set(k,(item.generated+3600)*1000);rankPlans.delete(k);effPlanRevision++}}for(const item of d.items||[]){if(Number.isSafeInteger(item.targetOvr)&&Number.isInteger(item.grade)&&item.grade>=1&&item.grade<MAX&&validRankPlan(item.plan)){const k=planKey(item.targetOvr,item.grade);officialUnavailable.delete(k);rankPlans.set(k,{...item.plan,checkedAt:item.generated||null});effPlanRevision++}}
   if(effCtx&&effActive(effCtx))effPaint(effCtx);
  }catch{cachedPlansP=null}})();}return cachedPlansP;
@@ -240,7 +240,16 @@ async function loadOfficial(g,id=SEL?.c.id,base=SEL?.c.id===id?baseOvr():0){
  if(officialPending.has(key))return officialPending.get(key);
  officialErrors.delete(key);
  const task=(async()=>{try{
-   const r=await timedFetch('/api/boost?cacheOnly=1&spid='+encodeURIComponent(id)+'&grade='+g+'&ovr='+targetOvr+'&v=4&policy=2',5000,{credentials:'same-origin'});
+   const q=encodeURIComponent(id)+'&grade='+g+'&ovr='+targetOvr+'&v=5&policy=3';
+   let r=await timedFetch('/api/boost?cacheOnly=1&spid='+q,5000,{credentials:'same-origin'});
+   // Simulator only: a condition the background warmer has not reached yet is
+   // computed once on demand (the server rate-limits and stores it for others).
+   if(r.status===404&&r.body?.code==='cache_miss'){
+    officialLive.add(key);if(SEL?.c.id===id&&cur===g)matShow();
+    r=await timedFetch('/api/boost?spid='+q,25000,{credentials:'same-origin'});
+    const wait=Number(r.body?.retryAfter)||0;
+    if(r.status===429&&wait>0&&wait<=20){await new Promise(res=>setTimeout(res,wait*1000));r=await timedFetch('/api/boost?spid='+q,25000,{credentials:'same-origin'})}
+   }
    const d=r.body;
    if(!r.ok||!d){const e=Error(d?.message||"저장된 재료비 조회 오류 ("+r.status+")");e.code=d?.code||"http_"+r.status;throw e}
    const plan=d.plan?{...d.plan,checkedAt:d.generated||null}:null;
@@ -248,7 +257,7 @@ async function loadOfficial(g,id=SEL?.c.id,base=SEL?.c.id===id?baseOvr():0){
    if(d.grade!==g||d.targetOvr!==targetOvr||!validOfficialPlan(plan)){const e=Error("현재 OVR과 공식 재료비 응답이 일치하지 않습니다.");e.code="invalid_plan";throw e}
    officialPlans.set(key,plan);rankPlans.set(key,plan);effPlanRevision++;return plan;
  }catch(e){officialErrors.set(key,e.name==='AbortError'?'저장된 재료비 조회 시간 초과 · 다시 확인해 주세요.':e.message||'저장된 재료비 조회 실패');return null}finally{
-   officialPending.delete(key);
+   officialPending.delete(key);officialLive.delete(key);
    if(SEL?.c.id===id&&cur===g){matShow();drawEv();$('smEP').textContent=autoMat()&&!selectedPlan(cur)?"미확인":(pOf(cur)*100).toFixed(pOf(cur)<.1?1:0)+"%"}
  }})();
  officialPending.set(key,task);
@@ -271,7 +280,7 @@ function matShow(){
  const v=matPer(),plan=autoMat()?selectedPlan(cur):null,key=SEL?planKey(currentOvr(baseOvr(),cur),cur):"";
  $('smEMat').disabled=autoMat()||preparing;
  $('smEMatV').textContent=autoMat()?'OVR별 정상 최저 시세':v?korBP(v)+' BP / 장':'재료비 입력 필요';
- $('smEMatCombo').innerHTML=!autoMat()?"수동 재료비 사용 중":plan?'<button type="button" class="material-combo-button" data-material-current><b>'+korBP(plan.cost)+' BP · '+plan.cards.length+'장 · 100%</b><span>최저가 재료 조합 보기</span></button>':cur>=MAX?"최대 강화":!SEL?"선수를 선택하세요":officialPending.has(key)?fgLoading("저장 재료비 확인 중","D1 캐시 조회"):officialErrors.has(key)?'<span>'+H(officialErrors.get(key))+'</span><button type="button" id="smEBoostRetry" style="font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer" title="'+H(officialErrors.get(key))+'">다시 확인</button>':"재료 시세 준비 중";
+ $('smEMatCombo').innerHTML=!autoMat()?"수동 재료비 사용 중":plan?'<button type="button" class="material-combo-button" data-material-current><b>'+korBP(plan.cost)+' BP · '+plan.cards.length+'장 · 100%</b><span>최저가 재료 조합 보기</span></button>':cur>=MAX?"최대 강화":!SEL?"선수를 선택하세요":officialPending.has(key)?(officialLive.has(key)?fgLoading("공식 도우미로 재료비 계산 중","처음 보는 조건이라 최대 20초 정도 걸려요"):fgLoading("저장 재료비 확인 중","D1 캐시 조회")):officialErrors.has(key)?'<span>'+H(officialErrors.get(key))+'</span><button type="button" id="smEBoostRetry" style="font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer" title="'+H(officialErrors.get(key))+'">다시 확인</button>':"재료 시세 준비 중";
  if($('smEBoostRetry'))$('smEBoostRetry').onclick=()=>{void loadOfficial(cur)};
  $('smEGaugeV').textContent=autoMat()?(plan?"풀게이지 · 100%":"게이지 미확인"):`${KAN}칸 · ${KAN*20}%`;
  $('smEGaugeBox').querySelectorAll('[data-k]').forEach(x=>x.classList.toggle('on',autoMat()?!!plan:+x.dataset.k<=KAN));

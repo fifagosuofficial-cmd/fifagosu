@@ -238,7 +238,7 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
     home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    assert home.index('home-hero') < home.index('home-quick-tools') < home.index('portal-news') < home.index('data-fg-index') < home.index('portal-login') < home.index('home-notices') < home.index('data-market-dashboard') < home.index('portal-board-grid')
+    assert home.index('home-hero') < home.index('portal-news') < home.index('data-fg-index') < home.index('portal-login') < home.index('home-notices') < home.index('data-market-dashboard') < home.index('portal-board-grid')
     assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
     assert 'fg-portal-search' in base and 'assets/css/renewal.css' in base
     assert '--fg-brand-lime: #78f321' in css and '.home-dashboard {' in css
@@ -284,18 +284,21 @@ def test_home_portal_approved_three_column_grid_and_live_links():
     build = (ROOT / "site/build.py").read_text("utf-8")
     top = html.split('class="home-dashboard home-dashboard-top home-portal-grid"', 1)[1].split('data-ad-slot="home-top"', 1)[0]
     assert top.count('data-fg-index') == 1
-    quick = top.split('class="home-quick-tools"', 1)[1].split('</nav>', 1)[0]
-    for url in ("/diag", "/trade/", "/squad/", "/sim/", "/meta-lab/", "/events/", "/fun/"):
-        assert 'href="' + url + '"' in quick
+    assert 'home-quick-tools' not in html
+    assert 'home-hero-tactics' in html
+    assert 'assets/img/home-tactics.webp' in html
+    asset = ROOT / "site/assets/img/home-tactics.webp"
+    assert asset.read_bytes()[:4] == b"RIFF" and asset.read_bytes()[8:12] == b"WEBP"
     assert 'for x in news.world[:8]' in top and 'world[:8]' in build
     assert 'target="_blank"' in top and '{{ x.url|e }}' in top
     assert 'home-news-thumb' not in top
     side = top.split('class="home-rail home-rail-top home-portal-side"', 1)[1]
     assert side.index('portal-login') < side.index('home-notices')
     assert 'data-portal-member' in side and 'data-portal-login' in side and 'href="/mypage/"' in side
-    assert 'grid-template-areas: "quick quick account" "news index account"' in css
-    assert 'grid-template-areas: "quick" "news" "index" "account"' in css
-    assert 'grid-template-columns: repeat(4,minmax(0,1fr))' in css
+    assert 'grid-template-areas: "news index account"' in css
+    assert 'grid-template-areas: "news" "index" "account"' in css
+    assert 'home-hero-tactics' in css
+    assert 'background: var(--fg-surface); color: var(--fg-text)' in css
 
 
 def test_home_portal_preserves_middle_and_both_external_ad_rails():
@@ -304,11 +307,12 @@ def test_home_portal_preserves_middle_and_both_external_ad_rails():
     base = (ROOT / "site/templates/base.html").read_text("utf-8")
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     cfg = json.loads((ROOT / "site/config.json").read_text("utf-8"))
-    for slot in ("home-top", "home-1", "home-market-right"):
+    for slot in ("home-top", "home-1"):
         assert 'data-ad-slot="' + slot + '"' in html
         assert slot in cfg["ads"]["slots"]
     for slot in ("side-left", "side-right"):
         assert 'data-ad-slot="' + slot + '"' in base
         assert slot in cfg["ads"]["slots"]
     assert 'calc(100% - 384px)' in css
-    assert 'home-market-ad:is(.is-preview,.is-live):not([hidden])' in css
+    assert 'data-ad-slot="home-market-right"' not in html
+    assert 'home-market-right' not in cfg["ads"]["slots"]

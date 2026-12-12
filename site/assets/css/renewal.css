@@ -244,8 +244,8 @@ header.top > .row {
 .top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after {
   background: var(--fg-primary);
 }
-.top .fg-nav-shell nav.menu > a.nav-diag-feature,
-.top .fg-nav-shell nav.menu > a.nav-fun { color: var(--fg-text) !important; }
+.top .fg-nav-shell nav.menu > a.nav-diag-feature { color: #78F321 !important; }
+.top .fg-nav-shell nav.menu > a.nav-fun { color: #FFE16A !important; }
 .top .fg-nav-shell nav.menu > a.nav-diag-feature .fg-diag-icon,
 .top .fg-nav-shell nav.menu > a.nav-fun .fg-fun-icon { color: var(--fg-success); }
 
@@ -737,4 +737,89 @@ footer a, footer button { color: var(--fg-text-subtle); }
   .home-news-list li:nth-child(2) { border-top: 1px solid var(--fg-border); }
   .top .fg-account-text { display: inline !important; }
   .top .fg-account-icon { width: auto !important; }
+}
+
+/* Third pass: restore the original diagnostic/lifting menu accents and underline behavior. */
+header.top .fg-nav-shell nav.menu > a { --fg-menu-accent: #ffffff; }
+header.top .fg-nav-shell nav.menu > a.nav-diag-feature { --fg-menu-accent: #78F321; }
+header.top .fg-nav-shell nav.menu > a.nav-fun { --fg-menu-accent: #FFE16A; }
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun),
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current="page"]) {
+  color: var(--fg-menu-accent) !important;
+  animation: none !important;
+  transform: none !important;
+}
+header.top .fg-nav-shell nav.menu > a.nav-diag-feature .fg-diag-icon,
+header.top .fg-nav-shell nav.menu > a.nav-fun .fg-fun-icon,
+header.top .fg-nav-shell nav.menu > a.nav-fun .fg-fun-copy > span { color: inherit !important; }
+header.top .fg-nav-shell nav.menu > a::after,
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after {
+  content: "";
+  position: absolute;
+  left: 50% !important;
+  right: auto !important;
+  bottom: 0;
+  width: 46% !important;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--fg-menu-accent);
+  transform: translateX(-50%) !important;
+  opacity: 0;
+  transition: width .22s ease, opacity .18s ease;
+  pointer-events: none;
+}
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after { opacity: 1; }
+header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible,[aria-current="page"])::after,
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current="page"])::after {
+  width: calc(100% - 12px) !important;
+  opacity: 1;
+  background: var(--fg-menu-accent);
+}
+header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff20 !important; }
+@media (prefers-reduced-motion: reduce) {
+  header.top .fg-nav-shell nav.menu > a::after { transition: none !important; }
+}
+
+/* Home editorial area: news and notices next to a narrow login/index column. */
+#v-home .home-dashboard-top {
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  align-items: stretch;
+  gap: 10px;
+}
+#v-home .home-editorial,
+#v-home .home-rail-top { min-width: 0; align-content: start; gap: 8px; }
+#v-home .home-editorial > section {
+  min-width: 0;
+  border: 1px solid var(--fg-border);
+  border-radius: var(--fg-radius);
+  background: var(--fg-surface);
+  box-shadow: var(--fg-shadow);
+  padding: 9px 13px;
+}
+#v-home .home-editorial h2 { margin-bottom: 4px; padding-bottom: 6px; }
+#v-home .home-editorial .home-news-list li,
+#v-home .home-editorial .portal-headlines li { min-height: 29px; }
+#v-home .home-editorial .home-news-list a { display: block; padding: 5px 0; }
+#v-home .home-editorial .home-news-copy { display: flex; align-items: baseline; gap: 8px; }
+#v-home .home-editorial .home-news-copy b {
+  display: block; flex: 1; min-width: 0; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis; font-size: 13px;
+}
+#v-home .home-editorial .home-news-copy small { flex: 0 0 auto; white-space: nowrap; }
+#v-home .home-editorial .portal-headlines li { gap: 6px; }
+#v-home .home-editorial .portal-headlines a { min-width: 0; }
+#v-home .home-rail-top { position: static; grid-template-columns: minmax(0, 1fr); }
+#v-home .home-rail-top .portal-login { display: block; }
+#v-home .home-rail-top .fg-index { margin: 0; padding: 10px 12px; gap: 5px; }
+#v-home .home-rail-top .fgix-value { font-size: clamp(27px, 2.5vw, 33px); }
+#v-home .home-rail-top .fgix-chart { min-height: 108px; }
+#v-home .home-rail-top .fgix-chart svg { height: 112px !important; max-height: 112px !important; min-height: 0; }
+#v-home .home-rail-top .fgix-period { width: 100%; margin: 0; }
+#v-home .home-dashboard-market { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 760px) {
+  #v-home .home-dashboard-top { grid-template-columns: minmax(0, 1fr); }
+  #v-home .home-rail-top { grid-row: 1; }
+  #v-home .home-editorial .home-news-copy { display: grid; gap: 2px; }
+  #v-home .home-editorial .home-news-copy b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  #v-home .home-rail-top .fgix-chart svg { height: 102px !important; max-height: 102px !important; }
 }

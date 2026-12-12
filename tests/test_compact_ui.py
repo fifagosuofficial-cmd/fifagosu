@@ -238,7 +238,7 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
     home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    assert home.index('home-hero') < home.index('data-fg-index') < home.index('portal-login') < home.index('portal-news') < home.index('data-market-dashboard') < home.index('portal-board-grid')
+    assert home.index('home-hero') < home.index('portal-news') < home.index('home-notices') < home.index('portal-login') < home.index('data-fg-index') < home.index('data-market-dashboard') < home.index('portal-board-grid')
     assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
     assert 'fg-portal-search' in base and 'assets/css/renewal.css' in base
     assert '--fg-brand-lime: #78f321' in css and '.home-dashboard {' in css
@@ -268,3 +268,19 @@ def test_renewal_second_pass_home_and_ad_slots():
     assert 'fgIndexRange(points,period).partial' in js
     assert 'data-ad-slot="home-top"' in home and 'data-ad-slot="home-1"' in home
     assert 'home-top' in cfg["ads"]["slots"]
+
+def test_renewal_third_pass_nav_and_compact_editorial_grid():
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
+    top = home.split('home-dashboard-top', 1)[1].split('data-ad-slot="home-top"', 1)[0]
+    assert top.count('data-fg-index') == 1
+    assert 'home-editorial' in top and 'home-notices' in top and 'portal-news' in top
+    assert 'portal-login' in top and 'home-rail-top' in top
+    assert 'home-rail-notices' not in home
+    assert '--fg-menu-accent: #78F321' in css
+    assert '--fg-menu-accent: #FFE16A' in css
+    assert 'width: 46% !important' in css and 'width: calc(100% - 12px) !important' in css
+    assert 'transition: width .22s ease' in css and '[aria-current="page"]' in css
+    assert 'grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr)' in css
+    assert 'header.top .fg-nav-shell nav.menu > a::after { transition: none !important; }' in css

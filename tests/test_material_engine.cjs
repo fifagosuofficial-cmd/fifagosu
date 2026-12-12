@@ -12,7 +12,8 @@ const boost=()=>import("data:text/javascript;base64,"+Buffer.from(boostSource).t
 test("official OVR quotes optimize and verify actual gauge instead of extrapolating",async()=>{
  const {quoteRows,cheapestFull,fetchOfficialPlan}=await boost();
  const candidate={min_price:15000,sp_id:101004000,season:"ICON",playername:"데니스 베르캄프",sp_grade:1};
- const raw=[{ovr:121,stretc:"20.44",monthly_average_price:15805,daily_trade_info:[candidate]},{ovr:124,stretc:"50.00",monthly_average_price:49510,daily_trade_info:[{...candidate,sp_id:101004001}]},{ovr:127,stretc:"100.00",monthly_average_price:116245,daily_trade_info:[{...candidate,sp_id:101004002}]},{ovr:130,stretc:"100.00",monthly_average_price:0}];
+ const five=start=>Array.from({length:5},(_,i)=>({...candidate,sp_id:start+i}));
+ const raw=[{ovr:121,stretc:"20.44",monthly_average_price:15805,daily_trade_info:five(101004000)},{ovr:124,stretc:"50.00",monthly_average_price:49510,daily_trade_info:five(101004010)},{ovr:127,stretc:"100.00",monthly_average_price:116245,daily_trade_info:five(101004020)},{ovr:130,stretc:"100.00",monthly_average_price:0}];
  const init={PlayerList:[{spid:100004000,n1strong:1,overallrating:121,playername:"데니스 베르캄프",sesaon:"ICON TM"}]};
  assert.equal(quoteRows(raw).length,3);
  const plan=cheapestFull(quoteRows(raw));assert.equal(plan.cost,79025);assert.equal(plan.cards.length,5);
@@ -38,7 +39,7 @@ test("optimizer considers mixed OVRs, fewer than five cards and rejects partial 
 
 test("high OVR prices retain the full official value instead of collapsing to millions",async()=>{
  const {quoteRows,cheapestFull}=await boost();
- const rows=quoteRows([{ovr:148,stretc:"20",monthly_average_price:61622222222,daily_trade_info:[{min_price:60000000000,sp_id:101004000,season:"ICON",sp_grade:8}]}]);
+ const rows=quoteRows([{ovr:148,stretc:"20",monthly_average_price:61622222222,daily_trade_info:Array.from({length:5},(_,i)=>({min_price:60000000000,sp_id:101004000+i,season:"ICON",sp_grade:8}))}]);
  const plan=cheapestFull(rows);
  assert.equal(rows[0].price,61622222222);
  assert.equal(plan.cost,308111111110);
@@ -69,7 +70,7 @@ test("efficiency ranks only from precomputed shared official costs",()=>{
 });
 test("cached boost endpoint returns only full-gauge shared plans and never calls upstream",async()=>{
  const {onRequestGet}=await boost();let min=0;const good={targetOvr:121,grade:1,generated:100,plan:{official:true,gauge:100,cost:5}},bad={...good,targetOvr:122,plan:{official:true,gauge:99}};
- const db={batch:async()=>[],prepare(sql){return {bind(v){min=v;return {all:async()=>({results:[{body:JSON.stringify({...good,schema:2})},{body:JSON.stringify({...good,schema:3})},{body:JSON.stringify({...bad,schema:3})},{body:"bad json"}]})}}}}};
+ const db={batch:async()=>[],prepare(sql){return {bind(v){min=v;return {all:async()=>({results:[{body:JSON.stringify({...good,schema:2})},{body:JSON.stringify({...good,schema:3})},{body:JSON.stringify({...good,schema:4})},{body:JSON.stringify({...bad,schema:4})},{body:"bad json"}]})}}}}};
  const r=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1"),env:{COMMUNITY_DB:db}});
  assert.equal(r.status,200);assert.deepEqual((await r.json()).items,[good]);assert.ok(min>0);
  const compact=await onRequestGet({request:new Request("https://example.test/api/boost?cached=1&summary=1"),env:{COMMUNITY_DB:db}}),body=await compact.json();
@@ -164,14 +165,31 @@ test("material quotes exclude +10 through +13 and old annual classes before opti
  assert.equal(eligibleMaterialSeason("ICON",2026),true);
  const card=(sp_id,sp_grade,season,min_price)=>({sp_id,sp_grade,season,min_price,playername:"재료"});
  const invalid=[card(101004001,13,"ICON",1),card(101004002,10,"ICON",2),card(101004003,1,"23UCL",3),card(101004004,8,"22TOTS",4)];
- const valid=[card(101004005,9,"ICON",250),card(101004006,8,"ICON",300)];
+ const valid=[card(101004005,9,"ICON",250),card(101004006,8,"ICON",300),card(101004007,8,"ICON",350),card(101004008,8,"ICON",400),card(101004009,8,"ICON",450)];
  const raw=[{ovr:130,stretc:"20",monthly_average_price:100,daily_trade_info:[...invalid,...valid]},{ovr:131,stretc:"100",monthly_average_price:1,weekly_trade_info:invalid}];
  const rows=quoteRows(raw);
  assert.equal(rows.length,1);assert.equal(rows[0].price,250);
- assert.deepEqual(rows[0].candidates.map(c=>c.grade),[9,8]);assert.equal(cheapestFull(rows).cost,1250);
+ assert.deepEqual(rows[0].candidates.map(c=>c.grade),[9,8,8,8,8]);assert.equal(cheapestFull(rows).cost,1250);
  const init={PlayerList:[{spid:100004000,n1strong:1,overallrating:130}]};
  const result=await fetchOfficialPlan(100004000,1,async endpoint=>endpoint==="PlayerGrowInit"?init:endpoint==="RecommendOVRList"?raw:{strBoostPer:"100"},async()=>{});
- assert.equal(result.schema,3);assert.equal(result.plan.cost,1250);
+ assert.equal(result.schema,4);assert.equal(result.plan.cost,1750);
+ assert.equal(new Set(result.plan.cards.map(c=>c.spid+":"+c.grade)).size,5);
+ assert.equal(result.plan.liveSupplyVerified,false);
  assert.ok(result.plan.cards.every(c=>c.grade<=9&&c.season==="ICON"&&c.price>=c.marketPrice));
  assert.equal(quoteRows([{ovr:130,stretc:"100",monthly_average_price:1,daily_trade_info:invalid}]).length,0);
+});
+
+test("daily liquidity lower bound excludes weekly-only and duplicated cards",async()=>{
+ const {quoteRows,cheapestAvailable}=await boost();
+ const card=(i,p)=>({sp_id:101004000+i,sp_grade:8,season:"ICON",min_price:p});
+ const r={ovr:130,stretc:"20",monthly_average_price:100};
+ const a=card(1,100),b=card(2,110),c=card(3,120);
+ assert.equal(quoteRows([{...r,daily_trade_info:[a,a,b],weekly_trade_info:[c]}]).length,0);
+ assert.equal(quoteRows([{...r,weekly_trade_info:[a,b,c]}]).length,0);
+ const rows=quoteRows([{...r,daily_trade_info:[a,b,c]}]);
+ assert.equal(rows[0].dailyDistinct,3);
+ assert.equal(cheapestAvailable(rows),null);
+ const mix=quoteRows([{...r,daily_trade_info:[a,b,c]},{...r,ovr:131,stretc:"40",daily_trade_info:[card(4,130),card(5,140),card(6,150)]}]);
+ const plan=cheapestAvailable(mix);
+ assert.equal(plan.cost,370);assert.equal(plan.cards.length,3);
 });

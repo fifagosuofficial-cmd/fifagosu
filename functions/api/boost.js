@@ -3,12 +3,13 @@
  * The official helper is the source of both the gauge contribution and the
  * normalized OVR price (the monthly average of daily low trades). A cache row
  * is shared by every target with the same current enhanced OVR and grade.
- * Eligible recent low-trade cards (maximum +9, excluding older annual
- * classes) are required for every material OVR. The normalized OVR price
- * is a floor; a higher eligible recent trade price raises the estimate.
- * Recent trades are evidence, not a guarantee of current sell listings.
+ * Require at least three distinct eligible card/grade records in the
+ * official daily low-trade list per OVR. This is a conservative lower bound
+ * on observed trades, not total trade volume or live sell inventory.
+ * Weekly-only records never qualify. Each card/grade is used at most once.
+ * The official monthly OVR average remains a price floor.
  */
-const BASE="https://fconline.nexon.com",SOURCE=BASE+"/DataCenter/PlayerGrow",TTL=24*3600,NEGATIVE_TTL=60*60,SCHEMA=3;
+const BASE="https://fconline.nexon.com",SOURCE=BASE+"/DataCenter/PlayerGrow",TTL=24*3600,NEGATIVE_TTL=60*60,SCHEMA=4,MIN_DAILY_CARDS=3;
 const safe=v=>Number.isSafeInteger(v)&&v>0;
 const json=(status,body,ttl=0,retry=0)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":ttl?"public, max-age="+ttl:"no-store","x-content-type-options":"nosniff",...(retry?{"retry-after":String(retry)}:{})}});
 const rowsOf=j=>Array.isArray(j)?j:Array.isArray(j?.PlayerList)?j.PlayerList:Array.isArray(j?.ResultData)?j.ResultData:Array.isArray(j?.ResultData?.PlayerList)?j.ResultData.PlayerList:null;
@@ -26,12 +27,12 @@ export function eligibleMaterialSeason(value,year=new Date().getUTCFullYear()){
 }
 function candidatesOf(row){
  const seen=new Map();
- for(const x of [...(Array.isArray(row?.daily_trade_info)?row.daily_trade_info:[]),...(Array.isArray(row?.weekly_trade_info)?row.weekly_trade_info:[])]){
+ for(const x of (Array.isArray(row?.daily_trade_info)?row.daily_trade_info:[])){
   const spid=Number(x?.sp_id),grade=Number(x?.sp_grade),marketPrice=Number(x?.min_price);
   if(!/^\d{8,9}$/.test(String(spid))||!Number.isInteger(grade)||grade<1||grade>9||!safe(marketPrice)||!eligibleMaterialSeason(x?.season))continue;
   const key=spid+":"+grade,prev=seen.get(key);
-  // Keep the more recent daily observation when the same card appears twice.
-  if(!prev)seen.set(key,{spid,grade,name:short(x.playername),season:short(x.season,30),marketPrice});
+  // Duplicate records do not increase the observed minimum.
+  if(!prev||marketPrice>prev.marketPrice)seen.set(key,{spid,grade,name:short(x.playername),season:short(x.season,30),marketPrice});
  }
  return [...seen.values()].sort((a,b)=>a.marketPrice-b.marketPrice||a.grade-b.grade||a.spid-b.spid).slice(0,20);
 }
@@ -43,8 +44,8 @@ export function quoteRows(raw){
   const ovr=Number(r?.ovr),price=Number(r?.monthly_average_price),g=pct(r?.stretc);
   if(!Number.isInteger(ovr)||ovr<1||ovr>250||!safe(price)||!Number.isFinite(g)||g<=0||g>100)continue;
   const candidates=candidatesOf(r);
-  if(!candidates.length)continue;
-  const v={ovr,price:Math.max(price,candidates[0].marketPrice),points:Math.round(g*100),percent:g,candidates};
+  if(candidates.length<MIN_DAILY_CARDS)continue;
+  const v={ovr,price:Math.max(price,candidates[0].marketPrice),floor:price,points:Math.round(g*100),percent:g,candidates,dailyDistinct:candidates.length};
   if(!out.has(ovr)||price<out.get(ovr).price)out.set(ovr,v);
  }
  return [...out.values()].sort((a,b)=>a.ovr-b.ovr);
@@ -59,6 +60,38 @@ export function cheapestFull(rows,conservative=false){
   const next=new Map();
   for(const [p,s] of dp)for(const c of choices){const cost=s.cost+c.price,points=Math.min(10000,p+c.points);if(!safe(cost)||best&&cost>=best.cost)continue;const v={cost,cards:[...s.cards,c]};if(points===10000){best=v;continue}if(!next.has(points)||next.get(points).cost>cost)next.set(points,v)}
   dp=new Map();let limit=Infinity;for(const [p,v] of [...next].sort((a,b)=>b[0]-a[0]))if(v.cost<limit){dp.set(p,v);limit=v.cost}
+ }
+ return best;
+}
+
+// 0/1 optimization: use distinct observed cards, rather than assuming the
+// cheapest single record can supply five copies. Equal-gauge candidates
+// above the five cheapest cannot improve a maximum-five-card solution.
+export function cheapestAvailable(rows,conservative=false){
+ const items=new Map();
+ for(const r of rows){
+  const points=conservative&&r.points<10000?r.points-1:r.points;
+  if(points<=0)continue;
+  for(const c of r.candidates.slice(0,5)){
+   const card={ovr:r.ovr,percent:r.percent,points,price:Math.max(r.floor,c.marketPrice),...c};
+   const key=c.spid+":"+c.grade,old=items.get(key);
+   if(!old||card.points===old.points&&card.price<old.price)items.set(key,card);
+  }
+ }
+ const states=Array.from({length:6},()=>new Map());states[0].set(0,{cost:0,cards:[]});
+ let best=null;
+ for(const card of items.values()){
+  for(let n=5;n>=1;n--){
+   const next=states[n];
+   for(const [p,s] of states[n-1]){
+    const cost=s.cost+card.price,points=Math.min(10000,p+card.points);
+    if(!safe(cost)||best&&cost>=best.cost)continue;
+    const v={cost,cards:[...s.cards,card]};
+    if(points===10000){best=v;continue}
+    if(n<5&&(!next.has(points)||next.get(points).cost>cost))next.set(points,v);
+   }
+   if(n<5&&next.size){let bound=best?.cost??Infinity;const pruned=new Map();for(const [p,v] of [...next].sort((a,b)=>b[0]-a[0]))if(v.cost<bound){pruned.set(p,v);bound=v.cost}states[n]=pruned}
+  }
  }
  return best;
 }
@@ -103,13 +136,13 @@ export async function fetchOfficialPlan(spid,grade,call=upstream,delay=pause){
  if(!sourceRows||sourceRows.length>200)throw fault("quotes_format");
  const rows=quoteRows(raw);
  if(!rows.length){if(sourceRows.length&&!sourceRows.every(r=>r&&"ovr" in r&&"monthly_average_price" in r&&"stretc" in r))throw fault("quotes_format");return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows:[],plan:null,reason:"no_quotes"}}
- const plan=cheapestFull(rows);
+ const plan=cheapestAvailable(rows);
  if(!plan)return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:null,reason:"no_full_combo"};
  async function verify(candidate){await delay();const raw=await call("PlayerGrowCalApi",{...args,idx:"1",strCalinfo:","+candidate.cards.map(c=>c.ovr).join(",")+","},spid,grade);const d=raw?.ResultData??raw,gauge=pct(d?.strBoostPer);if(!Number.isFinite(gauge)||gauge<0||gauge>100)throw fault("verify_format");return gauge}
  let chosen=plan,gauge=await verify(chosen);
- if(gauge!==100){const conservative=cheapestFull(rows,true);if(!conservative||conservative.cards.map(c=>c.ovr).join()===chosen.cards.map(c=>c.ovr).join())return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:null,reason:"not_verified"};chosen=conservative;gauge=await verify(chosen)}
- const used=new Map(),cards=chosen.cards.map(r=>{const i=used.get(r.ovr)||0;used.set(r.ovr,i+1);return publicCard(r,i)});
- return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:gauge===100?{cost:chosen.cost,cards,gauge,grade,targetOvr:init.targetOvr,official:true,priceBasis:"eligible_recent_trade_with_official_monthly_floor"}:null,reason:gauge===100?null:"not_verified"};
+ if(gauge!==100){const conservative=cheapestAvailable(rows,true);if(!conservative||conservative.cards.map(c=>c.ovr).join()===chosen.cards.map(c=>c.ovr).join())return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:null,reason:"not_verified"};chosen=conservative;gauge=await verify(chosen)}
+ const cards=chosen.cards.map(({points,...card})=>card);
+ return {schema:SCHEMA,source:SOURCE,spid,grade,...init,rows,plan:gauge===100?{cost:chosen.cost,cards,gauge,grade,targetOvr:init.targetOvr,official:true,priceBasis:"distinct_daily_trade_with_official_monthly_floor",supplyBasis:"daily_trade_lower_bound",liveSupplyVerified:false,minDailyCards:MIN_DAILY_CARDS}:null,reason:gauge===100?null:"not_verified"};
 }
 
 const cacheKey=(ovr,grade)=>"v"+SCHEMA+":"+ovr+":"+grade+":0";
@@ -121,7 +154,7 @@ export async function onRequestGet({request,env}){
  if(u.searchParams.get("cached")==="1"){
   if(request.headers.get("sec-fetch-site")==="cross-site")return json(400,{message:"잘못된 요청입니다."});
   const db=env.COMMUNITY_DB;if(!db)return json(503,{items:[]});
-  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE key LIKE 'v3:%' AND created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1",summary=u.searchParams.get("summary")==="1";
+  try{await ensure(db);const now=Math.floor(Date.now()/1000),result=await db.prepare("SELECT body FROM boost_material_cache WHERE key LIKE 'v4:%' AND created>? ORDER BY created DESC LIMIT 1200").bind(now-TTL).all(),items=[],quotes=[],checked=[],seen=new Set(),coverage=u.searchParams.get("coverage")==="1",summary=u.searchParams.get("summary")==="1";
    for(const row of result.results||[]){try{const d=JSON.parse(row.body),key=d.targetOvr+":"+d.grade;if(d.schema!==SCHEMA||seen.has(key))continue;seen.add(key);if(safe(d.targetOvr)&&safe(d.grade)&&safe(d.generated))checked.push({targetOvr:d.targetOvr,grade:d.grade,generated:d.generated});if(d.plan?.official&&d.plan.gauge===100)items.push({targetOvr:d.targetOvr,grade:d.grade,plan:summary?{official:true,gauge:100,cost:d.plan.cost,grade:d.grade,targetOvr:d.targetOvr}:d.plan,generated:d.generated});if(!summary&&Array.isArray(d.rows)){const materials=d.rows.filter(r=>safe(r.ovr)&&safe(r.points)&&r.points<=10000).map(r=>[r.ovr,r.points]);if(materials.length)quotes.push({targetOvr:d.targetOvr,grade:d.grade,materials})}}catch{}}
    return json(200,coverage?{checked}:summary?{items}:{items,quotes},summary?60:30);
   }catch{return json(503,{items:[]})}

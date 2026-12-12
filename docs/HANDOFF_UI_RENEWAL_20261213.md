@@ -1,0 +1,89 @@
+# 피파고수 UI 리뉴얼 인계 (2026-12-13)
+
+> 이 문서는 작업 중단 또는 컨텍스트 부족 시 Claude Code가 즉시 이어받을 수 있도록 수시로 갱신한다.
+
+## 사용자 목표
+
+- 기존 기능·데이터·URL·광고·브랜드 요소를 유지하면서 전체 사이트 UI/UX를 리뉴얼한다.
+- 첨부 시안의 레이아웃·정보 밀도·전문 스포츠 포털 분위기를 참고하되, 시안의 로고/색상/예시 데이터는 사용하지 않는다.
+- 실제 브랜드 로고와 시그니처 컬러를 유지한다.
+- 미리보기 배포와 실제 브라우저 검증까지 수행한 뒤 사용자 승인을 기다린다.
+- 사용자 승인 전 `main` 운영 배포는 금지한다.
+
+## 안전 상태
+
+- 원격 저장소: `https://github.com/fifagosuofficial-cmd/fifagosu.git`
+- 작업 worktree: `C:\Users\hanky\.codex\worktrees\ui-renewal-20261213\fifagosu`
+- 작업 브랜치: `feature/ui-renewal-20261213`
+- 작업 시작 기준 `origin/main`: `f4a99abe7d81a594a80294012f76056c0af7e2f7`
+- 기존 백업 브랜치: `backup/pre-ui-renewal-20261213`
+- 백업 브랜치 커밋: `f4a99abe7d81a594a80294012f76056c0af7e2f7` (작업 시작 시 `main`과 정확히 일치 확인)
+- 기존 `renewal`: `953e01651ca482cdc3d4d6a4245aa7ecfbcc3976`; `main`의 조상이며 고유 커밋 0개, `main`보다 262개 뒤.
+- 최신 정상 `main` GitHub Actions 배포 실행: `48990626376` (`crawl-and-deploy`, success)
+- 해당 Cloudflare Pages 배포 URL: `https://fedd9cef.fifagosu.pages.dev`
+- 운영 사이트: `https://fifagosu.com`
+- 운영 화면을 PC/모바일 브라우저에서 사전 확인했다.
+- 기존 다른 체크아웃 `C:\Users\hanky\Documents\Codex\2026-12-12\1-github-fifagosuofficial-cmd-fifagosu-top\work\fifagosu`에는 사용자 미커밋 변경(`functions/api/boost.js`, `tests/test_material_engine.cjs`)이 있어 절대 건드리지 않는다.
+
+## 브랜드 확인
+
+- 공식 로고 파일: `site/brand/logo-v2-light.svg`, `site/brand/logo-v2-dark.svg`
+- 로고 핵심 색: 라임 `#78F321`, 잉크 `#101820`
+- 로고, 파비콘, PWA 아이콘, 회원 등급 아이콘은 변경하지 않는다.
+
+## 변경 전 기준 테스트
+
+- Node 문법 검사 및 Node 테스트: 123 PASS, 0 FAIL.
+- Python: 122 PASS, 1 FAIL.
+- Python 실패는 `tests/test_calendar_lab.py::test_meta_lab_readability_structure`가 Windows 기본 `cp949`로 UTF-8 템플릿을 읽어 생기는 `UnicodeDecodeError`. 최신 운영 커밋 자체의 로컬 Windows 환경 문제이며 같은 커밋의 GitHub Actions `test`는 성공했다.
+- 로컬 재검증 시 `$env:PYTHONUTF8='1'; python -m pytest -q tests`로 실행하면 인코딩 차이를 제거할 수 있다.
+
+## 미리보기 배포 주의
+
+- `.github/workflows/crawl.yml`은 `main`, `renewal` 푸시에만 반응한다.
+- Cloudflare Pages 분기명은 `main`이면 운영, 그 외 허용 브랜치는 `renewal` 미리보기로 배포한다.
+- 기능 브랜치에서 구현·테스트·커밋 후, 사용자 승인 전에는 `main`에 절대 반영하지 않는다.
+- 기존 `renewal`에는 고유 커밋이 없으므로 최종 작업 커밋으로 안전하게 fast-forward 가능한지 다시 확인한 뒤 미리보기 배포에 사용한다.
+
+## 현재 진행 상태
+
+- [x] 첨부 요구사항 확인
+- [x] 운영 사이트 사전 브라우저 점검
+- [x] 저장소/브랜치/백업/최신 배포 확인
+- [x] 별도 worktree 및 기능 브랜치 생성
+- [x] 변경 전 기준 테스트
+- [x] 디자인 시스템 및 공통 레이아웃 구현 (`site/assets/css/renewal.css`)
+- [x] 홈페이지 전면 리뉴얼 (자체 CSS 경기장 배너, 70/30 데이터 레이아웃, 실제 데이터 재배치)
+- [x] 전체 서브페이지/마이페이지/관리자 공통 스타일 적용
+- [x] 디자인 가이드와 롤백 문서 작성
+- [x] 전체 자동 테스트 1차/2차
+- [x] 로컬 실브라우저 PC/태블릿/모바일 검증 및 스크린샷
+- [ ] `renewal` 미리보기 배포
+- [ ] 미리보기 URL 및 검증 결과 사용자 보고
+- [ ] 사용자 운영 배포 승인 대기
+
+## 다음 작업
+
+1. 변경을 커밋하고 기능 브랜치를 원격에 푸시한다.
+2. `origin/renewal`이 여전히 작업 시작 기준 커밋의 조상이고 고유 커밋이 없는지 재확인한다.
+3. `renewal`을 fast-forward하여 미리보기 Actions와 Cloudflare Pages 배포를 확인한다.
+4. 미리보기 URL을 PC/모바일에서 최종 확인하고 사용자에게 승인을 요청한다.
+
+## 최종 로컬 검증 결과
+
+- Python: `123 passed`, 실패 0 (`PYTHONUTF8=1`).
+- Node 문법 검사 및 Node 테스트: `123 passed`, 실패 0.
+- 브라우저 콘솔: 경고·오류 0.
+- 문서 가로 넘침: 1920×1080, 1440×900, 1280×720, 768×1024, 430×932, 390×844, 360×800, 844×390 모두 0px.
+- 확인 페이지: 홈, 전적 진단, 카드 검색, 강화 시뮬레이터, 게시판, 마이페이지, 관리자.
+- 비교 스크린샷은 `C:\Users\hanky\Documents\Codex\2026-12-13\new-chat\outputs`에 저장했다.
+
+## 절대 금지
+
+- 사용자 승인 전 `main` 푸시/병합 및 운영 배포.
+- D1 스키마/데이터 변경.
+- 기존 로고·파비콘·PWA 아이콘·회원 등급 아이콘 변경.
+- 기존 API/계산/진단/추천 로직 변경.
+- 기존 광고 슬롯 삭제.
+- 운영 데이터에 영향을 주는 관리자·포인트·게시글 삭제 테스트.
+- 기존 체크아웃의 사용자 미커밋 변경 덮어쓰기.

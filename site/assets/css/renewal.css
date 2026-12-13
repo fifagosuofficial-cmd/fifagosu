@@ -1179,3 +1179,68 @@ h1, h2, h3, .bd-h1, .h2-h1, .hero h1, .mk-title h1 { letter-spacing: -.03em; }
 .hero h1, .h2-h1, .bd-h1, .mk-title h1, .board .nick, .pm-card .pm-ovr, .tierb, .tier .val, .res { font-weight: 850 !important; }
 #v-home .portal-list h2, #v-home .fgix-head h2, #v-home .fx-head h2, #v-home .portal-section-heading h2 { font-weight: 800; letter-spacing: -.03em; }
 #v-home .fgix-value { font-weight: 850; letter-spacing: -.04em; }
+
+/* Refined dark — approved direction "방법 1 개선안" (2026-12-13).
+   Header: one solid near-black band on every page. Home: whole page dark, borderless tonal cards, lime as the only accent. */
+header.top, header.top > .row, .top .fg-nav-shell, .page-wide .top .fg-nav-shell { background: #0A0F0D !important; }
+header.top { border: 0 !important; box-shadow: none !important; }
+header.top > .row { border-bottom: 1px solid rgba(255,255,255,.07) !important; }
+.top .fg-nav-shell, .page-wide .top .fg-nav-shell { border-top-color: #0A0F0D !important; border-bottom: 1px solid rgba(255,255,255,.07) !important; }
+header.top .fg-brand-picture .fg-brand-light { display: none !important; }
+header.top .fg-brand-picture .fg-brand-dark { display: block !important; }
+header.top .fg-brand-tagline { color: #8C9792 !important; border-color: rgba(255,255,255,.14) !important; }
+header.top .fg-nav-shell nav.menu > a, header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun) { --fg-menu-accent: rgba(255,255,255,.74); color: rgba(255,255,255,.74) !important; }
+header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible,[aria-current="page"]),
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current="page"]) { color: #fff !important; }
+header.top .fg-nav-shell nav.menu > a::after, header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after { background: #78F321 !important; opacity: 0 !important; }
+header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible,[aria-current="page"])::after { opacity: 1 !important; }
+header.top .fg-portal-search > a, header.top .fg-portal-search .ask {
+  background: #131A17 !important; border-color: rgba(255,255,255,.10) !important; color: #8C9792 !important; box-shadow: none !important;
+}
+header.top .fg-portal-search .ask input { background: transparent !important; color: #F4F7F5 !important; }
+header.top .fg-portal-search .ask input::placeholder { color: #7A857F !important; }
+header.top .fg-portal-search .ask .go { background: #78F321 !important; color: #0A0F0D !important; border-color: #78F321 !important; font-weight: 800; }
+.top .fg-install-top { background: transparent !important; border-color: rgba(255,255,255,.18) !important; color: #E8EDEA !important; }
+.top .fg-account-icon { background: #fff !important; border-color: #fff !important; color: #0A0F0D !important; font-weight: 800; }
+.top .fg-account-icon:hover, .top .fg-install-top:hover { background: rgba(255,255,255,.88) !important; border-color: transparent !important; color: #0A0F0D !important; }
+header.top .fg-welcome, header.top .fg-welcome-name, header.top .fg-welcome-suffix { color: #F4F7F5 !important; }
+header.top .fg-welcome-xp { color: #8C9792 !important; }
+
+body[data-view="home"] {
+  --fg-canvas: #0A0F0D; --fg-surface: #131A17; --fg-surface-subtle: #18201C; --fg-border: #1F2824; --fg-border-strong: #2C3631;
+  --fg-text: #F4F7F5; --fg-text-subtle: #8C9792; --fg-positive: #FF6B5B; --fg-negative: #5EA0FF; --fg-success: #78F321;
+  --fg-primary: #78F321; --fg-primary-hover: #93F84F; --fg-primary-contrast: #0A0F0D; --fg-primary-highlight: #24331C;
+  --fg-brand-ink: #0A0F0D; --fg-shadow: none; --fg-focus: 0 0 0 3px rgba(120,243,33,.32);
+  --bg: #0A0F0D; --surface: #131A17; --sunk: #0F1512; --raise: #18201C; --line: #1F2824; --fg: #F4F7F5; --muted: #8C9792;
+  --accent: #78F321; --accent-ink: #0A0F0D; --accent-soft: #1C2A17; --halo: transparent;
+  background: #0A0F0D !important; color: #F4F7F5; color-scheme: dark;
+}
+body[data-view="home"] > .wrap, body[data-view="home"] main#v-home { background: transparent !important; }
+body[data-view="home"] footer { background: #0A0F0D !important; border-top-color: #1F2824 !important; color: #8C9792; }
+body[data-view="home"] footer .fg-brand-picture .fg-brand-light { display: none !important; }
+body[data-view="home"] footer .fg-brand-picture .fg-brand-dark { display: block !important; }
+body[data-view="home"] #v-home :is(.fg-index, .home-news, .home-notices, .home-fixtures, .portal-list, .panel, .mk-card, .mk-stat, .portal-board) {
+  border-color: transparent !important; box-shadow: none !important; border-radius: 16px !important;
+}
+body[data-view="home"] #v-home .home-pl > .fg-index { border-top: 0 !important; }
+body[data-view="home"] #v-home .home-fixtures::before { display: none; }
+body[data-view="home"] #v-home .market-dashboard .mk-up h3 { background: #2A1714 !important; }
+body[data-view="home"] #v-home .market-dashboard .mk-down h3 { background: #14213A !important; }
+body[data-view="home"] #v-home .slot { background: #0F1512 !important; border-color: #1F2824 !important; color: #5F6A65 !important; }
+/* type scale: bigger, bolder headlines like the approved comp */
+body[data-view="home"] #v-home .home-pl :is(.portal-list h2, .fx-head h2, .fgix-head h2) { font-size: 20px !important; font-weight: 800 !important; letter-spacing: -.035em; }
+body[data-view="home"] #v-home .home-pl .fgix-value { font-size: clamp(44px, 4.2vw, 68px) !important; line-height: 1 !important; }
+body[data-view="home"] #v-home .home-pl .home-news-list b { font-size: 15px !important; font-weight: 650 !important; letter-spacing: -.02em; }
+body[data-view="home"] #v-home .fx-day[aria-pressed="true"] { background: #fff; color: #0A0F0D; box-shadow: none; border-radius: 10px; }
+body[data-view="home"] #v-home .fx-day[aria-pressed="true"] .fx-dow { color: #0A0F0D; }
+body[data-view="home"] #v-home .fx-week { border-bottom: 0; gap: 3px; }
+body[data-view="home"] #v-home .section-icon { display: none !important; }
+body[data-view="home"] #v-home .home-pl .fgix-value { color: #F4F7F5 !important; letter-spacing: -.045em; }
+body[data-view="home"] #v-home .home-pl .fgix-change { color: var(--fg-positive) !important; font-weight: 750; }
+body[data-view="home"] #v-home .home-pl .fgix-change.down { color: var(--fg-negative) !important; }
+body[data-view="home"] #v-home .fgix-period { display: flex !important; border: 0 !important; background: none !important; gap: 18px !important; justify-content: flex-start !important; padding: 0 !important; }
+body[data-view="home"] #v-home .fgix-period button { flex: 0 0 auto !important; background: none !important; border: 0 !important; color: var(--fg-text-subtle) !important; font-weight: 700 !important; padding: 6px 0 !important; min-height: 32px; border-radius: 0 !important; }
+body[data-view="home"] #v-home .fgix-period button[aria-pressed="true"] { color: #F4F7F5 !important; box-shadow: inset 0 -2px 0 #78F321 !important; }
+body[data-view="home"] #v-home .fgix-bottom button { background: transparent !important; border-color: #2C3631 !important; color: var(--fg-text-subtle) !important; }
+body[data-view="home"] #v-home .home-pl .home-notices .portal-news-label { color: var(--fg-text-subtle) !important; font-weight: 700 !important; }
+body[data-view="home"] #v-home .market-dashboard :is(.mk-up, .mk-down) h3 { background: transparent !important; }

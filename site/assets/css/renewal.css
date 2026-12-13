@@ -1206,7 +1206,7 @@ header.top .fg-portal-search .ask .go { background: #78F321 !important; color: #
 header.top .fg-welcome, header.top .fg-welcome-name, header.top .fg-welcome-suffix { color: #F4F7F5 !important; }
 header.top .fg-welcome-xp { color: #8C9792 !important; }
 
-body[data-view="home"] {
+body, body[data-view="home"] {
   --fg-canvas: #0A0F0D; --fg-surface: #131A17; --fg-surface-subtle: #18201C; --fg-border: #1F2824; --fg-border-strong: #2C3631;
   --fg-text: #F4F7F5; --fg-text-subtle: #8C9792; --fg-positive: #FF6B5B; --fg-negative: #5EA0FF; --fg-success: #78F321;
   --fg-primary: #78F321; --fg-primary-hover: #93F84F; --fg-primary-contrast: #0A0F0D; --fg-primary-highlight: #24331C;
@@ -1216,9 +1216,9 @@ body[data-view="home"] {
   background: #0A0F0D !important; color: #F4F7F5; color-scheme: dark;
 }
 body[data-view="home"] > .wrap, body[data-view="home"] main#v-home { background: transparent !important; }
-body[data-view="home"] footer { background: #0A0F0D !important; border-top-color: #1F2824 !important; color: #8C9792; }
-body[data-view="home"] footer .fg-brand-picture .fg-brand-light { display: none !important; }
-body[data-view="home"] footer .fg-brand-picture .fg-brand-dark { display: block !important; }
+footer, body[data-view="home"] footer { background: #0A0F0D !important; border-top-color: #1F2824 !important; color: #8C9792; }
+footer .fg-brand-picture .fg-brand-light { display: none !important; }
+footer .fg-brand-picture .fg-brand-dark { display: block !important; }
 body[data-view="home"] #v-home :is(.fg-index, .home-news, .home-notices, .home-fixtures, .portal-list, .panel, .mk-card, .mk-stat, .portal-board) {
   border-color: transparent !important; box-shadow: none !important; border-radius: 16px !important;
 }
@@ -1322,3 +1322,40 @@ body[data-view="home"] #v-home .market-dashboard .mk-stock-table thead,
 body[data-view="home"] #v-home .market-dashboard .mk-stock-table :is(td, th).mk-delta,
 body[data-view="home"] #v-home .market-dashboard .mk-stock-table .mk-mobile-delta { display: none !important; }
 body[data-view="home"] #v-home .market-dashboard .mk-box > h2, body[data-view="home"] #v-home .market-dashboard :is(.mk-up, .mk-down) h3 { font-size: 18px !important; padding: 18px 22px 8px !important; }
+
+/* Enhancement badges by FC Online tier: 1강 black · 2~4 bronze · 5~7 silver · 8~10 gold · 11~13 platinum. */
+.mk-stock-row .mk-grade-badge { color: #1a1a1a; font-weight: 800; }
+.mk-stock-row[data-grade="1"] .mk-grade-badge { background: #2b2f33 !important; color: #e8eaec !important; box-shadow: inset 0 0 0 1px #4a5056; }
+.mk-stock-row:is([data-grade="2"],[data-grade="3"],[data-grade="4"]) .mk-grade-badge { background: linear-gradient(135deg,#E2A67A,#9C5B31) !important; color: #2A1404 !important; }
+.mk-stock-row:is([data-grade="5"],[data-grade="6"],[data-grade="7"]) .mk-grade-badge { background: linear-gradient(135deg,#F2F4F6,#9EA6AE) !important; color: #1E2328 !important; }
+.mk-stock-row:is([data-grade="8"],[data-grade="9"],[data-grade="10"]) .mk-grade-badge { background: linear-gradient(135deg,#FFE58A,#D19A12) !important; color: #2B1F00 !important; }
+.mk-stock-row:is([data-grade="11"],[data-grade="12"],[data-grade="13"]) .mk-grade-badge { background: linear-gradient(135deg,#F4FBFF,#9ED8EE 55%,#C9B8FF) !important; color: #12202A !important; }
+
+/* New cards: season badge + name centred, OVR centred underneath. */
+#homeNewCards .mk-chips button { display: flex !important; flex-wrap: wrap; justify-content: center; align-items: center; align-content: flex-start; gap: 6px 6px; text-align: center; }
+#homeNewCards .mk-chips button > .home-new-face { flex: 0 0 calc(100% + 16px); margin: 0 -8px 2px; height: 74px; }
+#homeNewCards .mk-chips b { flex: 0 1 auto; max-width: calc(100% - 34px); }
+#homeNewCards .mk-chips em { flex: 0 0 100%; justify-self: auto; text-align: center; }
+.home-new-face { background: linear-gradient(180deg, #1d2621, #141b17) !important; }
+
+/* Index chart: red when rising, blue when falling (Korean market convention). */
+body[data-view="home"] #v-home .home-pl .fg-index { --up: #FF6B5B; --down: #5EA0FF; }
+
+/* Site-wide dark: fix pieces that kept light-theme colours. */
+:where(body, .home3, .market-dashboard, .mk-box, .mk-tile, .mk-stock-table, .mk-sort, .mk-head) { --up: #FF6B5B !important; --down: #5EA0FF !important; }
+main.sq .sq-card { background: var(--fg-surface) !important; border-color: var(--fg-border) !important; color: var(--fg-text) !important; box-shadow: none !important; }
+main.sq .sq-help { background: var(--fg-surface-subtle) !important; border-color: var(--fg-border) !important; color: var(--fg-text) !important; }
+main.sq h1 { color: var(--fg-text) !important; }
+.fg-community h1 { color: var(--fg-text) !important; }
+.fg-community .fc-tabs { background: var(--fg-surface) !important; border-color: var(--fg-border) !important; }
+.fg-community .fc-tabs :is(a, button):not([aria-selected="true"]):not(.is-active):not([aria-current]) { color: var(--fg-text-subtle) !important; }
+.fg-community .fc-post-title { color: var(--fg-text) !important; }
+.fg-community .fc-author { color: var(--fg-text-subtle) !important; }
+.fg-community .fc-error { color: #FF8A7A !important; }
+.agenda-item .agenda-type { filter: brightness(1.9) saturate(1.1); }
+main.sq .sq-help summary, main.sq .sq-help summary *, main.sq #sqTeamToggle { color: var(--fg-primary) !important; }
+main.sq .sq-help summary small, main.sq .sq-help summary span > small { color: var(--fg-text-subtle) !important; }
+.fg-community :is(.fc-type, .fc-replies, .fc-likes, #fcPage) { filter: brightness(1.75) saturate(1.1); }
+.fg-community .fc-note, .fg-community .fc-note :is(b, p) { color: var(--fg-text-subtle) !important; }
+main.sq .sq-tag { color: var(--fg-primary) !important; }
+#v-home .fx-day.is-weekend .fx-dow { color: #F0A45F; }

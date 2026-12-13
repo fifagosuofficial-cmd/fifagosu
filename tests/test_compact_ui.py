@@ -358,3 +358,12 @@ def test_mobile_shared_header_reserves_logo_space_and_truncates_long_member_name
     assert 'name.textContent=m.nickname' in welcome
     assert 'welcome.title=m.nickname' in welcome
     assert 'max-width: 42% !important' in mobile
+
+
+def test_home_market_index_has_clear_korean_display_name():
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    index = html.split('class="fg-index" data-fg-index', 1)[1].split('</section>', 1)[0]
+    assert 'aria-label="FC온라인 시세 동향"' in index
+    assert 'FC온라인 시세 동향</h2>' in index
+    assert 'FG INDEX' not in index and '피파고수 종합지수' not in index
+    assert 'data-fgix-data' in index and 'data-fgix-period' in index and 'data-fgix-chart' in index

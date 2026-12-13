@@ -15,6 +15,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -33,6 +34,7 @@ from asset_market import market_shards  # noqa: E402
 from event_calendar import category as calendar_category, official_url as official_event_url  # noqa: E402
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
 from fg_index import build_index  # noqa: E402
+import fixtures as fixtures_mod  # noqa: E402
 
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
 MAIN_T = "index.html"
@@ -163,6 +165,23 @@ def load_news(data_dir, today):
                                 key=lambda t: ["world", "korea", "fcgame"].index(t[0]) if t[0] in PRESS else 0)
                       for k in ("official", "press")},
             "counts": {c: sum(1 for x in items if x["cat"] == c) for c, _ in CATS}}
+
+
+def load_fixtures(data_dir, today):
+    """홈 '경기 일정' 패널. Actions 빌드 때 ESPN에서 새로 받고, 실패하면 data/fixtures.json, 그것도 없으면 None."""
+    live = os.environ.get("FG_FIXTURES_LIVE")
+    if live is None:
+        live = "1" if os.environ.get("GITHUB_ACTIONS") == "true" and "PYTEST_CURRENT_TEST" not in os.environ else "0"
+    if live == "1":
+        try:
+            data = fixtures_mod.collect(dt.date.fromisoformat(today))
+            if data["matches"] or len(data["failed"]) < len(fixtures_mod.LEAGUES):
+                print(f"경기 일정: {len(data['matches'])}경기 · 실패 리그 {data['failed'] or '없음'}")
+                return data
+        except Exception as e:  # noqa: BLE001 - 일정이 없어도 사이트는 빌드
+            print(f"경기 일정 수집 실패: {e}", file=sys.stderr)
+    data = _load(data_dir / "fixtures.json")
+    return data if data and data.get("leagues") else None
 
 
 def _load(p):
@@ -627,7 +646,8 @@ def main(argv=None):
     (market_data_dir / "daily-report.json").write_text(json.dumps(market_report(market, market_seasons), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     if market and not market.get("byGrade"):
         market = None
-    common = dict(news=news, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
+    fixtures = load_fixtures(data_dir, today)
+    common = dict(news=news, fixtures=fixtures, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None)
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)

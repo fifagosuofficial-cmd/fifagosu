@@ -238,7 +238,7 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
     home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    assert home.index('home-hero') < home.index('portal-news') < home.index('data-fg-index') < home.index('portal-login') < home.index('home-notices') < home.index('data-market-dashboard') < home.index('portal-board-grid')
+    assert home.index('home-ticker') < home.index('data-fg-index') < home.index('portal-news') < home.index('home-notices') < home.index('data-fixtures') < home.index('data-market-dashboard') < home.index('portal-board-grid')
     assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
     assert 'fg-portal-search' in base and 'assets/css/renewal.css' in base
     assert '--fg-brand-lime: #78f321' in css and '.home-dashboard {' in css
@@ -278,27 +278,24 @@ def test_renewal_nav_keeps_accent_and_animated_current_state():
     assert 'header.top .fg-nav-shell nav.menu > a::after { transition: none !important; }' in css
 
 
-def test_home_portal_approved_three_column_grid_and_live_links():
+def test_home_portal_premier_league_layout_and_live_links():
     html = (ROOT / "site/templates/index.html").read_text("utf-8")
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     build = (ROOT / "site/build.py").read_text("utf-8")
-    top = html.split('class="home-dashboard home-dashboard-top home-portal-grid"', 1)[1].split('data-ad-slot="home-top"', 1)[0]
-    assert top.count('data-fg-index') == 1
+    top = html.split('class="home-dashboard home-dashboard-top home-portal-grid home-pl"', 1)[1].split('data-ad-slot="home-top"', 1)[0]
+    assert top.count('data-fg-index') == 1 and top.count('data-fixtures') == 1
     assert 'home-quick-tools' not in html
-    assert 'home-hero-tactics' in html
-    assert 'assets/img/home-tactics.webp' in html
-    asset = ROOT / "site/assets/img/home-tactics.webp"
-    assert asset.read_bytes()[:4] == b"RIFF" and asset.read_bytes()[8:12] == b"WEBP"
     assert 'for x in news.world[:8]' in top and 'world[:8]' in build
     assert 'target="_blank"' in top and '{{ x.url|e }}' in top
     assert 'home-news-thumb' not in top
     side = top.split('class="home-rail home-rail-top home-portal-side"', 1)[1]
     assert side.index('portal-login') < side.index('home-notices')
     assert 'data-portal-member' in side and 'data-portal-login' in side and 'href="/mypage/"' in side
-    assert 'grid-template-areas: "news index account"' in css
-    assert 'grid-template-areas: "index" "news" "notices"' in css
-    assert 'home-hero-tactics' in css
-    assert 'background: var(--fg-surface); color: var(--fg-text)' in css
+    assert 'grid-template-areas: "index news fixtures" "notices notices fixtures"' in css
+    assert 'grid-template-areas: "index" "news" "notices" "fixtures"' in css
+    assert '#v-home .home-pl .home-login-feature { display: none !important; }' in css
+    assert 'fixtures|tojson' in top and 'assets/js/fixtures.js' in html
+    assert 'load_fixtures(data_dir, today)' in build
 
 
 def test_home_portal_preserves_middle_and_both_external_ad_rails():
@@ -386,4 +383,4 @@ def test_approved_compact_mobile_home_preserves_desktop_data_and_links():
     assert 'for x in news.world[:8]' in html and 'href="{{ x.url|e }}"' in html
     assert 'data-fgix-reset' in html and 'data-fgix-period' in html
     assert 'grid-template-areas: "news index account"' in css
-    assert 'assets/img/home-tactics.webp' in html
+    assert 'home-ticker' in html and 'data-fixtures' in html

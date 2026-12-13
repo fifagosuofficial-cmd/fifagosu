@@ -1451,3 +1451,41 @@ body[data-view="home"] .home-news-list .home-news-copy > b,
 body[data-view="home"] .home-notices .portal-headlines a > span:not(:first-child) { color: #EDF1EF !important; }
 body[data-view="home"] .home-news-list a:hover .home-news-copy > b,
 body[data-view="home"] .home-notices .portal-headlines a:hover > span:not(:first-child) { color: var(--fg-primary) !important; }
+
+/* My page & community: dark controls, toned-down accent buttons. */
+.fg-community { --cta-bg: rgba(120,243,33,.12); --cta-bd: rgba(120,243,33,.32); --cta-fg: #B5F08A; color: var(--fg-text); }
+.fg-community :is(button, input:not([type=checkbox]):not([type=radio]), select, textarea) { background: var(--fg-surface-subtle); border-color: var(--fg-border); color: var(--fg-text); }
+.fg-community :is(button, select):hover { border-color: #33403A; }
+.fg-community input::placeholder, .fg-community textarea::placeholder { color: #66716C; }
+.fg-community input[type=checkbox], .fg-community input[type=radio] { accent-color: var(--fg-primary); }
+.fg-community :is(.fc-primary, #fcWrite, #fcSignIn, .fc-gift-open, .fc-tabs button[aria-pressed=true], .fc-feedback-tabs button[aria-pressed=true]),
+.fg-community[data-screen="mypage"] :is(.fc-gift-open, #fcMineTabs button[aria-pressed=true]) { background: var(--cta-bg) !important; border-color: var(--cta-bd) !important; color: var(--cta-fg) !important; font-weight: 700; }
+.fg-community :is(.fc-primary, #fcWrite, #fcSignIn, .fc-gift-open):hover { background: rgba(120,243,33,.2) !important; }
+.fg-community button:disabled, .fg-community #fcSignIn:disabled { opacity: .45; cursor: not-allowed; }
+.fg-community[data-screen="mypage"] .fc-admin-link { background: var(--fg-surface-subtle) !important; border: 1px solid var(--fg-border) !important; color: var(--fg-text) !important; }
+.fg-community[data-screen="mypage"] .fc-admin-link :is(b, span) { color: var(--fg-text) !important; }
+.fg-community[data-screen="mypage"] .fc-admin-link small { color: var(--fg-text-subtle) !important; }
+.fg-community[data-screen="mypage"] .fc-admin-link svg { color: var(--fg-primary); }
+.fg-community[data-screen="mypage"] #fcWithdraw { color: #FF8A7A !important; background: transparent !important; border-color: transparent !important; }
+.fg-community[data-screen="mypage"] .fc-panel { background: var(--fg-surface); border-color: var(--fg-border); }
+.fg-community[data-screen="mypage"] :is(.fc-panel h2, .fc-my-activity-head h2, summary) { color: var(--fg-text); }
+.fg-community[data-screen="mypage"] :is(.fc-my-progress-label, .fc-my-xp-rules, .fc-rank-guide, #fcMineBody > p, #fgMyContactRows > p, .fc-point-row small, .fc-entry small, label) { color: var(--fg-text-subtle) !important; }
+.fg-community[data-screen="mypage"] .fc-rank-panel { background: var(--fg-surface-subtle) !important; border-color: var(--fg-border) !important; }
+.fg-community[data-screen="mypage"] #fcMineTabs button { background: var(--fg-surface-subtle) !important; border-color: var(--fg-border) !important; color: var(--fg-text-subtle) !important; }
+.fg-community[data-screen="mypage"] :is(.fc-entry, .fc-point-row) { border-color: var(--fg-border) !important; color: var(--fg-text); }
+.fg-community :is(#fcLogin, .fc-panel) a:not(.fc-admin-link) { color: #9CC3FF; text-underline-offset: 3px; }
+.fg-community .fc-point-plus { color: var(--fg-primary) !important; }
+.fg-community .fc-point-minus { color: #FF8A7A !important; }
+.fg-community :is(#fcGiftDialog, #fcMemberDialog) { background: var(--fg-surface) !important; color: var(--fg-text) !important; border: 1px solid var(--fg-border); border-radius: 14px; }
+.fg-community :is(#fcGiftDialog, #fcMemberDialog)::backdrop { background: rgba(0,0,0,.6); }
+.fg-value-up { color: #FF6B5B !important; } .fg-value-down { color: #5EA0FF !important; }
+.fg-asset-metrics > div { background: var(--fg-surface-subtle) !important; border-color: var(--fg-border) !important; }
+.fg-asset-scroll :is(th, td) { border-color: var(--fg-border) !important; }
+.fg-asset-scroll th, .fg-value-figure figcaption { color: var(--fg-text-subtle) !important; }
+/* Floating chat button: dark with lime icon instead of a bright lime disc. */
+#fgChatToggle.fg-chat-toggle { background: #18201C !important; color: var(--fg-primary) !important; border: 1px solid rgba(120,243,33,.4) !important; box-shadow: 0 8px 24px rgba(0,0,0,.45) !important; }
+#fgChatToggle.fg-chat-toggle:hover { background: #1F2A24 !important; border-color: rgba(120,243,33,.7) !important; }
+/* +1 grade is black site-wide (FC Online badge colours). */
+.g-black { background: linear-gradient(135deg, #3a3f44, #1d2124) !important; color: #E6E9EB !important; }
+.gb.g-black, .pm2-grade-menu button.g-black { background: #2b2f33 !important; border-color: #454b50 !important; color: #fff !important; }
+.pm2-grade.g-black .pm2-grade-trigger { color: #fff; }

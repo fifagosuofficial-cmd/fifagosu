@@ -1592,3 +1592,40 @@ html[data-theme="light"] .fc-board-table .fc-notice td, html[data-theme="light"]
 html[data-theme="light"] .fc-board-table .fc-hot:not(.fc-notice) .fc-title-cell, html[data-theme="light"] .fc-board-table .fc-current-post .fc-title-cell { background: #F4FAF5 !important; }
 html[data-theme="light"] .fc-board-table tbody tr:hover td { background: #EEF5F0 !important; }
 html[data-theme="light"] :is(#fcGiftDialog, #fcMemberDialog)::backdrop { background: rgba(16,24,32,.35); }
+
+/* Light theme: white header and menu too. */
+html[data-theme="light"] header.top, html[data-theme="light"] header.top > .row, html[data-theme="light"] .top .fg-nav-shell, html[data-theme="light"] .page-wide .top .fg-nav-shell { background: #FFFFFF !important; }
+html[data-theme="light"] header.top > .row, html[data-theme="light"] .top .fg-nav-shell, html[data-theme="light"] .page-wide .top .fg-nav-shell { border-top-color: #FFFFFF !important; border-bottom: 1px solid #E6EAE8 !important; }
+html[data-theme="light"] header.top .fg-brand-picture .fg-brand-light { display: block !important; }
+html[data-theme="light"] header.top .fg-brand-picture .fg-brand-dark { display: none !important; }
+html[data-theme="light"] header.top .fg-brand-tagline { color: #5B6862 !important; border-color: #D5DCD8 !important; }
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:not(.nav-diag-feature):not(.nav-fun),
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun) { --fg-menu-accent: #3C4842; color: #3C4842 !important; }
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:not(.nav-diag-feature):not(.nav-fun):is(:hover,:focus-visible,[aria-current="page"]),
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current="page"]) { color: #101820 !important; }
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a::after, html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after { background: #1F7A2E !important; }
+html[data-theme="light"] header.top .fg-portal-search > a, html[data-theme="light"] header.top .fg-portal-search .ask { background: #F1F4F2 !important; border-color: #DDE3DF !important; color: #5B6862 !important; }
+html[data-theme="light"] header.top .fg-portal-search .ask input { color: #101820 !important; }
+html[data-theme="light"] header.top .fg-portal-search .ask input::placeholder { color: #7B8781 !important; }
+html[data-theme="light"] header.top .fg-portal-search .ask .go { background: #101820 !important; border-color: #101820 !important; color: #FFFFFF !important; }
+html[data-theme="light"] .top .fg-install-top { border-color: #D5DCD8 !important; color: #3C4842 !important; }
+html[data-theme="light"] .top .fg-account-icon { background: #101820 !important; border-color: #101820 !important; color: #FFFFFF !important; }
+html[data-theme="light"] .top .fg-account-icon:hover { background: #26313A !important; color: #FFFFFF !important; }
+html[data-theme="light"] .top .fg-install-top:hover { background: #F1F4F2 !important; color: #101820 !important; }
+html[data-theme="light"] header.top .fg-welcome, html[data-theme="light"] header.top .fg-welcome-name, html[data-theme="light"] header.top .fg-welcome-suffix { color: #101820 !important; }
+html[data-theme="light"] header.top .fg-welcome-xp { color: #5B6862 !important; }
+html[data-theme="light"] .fg-theme-toggle { border-color: #D5DCD8; color: #3C4842; }
+html[data-theme="light"] .fg-theme-toggle:hover { background: #F1F4F2; color: #101820; }
+html[data-theme="light"] .fg-theme-toggle:focus-visible { outline-color: #1F7A2E; }
+@media (min-width: 1600px) {
+  html[data-theme="light"] header.top { border-bottom: 1px solid #E6EAE8 !important; }
+  html[data-theme="light"] header.top > .row, html[data-theme="light"] header.top .fg-nav-shell { border-bottom: 0 !important; }
+  html[data-theme="light"] header.top .fg-portal-search > a, html[data-theme="light"] header.top .fg-portal-search:not(.is-open):not(:has(input:focus)) .ask { background: #F1F4F2 !important; }
+  html[data-theme="light"] header.top .fg-portal-search > a, html[data-theme="light"] header.top .fg-portal-search:not(.is-open):not(:has(input:focus)) .ask .go {
+    border-color: transparent !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23101820' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") !important;
+    background-repeat: no-repeat !important; background-position: center !important; background-size: 19px !important;
+  }
+  html[data-theme="light"] header.top .fg-portal-search > a { background-color: #F1F4F2 !important; }
+  html[data-theme="light"] header.top .fg-portal-search:not(.is-open):not(:has(input:focus)) .ask .go { background-color: transparent !important; }
+}

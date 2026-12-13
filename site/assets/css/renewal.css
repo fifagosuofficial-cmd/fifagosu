@@ -1443,3 +1443,6 @@ main.research.calendar .calendar-day[aria-current=date] .calendar-num { backgrou
   main.research.calendar .calendar-layout { grid-template-columns: minmax(0, 1fr); }
   main.research.calendar .calendar-agenda { max-height: none; }
 }
+/* Keep calendar size fixed regardless of how many agenda items are shown. */
+main.research.calendar { width: 100%; }
+@media (min-width: 901px) { main.research.calendar .calendar-agenda { height: 560px; } }

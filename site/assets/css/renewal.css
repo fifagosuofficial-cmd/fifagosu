@@ -1446,3 +1446,8 @@ main.research.calendar .calendar-day[aria-current=date] .calendar-num { backgrou
 /* Keep calendar size fixed regardless of how many agenda items are shown. */
 main.research.calendar { width: 100%; }
 @media (min-width: 901px) { main.research.calendar .calendar-agenda { height: 560px; } }
+/* Home: headline text bright for readability; meta stays muted. */
+body[data-view="home"] .home-news-list .home-news-copy > b,
+body[data-view="home"] .home-notices .portal-headlines a > span:not(:first-child) { color: #EDF1EF !important; }
+body[data-view="home"] .home-news-list a:hover .home-news-copy > b,
+body[data-view="home"] .home-notices .portal-headlines a:hover > span:not(:first-child) { color: var(--fg-primary) !important; }

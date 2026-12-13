@@ -4,6 +4,7 @@
 {% block content %}
 <main class="research calendar" id="event-calendar">
   <header class="research-title">
+    <p class="research-eyebrow">FC ONLINE EVENTS</p>
     <h1>이벤트 캘린더</h1>
   </header>
   <div class="research-controls" aria-label="일정 필터">
@@ -28,7 +29,7 @@
         <button type="button" id="month-today">오늘로</button>
       </div>
       <div class="calendar-grid" id="calendar-grid"></div>
-      <p class="calendar-legend"><span><i></i> 이벤트</span><span><i></i> 보상 수령 마감</span></p>
+      <p class="calendar-legend"><span class="lg-start"><i></i> 시작</span><span class="lg-end"><i></i> 종료</span><span class="lg-reward"><i></i> 보상 수령 마감</span></p>
     </section>
     <section class="research-panel calendar-agenda" aria-labelledby="agenda-title">
       <div class="agenda-heading"><h2 id="agenda-title">이달 일정</h2><button type="button" id="agenda-reset" hidden>이달 전체</button></div>

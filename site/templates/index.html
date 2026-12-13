@@ -25,18 +25,9 @@
 
 <!-- ================= 홈 ================= -->
 <main id="v-home" class="wrap home2 home3"{% if view!='home' %} hidden{% endif %}>
-  <section class="home-hero" aria-labelledby="homeHeroTitle">
-    <div class="home-hero-tactics" aria-hidden="true"><img src="{{ root }}assets/img/home-tactics.webp?v={{ ver }}" width="480" height="124" alt="" decoding="async"></div>
-    <div class="home-hero-copy">
-      <span class="home-hero-kicker">FIFAGOSU · FC ONLINE DATA PORTAL</span>
-      <h1 id="homeHeroTitle">당신의 FC온라인을 <strong>더 스마트하게</strong></h1>
-      <p>전적 분석, 시세, 스쿼드, 메타까지 — FC온라인의 모든 정보를 피파고수에서.</p>
-    </div>
-    <a class="home-hero-cta" href="/diag"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 19V9m6 10V5m6 14v-7m4 7H2"/></svg>내 전적 분석하기 <span aria-hidden="true">→</span></a>
-  </section>
+  <h1 class="sr-only" id="homeHeroTitle">피파고수 — FC온라인 시세·소식·경기 일정</h1>
   {% if market %}{% set fg = market.fgIndex %}{% endif %}
-  <div class="home-dashboard home-dashboard-top home-portal-grid">
-    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 오늘의 축구 소식<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
+  <div class="home-dashboard home-dashboard-top home-portal-grid home-pl">
 {% if market %}
   <section class="fg-index" data-fg-index aria-label="FC온라인 시세 동향">
     <div class="fgix-head"><div><h2><span class="section-icon" aria-hidden="true">▥</span> FC온라인 시세 동향</h2><strong class="fgix-value" data-fgix-value>{% if fg.points %}{{ '{:,.2f}'.format(fg.points[-1].value) }}{% else %}—{% endif %}</strong><div class="fgix-change" data-fgix-change>집계 중</div></div><time data-fgix-date>{% if fg.points %}{{ fg.points[-1].date[5:]|replace("-", ".") }} 기준{% endif %}</time></div>
@@ -46,6 +37,7 @@
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
 {% endif %}
+    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 오늘의 축구 소식<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
     <aside class="home-rail home-rail-top home-portal-side">
     <section class="portal-login home-login-compact home-login-feature" aria-labelledby="homeLoginTitle">
       <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>관심 선수와 내 활동을 한곳에서 관리하세요.</p></div>
@@ -53,6 +45,15 @@
     </section>
     <section class="portal-list home-notices" aria-labelledby="homeNoticeTitle"><h2 id="homeNoticeTitle"><span class="section-icon" aria-hidden="true">◁</span> FC온라인 공지<a href="{{ root }}news/#notice">더보기 →</a></h2><ol class="portal-headlines">{% if news %}{% for x in news.official[:5] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="portal-news-label">{{ x.label }}</span><span>{{ x.title }}</span></a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}{% endif %}</ol></section>
     </aside>
+    <section class="home-fixtures" data-fixtures aria-labelledby="homeFixturesTitle">
+      <div class="fx-head"><h2 id="homeFixturesTitle"><span class="section-icon" aria-hidden="true">◷</span> 경기 일정</h2>
+        <div class="fx-date"><button type="button" data-fx-step="-1" aria-label="이전 날짜">‹</button><b data-fx-day aria-live="polite"></b><button type="button" data-fx-step="1" aria-label="다음 날짜">›</button></div></div>
+      <div class="fx-leagues" role="group" aria-label="리그 선택"><button type="button" data-fx-league="" aria-pressed="true">전체</button>{% for l in fx_config.leagues %}<button type="button" data-fx-league="{{ l.key }}" aria-pressed="false">{{ l.chip }}</button>{% endfor %}</div>
+      <div class="fx-list" data-fx-list></div>
+      <p class="fx-empty" data-fx-empty>경기 일정을 불러오는 중이에요</p>
+      <script type="application/json" data-fx-config>{{ fx_config|tojson }}</script>
+      <script type="application/json" data-fx-data>{{ fixtures|tojson }}</script>
+    </section>
   </div>
   <aside class="slot" data-ad-slot="home-top" aria-label="광고" hidden></aside>
   <div class="home-dashboard home-dashboard-market">
@@ -485,6 +486,7 @@
 {% block scripts %}
 <script>if(!window.FG_LIVE)document.write('<script src="{{ root }}preview/data.js?v={{ ver }}"><\/script>')</script>
 <script src="{{ root }}assets/js/news.js?v={{ ver }}" defer></script>
+<script src="{{ root }}assets/js/fixtures.js?v={{ ver }}" defer></script>
 <script>window.FG_ROUTES={"home":"/","market":"/market/","diag":"/diag","cards":"/cards","guide":"/guide/","sim":"/sim/","trade":"/trade/"};window.FG_TITLES={{ titles }};window.FG_SIM_PAGE={{ sim_tab|default("win")|tojson }};</script>
 <script src="{{ root }}assets/js/diag-tools.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/app.js?v={{ ver }}"></script>

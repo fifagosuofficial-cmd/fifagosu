@@ -119,3 +119,16 @@
   });
   render();
 })();
+
+/* 넓은 화면 한 줄 헤더: 검색 아이콘을 누르면 그 자리에서 검색창이 펼쳐져요. */
+(()=>{
+  const wrap=document.querySelector('header.top .fg-portal-search');
+  const form=wrap&&wrap.querySelector('form.ask');
+  if(!form)return;
+  const input=form.querySelector('input'),wide=matchMedia('(min-width: 1600px)');
+  const open=e=>{if(wide.matches&&!wrap.classList.contains('is-open')&&!input.value.trim()){e.preventDefault();e.stopPropagation();wrap.classList.add('is-open');setTimeout(()=>input.focus(),0);}};
+  wrap.addEventListener('click',e=>{if(e.target.closest('.go'))open(e);},true);
+  wrap.addEventListener('submit',open,true);
+  document.addEventListener('click',e=>{if(!wrap.contains(e.target)&&!input.value.trim())wrap.classList.remove('is-open');});
+  input.addEventListener('keydown',e=>{if(e.key==='Escape'){wrap.classList.remove('is-open');input.blur();}});
+})();

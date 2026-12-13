@@ -21,6 +21,7 @@
   const W='일월화수목금토';
   const label=d=>{const t=new Date(d+'T00:00:00Z');const s=(t.getUTCMonth()+1)+'.'+t.getUTCDate()+' ('+W[t.getUTCDay()]+')';return d===today?'오늘 '+s:s;};
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
+  const logo=t=>{const u=(t&&t.logo)||'';const m=/^https:\/\/a\.espncdn\.com(\/i\/teamlogos\/[\w\/.-]+\.png)$/.exec(u);return m?'https://a.espncdn.com/combiner/i?img='+m[1]+'&w=44&h=44':'';};
   const name=t=>{t=t||{};for(const k of ['displayName','shortDisplayName','name'])if(t[k]&&teams[t[k]])return teams[t[k]];return t.shortDisplayName||t.displayName||t.abbreviation||'?';};
   function parse(json,key){
     const out=[];
@@ -32,7 +33,7 @@
       let state=st.completed?'post':(st.state||'pre');
       if(/POSTPONED|CANCELED|ABANDONED/i.test(st.name||''))state='off';
       const k=new Date(when+KST).toISOString();
-      const row={id:String(ev.id||''),league:key,date:k.slice(0,10),time:k.slice(11,16),home:name(side.home.team),away:name(side.away.team),state};
+      const row={id:String(ev.id||''),league:key,date:k.slice(0,10),time:k.slice(11,16),home:name(side.home.team),away:name(side.away.team),hl:logo(side.home.team),al:logo(side.away.team),state};
       if(state==='in'||state==='post')row.score=(side.home.score??'0')+' - '+(side.away.score??'0');
       out.push(row);
     }
@@ -85,7 +86,8 @@
       for(const m of mine){
         const [t,cls]=mid(m);
         const li=el('li','fx-row');
-        li.append(el('span','fx-team fx-home',m.home),el('span','fx-mid '+cls,t),el('span','fx-team fx-away',m.away));
+        const img=u=>{const i=el('img','fx-logo');i.alt='';i.width=22;i.height=22;i.loading='lazy';i.decoding='async';if(u){i.src=u;i.onerror=()=>i.classList.add('is-none');}else i.classList.add('is-none');return i;};
+        li.append(el('span','fx-team fx-home',m.home),img(m.hl),el('span','fx-mid '+cls,t),img(m.al),el('span','fx-team fx-away',m.away));
         li.setAttribute('aria-label',`${m.home} 대 ${m.away}, ${m.state==='pre'?t+' 시작':t}`);
         ul.append(li);shown++;
       }

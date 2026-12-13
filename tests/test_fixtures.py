@@ -56,6 +56,7 @@ def test_build_uses_saved_fixtures_without_network(tmp_path, monkeypatch):
     import build
     import json
     monkeypatch.setenv("FG_FIXTURES_LIVE", "0")
+    monkeypatch.setenv("FG_KLEAGUE", "0")
     assert build.load_fixtures(tmp_path, "2026-12-13") is None
     saved = {"leagues": [{"key": "EPL", "chip": "EPL", "name": "프리미어리그"}], "dates": ["2026-12-13"], "matches": []}
     (tmp_path / "fixtures.json").write_text(json.dumps(saved), encoding="utf-8")

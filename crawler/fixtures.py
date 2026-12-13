@@ -49,6 +49,7 @@ TEAM_KO = {
     "Girona": "지로나", "Celta Vigo": "셀타 비고", "Osasuna": "오사수나", "Mallorca": "마요르카",
     "Getafe": "헤타페", "Rayo Vallecano": "라요 바예카노", "Espanyol": "에스파뇰", "Alavés": "알라베스",
     "Alaves": "알라베스", "Elche": "엘체", "Levante": "레반테", "Real Oviedo": "오비에도",
+    "Málaga": "말라가", "Malaga": "말라가", "Racing": "라싱", "Racing Santander": "라싱", "Deportivo La Coruña": "데포르티보", "Cádiz": "카디스",
     # 분데스리가
     "Bayern Munich": "바이에른 뮌헨", "Borussia Dortmund": "도르트문트", "Dortmund": "도르트문트",
     "Bayer Leverkusen": "레버쿠젠", "Leverkusen": "레버쿠젠", "RB Leipzig": "라이프치히",
@@ -70,7 +71,7 @@ TEAM_KO = {
     "Lille": "릴", "Lyon": "리옹", "Nice": "니스", "Lens": "랑스", "Rennes": "렌", "Stade Rennais": "렌",
     "Strasbourg": "스트라스부르", "Nantes": "낭트", "Toulouse": "툴루즈", "Brest": "브레스트",
     "Auxerre": "오세르", "Angers": "앙제", "Le Havre": "르아브르", "Lorient": "로리앙", "Metz": "메스",
-    "Paris FC": "파리 FC",
+    "Paris FC": "파리 FC", "Le Havre AC": "르아브르", "Troyes": "트루아", "Le Mans": "르망", "Saint-Etienne": "생테티엔",
     # 유럽대항전 단골
     "Benfica": "벤피카", "Porto": "포르투", "FC Porto": "포르투", "Sporting CP": "스포르팅", "PSV": "PSV",
     "PSV Eindhoven": "PSV", "Ajax": "아약스", "Feyenoord": "페예노르트", "Celtic": "셀틱", "Rangers": "레인저스",

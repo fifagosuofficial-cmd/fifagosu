@@ -367,3 +367,23 @@ def test_home_market_index_has_clear_korean_display_name():
     assert 'FC온라인 시세 동향</h2>' in index
     assert 'FG INDEX' not in index and '피파고수 종합지수' not in index
     assert 'data-fgix-data' in index and 'data-fgix-period' in index and 'data-fgix-chart' in index
+
+def test_approved_compact_mobile_home_preserves_desktop_data_and_links():
+    css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
+    html = (ROOT / "site/templates/index.html").read_text("utf-8")
+    compact = css.split("/* Approved compact mobile homepage", 1)[1]
+    assert '@media (max-width: 760px)' in compact
+    assert 'min-height: 92px; box-sizing: border-box' in compact
+    assert '.home-hero-kicker, #v-home .home-hero-copy p { display: none; }' in compact
+    assert 'inset: 0 0 0 48%' in compact
+    assert 'grid-row: 2; grid-column: 1; font-size: clamp(24px,7vw,29px)' in compact
+    assert 'grid-row: 2; grid-column: 2;' in compact
+    assert 'height: 84px !important; max-height: 84px !important' in compact
+    assert 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;' in compact
+    assert '.home-news-source { display: none; }' in compact
+    assert 'class="home-news-source">{{ x.source|e }}' in html
+    assert '<time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time>' in html
+    assert 'for x in news.world[:8]' in html and 'href="{{ x.url|e }}"' in html
+    assert 'data-fgix-reset' in html and 'data-fgix-period' in html
+    assert 'grid-template-areas: "news index account"' in css
+    assert 'assets/img/home-tactics.webp' in html

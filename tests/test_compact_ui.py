@@ -238,7 +238,7 @@ def test_portal_home_uses_editorial_layout_and_live_board():
     css = (ROOT / "site/assets/css/renewal.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
     home = html.split('id="v-home"', 1)[1].split('</main>', 1)[0]
-    assert home.index('home-ticker') < home.index('data-fg-index') < home.index('portal-news') < home.index('home-notices') < home.index('data-fixtures') < home.index('data-market-dashboard') < home.index('portal-board-grid')
+    assert 'home-ticker' not in home and home.index('data-fg-index') < home.index('portal-news') < home.index('home-notices') < home.index('data-fixtures') < home.index('data-market-dashboard') < home.index('portal-board-grid')
     assert 'data-portal-posts="popular"' in home and 'data-portal-posts="all"' in home
     assert 'fg-portal-search' in base and 'assets/css/renewal.css' in base
     assert '--fg-brand-lime: #78f321' in css and '.home-dashboard {' in css
@@ -383,4 +383,4 @@ def test_approved_compact_mobile_home_preserves_desktop_data_and_links():
     assert 'for x in news.world[:8]' in html and 'href="{{ x.url|e }}"' in html
     assert 'data-fgix-reset' in html and 'data-fgix-period' in html
     assert 'grid-template-areas: "news index account"' in css
-    assert 'home-ticker' in html and 'data-fixtures' in html
+    assert 'home-ticker' not in html and 'data-fixtures' in html

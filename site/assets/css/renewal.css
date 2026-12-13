@@ -1,3 +1,4 @@
+@import url("https://cdn.jsdelivr.net/npm/wanted-sans@1.0.3/fonts/webfonts/variable/split/WantedSansVariable.css");
 /*
  * FIFAGOSU UI renewal — TRENDY & READABILITY
  * Loaded last so every public, member and admin screen shares one visual system.
@@ -73,7 +74,7 @@ body {
   padding: 0 !important;
   background: var(--fg-canvas) !important;
   color: var(--fg-text);
-  font-family: "IBM Plex Sans KR", "Pretendard", system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+  font-family: var(--f-body);
   font-size: 14px;
   line-height: 1.55;
   letter-spacing: -.012em;
@@ -332,7 +333,7 @@ dialog::backdrop { background: rgba(6, 13, 17, .62); backdrop-filter: blur(2px);
 }
 .home-hero-tactics img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 55% center; opacity: .92; }
 .home-hero-copy { min-width: 0; }
-.home-hero-kicker { display: block; margin-bottom: 6px; color: var(--fg-primary-highlight); font: 700 10px/1.2 "IBM Plex Mono", monospace; letter-spacing: .15em; }
+.home-hero-kicker { display: block; margin-bottom: 6px; color: var(--fg-primary-highlight); font: 700 10px/1.2 var(--f-data), monospace; letter-spacing: .15em; }
 .home-hero h1 { margin: 0; font-size: clamp(28px, 3vw, 42px); line-height: 1.15; letter-spacing: -.045em; font-weight: 750; }
 .home-hero h1 strong { color: var(--fg-primary-highlight); font-weight: 800; }
 .home-hero p { margin: 9px 0 0; color: #d9e2de; font-size: 14px; }
@@ -496,7 +497,7 @@ main > h1 { font-size: clamp(23px, 2.5vw, 29px); letter-spacing: -.035em; }
 /* Community, my page and compact administrator mode */
 .fg-community { max-width: 1240px !important; }
 .fc-heading { display: flex; align-items: end; justify-content: space-between; margin-bottom: 10px; }
-.fc-heading small { color: var(--fg-success) !important; font: 700 10px "IBM Plex Mono", monospace; letter-spacing: .13em; }
+.fc-heading small { color: var(--fg-success) !important; font: 700 10px var(--f-data); letter-spacing: .13em; }
 .fc-heading h1 { margin: 3px 0 0; }
 .fc-panel, .fc-board-list, .fc-detail { border-color: var(--fg-border) !important; background: var(--fg-surface) !important; }
 .fc-tabs { border-bottom-color: var(--fg-border) !important; }
@@ -1110,10 +1111,12 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
 #v-home .fx-epl { background: #3d195b; } #v-home .fx-ll { background: #e8462e; } #v-home .fx-bl { background: #d20515; }
 #v-home .fx-sa { background: #1f5fa8; } #v-home .fx-l1 { background: #0b8f6c; } #v-home .fx-ucl { background: #0b1e5b; }
 #v-home .fx-uel { background: #f07b00; } #v-home .fx-uecl { background: #19a35b; } #v-home .fx-k { background: #00315f; }
-#v-home .fx-row { display: grid; grid-template-columns: minmax(0,1fr) 62px minmax(0,1fr); align-items: center; gap: 8px; min-height: 34px; padding: 3px 12px; }
+#v-home .fx-row { display: grid; grid-template-columns: minmax(0,1fr) 22px 58px 22px minmax(0,1fr); align-items: center; gap: 8px; min-height: 38px; padding: 3px 12px; }
+#v-home .fx-logo { display: block; width: 22px; height: 22px; object-fit: contain; }
+#v-home .fx-logo.is-none { visibility: hidden; }
 #v-home .fx-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
 #v-home .fx-home { text-align: right; }
-#v-home .fx-mid { text-align: center; font: 800 14px/1.2 "IBM Plex Mono", monospace; letter-spacing: -.02em; white-space: nowrap; }
+#v-home .fx-mid { text-align: center; font: 800 15px/1.2 var(--f-data); letter-spacing: -.01em; white-space: nowrap; }
 #v-home .fx-mid.is-pre { color: var(--fg-text-subtle); font-weight: 600; font-size: 13px; }
 #v-home .fx-mid.is-post { color: var(--fg-text); }
 #v-home .fx-mid.is-live { color: var(--fg-primary); }
@@ -1131,7 +1134,8 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
   #v-home .home-portal-grid.home-pl,
   #v-home .home-portal-grid.home-pl:not(:has(> .fg-index)) { grid-template-columns: minmax(0,1fr); grid-template-areas: "index" "news" "notices" "fixtures"; }
   #v-home .fx-list { max-height: none; }
-  #v-home .fx-row { grid-template-columns: minmax(0,1fr) 56px minmax(0,1fr); }
+  #v-home .fx-row { grid-template-columns: minmax(0,1fr) 20px 54px 20px minmax(0,1fr); gap: 6px; }
+  #v-home .fx-logo { width: 20px; height: 20px; }
 }
 @media (orientation: landscape) and (max-height: 600px) and (max-width: 1000px) {
   #v-home .home-portal-grid.home-pl { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "index news" "notices fixtures"; }
@@ -1149,3 +1153,17 @@ header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible),
 header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: transparent !important; }
 header.top .fg-nav-shell nav.menu > a:not(.nav-diag-feature):not(.nav-fun) { color: rgba(255,255,255,.82) !important; }
 header.top .fg-nav-shell nav.menu > a:not(.nav-diag-feature):not(.nav-fun):is(:hover,:focus-visible,[aria-current="page"]) { color: #fff !important; }
+
+/* Typography — Wanted Sans everywhere (geometric, sporty, like the Premier League site).
+   Replaces IBM Plex / Black Han Sans through the shared font variables from main.css. */
+:root {
+  --f-body: "Wanted Sans Variable", "Wanted Sans", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --f-display: var(--f-body);
+  --f-data: var(--f-body);
+}
+body { font-family: var(--f-body); font-variant-numeric: tabular-nums; letter-spacing: -.012em; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font-family: inherit; }
+h1, h2, h3, .bd-h1, .h2-h1, .hero h1, .mk-title h1 { letter-spacing: -.03em; }
+.hero h1, .h2-h1, .bd-h1, .mk-title h1, .board .nick, .pm-card .pm-ovr, .tierb, .tier .val, .res { font-weight: 850 !important; }
+#v-home .portal-list h2, #v-home .fgix-head h2, #v-home .fx-head h2, #v-home .portal-section-heading h2 { font-weight: 800; letter-spacing: -.03em; }
+#v-home .fgix-value { font-weight: 850; letter-spacing: -.04em; }

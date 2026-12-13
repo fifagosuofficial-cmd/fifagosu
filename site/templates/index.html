@@ -26,7 +26,6 @@
 <!-- ================= 홈 ================= -->
 <main id="v-home" class="wrap home2 home3"{% if view!='home' %} hidden{% endif %}>
   <h1 class="sr-only" id="homeHeroTitle">피파고수 — FC온라인 시세·소식·경기 일정</h1>
-  {% if news and (news.patches or news.events) %}<nav class="home-ticker" aria-label="FC온라인 업데이트와 진행 중 이벤트"><ul>{% for x in news.patches[:2] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="home-ticker-tag is-patch">업데이트</span><span class="home-ticker-title">{{ x.title|e }}</span></a></li>{% endfor %}{% for e in news.events[:6] %}<li><a href="{{ e.url|e }}" target="_blank" rel="noopener nofollow"><span class="home-ticker-tag is-event">이벤트</span><span class="home-ticker-title">{{ e.title|e }}</span><time datetime="{{ e.end }}">~{{ N.date_md(e.end) }}</time></a></li>{% endfor %}</ul></nav>{% endif %}
   {% if market %}{% set fg = market.fgIndex %}{% endif %}
   <div class="home-dashboard home-dashboard-top home-portal-grid home-pl">
 {% if market %}

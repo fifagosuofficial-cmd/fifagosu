@@ -179,7 +179,22 @@ def load_fixtures(data_dir, today):
         except Exception as e:  # noqa: BLE001 - 일정이 없어도 사이트는 빌드
             print(f"경기 일정 수집 실패: {e}", file=sys.stderr)
     data = _load(data_dir / "fixtures.json")
-    return data if data and data.get("leagues") else None
+    data = data if data and data.get("leagues") else None
+    # K리그는 ESPN에 없어 공식 사이트에서 받아요(배포 서버 또는 FG_KLEAGUE=1 일 때만).
+    if os.environ.get("FG_KLEAGUE", "1" if os.environ.get("GITHUB_ACTIONS") == "true" else "0") == "1":
+        try:
+            day = dt.date.fromisoformat(today)
+            first = day - dt.timedelta(days=day.weekday() + 7)
+            last = day + dt.timedelta(days=21 - day.weekday() + 6)
+            rows = fixtures_mod.collect_kleague(first, last)
+            if rows is not None:
+                print(f"K리그 일정: {len(rows)}경기")
+                data = dict(data or {})
+                data["kleague"] = rows
+                data["kleagueRange"] = [first.isoformat(), last.isoformat()]
+        except Exception as e:  # noqa: BLE001 - 일정이 없어도 사이트는 빌드
+            print(f"K리그 일정 수집 실패: {e}", file=sys.stderr)
+    return data
 
 
 def _load(p):

@@ -180,6 +180,79 @@ def collect(today: dt.date | None = None, days_before: int = 1, days_after: int 
     }
 
 
+# ── K리그: ESPN에 없어서 K리그 공식 사이트 일정 API에서 받아요. 시간은 이미 한국 시간. ──
+KLEAGUE_URL = "https://www.kleague.com/getScheduleList.do"
+KLEAGUE_EMBLEM = "https://www.kleague.com/assets/images/emblem/emblem_{team}.png"
+
+
+def parse_kleague(payload: dict) -> list[dict]:
+    """K리그 getScheduleList.do JSON → 경기 목록 (리그 키 'K')."""
+    data = (payload or {}).get("data") or {}
+    names = {}
+    for c in data.get("clubList") or []:
+        if isinstance(c, dict) and c.get("teamId"):
+            names[c["teamId"]] = c.get("teamName") or c.get("teamNameShort") or c["teamId"]
+    out = []
+    for g in data.get("scheduleList") or []:
+        try:
+            y, m, d = (int(x) for x in str(g["gameDate"]).split("."))
+            date = dt.date(y, m, d).isoformat()
+            home, away = str(g["homeTeam"]), str(g["awayTeam"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        row = {
+            "id": f"{g.get('year', y)}-{g.get('leagueId', 1)}-{g.get('gameId', '')}",
+            "league": "K",
+            "date": date,
+            "time": str(g.get("gameTime") or "")[:5],
+            "home": names.get(home) or g.get("homeTeamName") or home,
+            "away": names.get(away) or g.get("awayTeamName") or away,
+            "hl": KLEAGUE_EMBLEM.format(team=home) if home.isalnum() else "",
+            "al": KLEAGUE_EMBLEM.format(team=away) if away.isalnum() else "",
+            "state": "pre",
+        }
+        if str(g.get("endYn") or "").upper() == "Y":
+            row["state"] = "post"
+            row["score"] = f"{g.get('homeGoal', 0)} - {g.get('awayGoal', 0)}"
+        out.append(row)
+    return out
+
+
+def collect_kleague(first: dt.date, last: dt.date, post=None, timeout: float = 8.0) -> list[dict] | None:
+    """first~last 사이 K리그1 경기. 전부 실패하면 None. post(url, body) 로 테스트에서 네트워크 없이 돌려요."""
+    if post is None:
+        import requests
+
+        def post(url, body):
+            r = requests.post(url, json=body, timeout=timeout,
+                              headers={"User-Agent": "fifagosu-fixtures/1.0 (+https://fifagosu.com)",
+                                       "Referer": "https://www.kleague.com/schedule.do"})
+            r.raise_for_status()
+            return r.json()
+
+    months, cur = [], first.replace(day=1)
+    while cur <= last:
+        months.append(cur)
+        cur = (cur + dt.timedelta(days=32)).replace(day=1)
+    rows, ok = [], False
+    for mth in months:
+        try:
+            payload = post(KLEAGUE_URL, {"year": str(mth.year), "leagueId": "1", "month": f"{mth.month:02d}"})
+        except Exception as e:  # noqa: BLE001 - 한 달 실패해도 나머지는 표시
+            print(f"fixtures K {mth:%Y-%m}: {e}", file=sys.stderr)
+            continue
+        ok = True
+        rows += [r for r in parse_kleague(payload) if first.isoformat() <= r["date"] <= last.isoformat()]
+    if not ok:
+        return None
+    seen, uniq = set(), []
+    for r in sorted(rows, key=lambda r: (r["date"], r["time"])):
+        if r["id"] not in seen:
+            seen.add(r["id"])
+            uniq.append(r)
+    return uniq
+
+
 def main(argv=None) -> int:
     out = Path((argv or sys.argv[1:] or ["data"])[0]) / "fixtures.json"
     data = collect()

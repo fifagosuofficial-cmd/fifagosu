@@ -56,7 +56,31 @@ def test_build_uses_saved_fixtures_without_network(tmp_path, monkeypatch):
     import build
     import json
     monkeypatch.setenv("FG_FIXTURES_LIVE", "0")
+    monkeypatch.setenv("FG_KLEAGUE", "0")
     assert build.load_fixtures(tmp_path, "2026-12-13") is None
     saved = {"leagues": [{"key": "EPL", "chip": "EPL", "name": "프리미어리그"}], "dates": ["2026-12-13"], "matches": []}
     (tmp_path / "fixtures.json").write_text(json.dumps(saved), encoding="utf-8")
     assert build.load_fixtures(tmp_path, "2026-12-13") == saved
+
+
+def test_kleague_parse_and_collect():
+    import datetime as dt
+    import fixtures as f
+    pay = {"data": {"clubList": [{"teamId": "K03", "teamName": "포항 스틸러스"}],
+                    "scheduleList": [
+                        {"year": 2027, "leagueId": 1, "gameId": 1, "gameDate": "2027.03.01", "gameTime": "14:00",
+                         "endYn": "N", "homeTeam": "K03", "awayTeam": "K04", "awayTeamName": "제주"},
+                        {"year": 2027, "leagueId": 1, "gameId": 2, "gameDate": "2027.04.20", "gameTime": "19:30",
+                         "endYn": "Y", "homeTeam": "K04", "awayTeam": "K03", "homeGoal": 2, "awayGoal": 0},
+                        {"gameDate": "garbage"}]}}
+    rows = f.parse_kleague(pay)
+    assert [r["league"] for r in rows] == ["K", "K"]
+    assert rows[0]["home"] == "포항 스틸러스" and rows[0]["away"] == "제주" and rows[0]["state"] == "pre"
+    assert rows[0]["hl"].endswith("emblem_K03.png")
+    assert rows[1]["state"] == "post" and rows[1]["score"] == "2 - 0"
+    got = f.collect_kleague(dt.date(2027, 2, 24), dt.date(2027, 3, 21), post=lambda url, body: pay)
+    assert [r["id"] for r in got] == ["2027-1-1"]
+
+    def boom(url, body):
+        raise RuntimeError("down")
+    assert f.collect_kleague(dt.date(2027, 2, 24), dt.date(2027, 3, 21), post=boom) is None

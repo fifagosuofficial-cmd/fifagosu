@@ -45,16 +45,15 @@
     </section>
     <section class="portal-list home-notices" aria-labelledby="homeNoticeTitle"><h2 id="homeNoticeTitle"><span class="section-icon" aria-hidden="true">◁</span> FC온라인 공지<a href="{{ root }}news/#notice">더보기 →</a></h2><ol class="portal-headlines">{% if news %}{% for x in news.official[:5] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="portal-news-label">{{ x.label }}</span><span>{{ x.title }}</span></a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}{% endif %}</ol></section>
     </aside>
-{% if fixtures %}
     <section class="home-fixtures" data-fixtures aria-labelledby="homeFixturesTitle">
       <div class="fx-head"><h2 id="homeFixturesTitle"><span class="section-icon" aria-hidden="true">◷</span> 경기 일정</h2>
         <div class="fx-date"><button type="button" data-fx-step="-1" aria-label="이전 날짜">‹</button><b data-fx-day aria-live="polite"></b><button type="button" data-fx-step="1" aria-label="다음 날짜">›</button></div></div>
-      <div class="fx-leagues" role="group" aria-label="리그 선택"><button type="button" data-fx-league="" aria-pressed="true">전체</button>{% for l in fixtures.leagues %}<button type="button" data-fx-league="{{ l.key }}" aria-pressed="false">{{ l.chip }}</button>{% endfor %}</div>
+      <div class="fx-leagues" role="group" aria-label="리그 선택"><button type="button" data-fx-league="" aria-pressed="true">전체</button>{% for l in fx_config.leagues %}<button type="button" data-fx-league="{{ l.key }}" aria-pressed="false">{{ l.chip }}</button>{% endfor %}</div>
       <div class="fx-list" data-fx-list></div>
-      <p class="fx-empty" data-fx-empty hidden>이 날짜엔 경기가 없어요</p>
+      <p class="fx-empty" data-fx-empty>경기 일정을 불러오는 중이에요</p>
+      <script type="application/json" data-fx-config>{{ fx_config|tojson }}</script>
       <script type="application/json" data-fx-data>{{ fixtures|tojson }}</script>
     </section>
-{% endif %}
   </div>
   <aside class="slot" data-ad-slot="home-top" aria-label="광고" hidden></aside>
   <div class="home-dashboard home-dashboard-market">

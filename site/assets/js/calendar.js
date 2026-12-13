@@ -46,7 +46,20 @@
 
   function item(event) {
     const li = element('li', '', event.rewardOnly ? 'agenda-item reward' : 'agenda-item');
+    li.dataset.type = event.rewardOnly ? 'reward' : (types[event.type] ? event.type : 'other');
     const label = event.rewardOnly ? '보상 수령 마감' : types[event.type] || types.other;
+    const due = event.end || '';
+    const box = element('span', '', 'agenda-date');
+    box.setAttribute('aria-hidden', 'true');
+    if (due) {
+      box.append(element('small', Number(due.slice(5, 7)) + '월'), element('b', String(Number(due.slice(8, 10)))));
+      const left = Math.round((Date.parse(due) - Date.parse(today)) / 86400000);
+      if (left < 0) li.classList.add('is-ended');
+      box.append(element('em', left < 0 ? '종료' : left === 0 ? '오늘' : 'D-' + left, left >= 0 && left <= 3 ? 'hot' : ''));
+    } else {
+      box.append(element('b', '–'));
+    }
+    li.append(box);
     li.append(element('span', label, 'agenda-type'));
     const source = element('a', event.title + ' ↗');
     source.href = event.url;
@@ -74,14 +87,23 @@
       const events = entries.filter(e => e.start <= value && (!e.end || value <= e.end));
       const regular = events.filter(e => !e.rewardOnly).length;
       const rewards = events.length - regular;
-      const button = element('button', String(day), 'calendar-day');
+      const starts = events.filter(e => !e.rewardOnly && e.start === value).length;
+      const ends = events.filter(e => !e.rewardOnly && e.end === value).length;
+      const button = element('button', '', 'calendar-day');
+      button.append(element('span', String(day), 'calendar-num'));
       button.type = 'button';
       button.setAttribute('aria-pressed', String(chosen === value));
-      button.setAttribute('aria-label', value + ', 이벤트 ' + regular + '건, 보상 마감 ' + rewards + '건');
+      button.setAttribute('aria-label', value + ', 진행 이벤트 ' + regular + '건, 시작 ' + starts + '건, 종료 ' + ends + '건, 보상 마감 ' + rewards + '건');
       if (value === today) button.setAttribute('aria-current', 'date');
+      if (value < today) button.classList.add('is-past');
+      const dow = (offset + day - 1) % 7;
+      if (dow === 5) button.classList.add('is-sat');
+      if (dow === 6) button.classList.add('is-sun');
+      if (regular) button.dataset.load = regular >= 15 ? '3' : regular >= 8 ? '2' : '1';
       const marks = element('span', '', 'calendar-marks');
       marks.setAttribute('aria-hidden', 'true');
-      if (regular) marks.append(element('span', String(regular), 'calendar-mark'));
+      if (starts) marks.append(element('span', String(starts), 'calendar-mark start'));
+      if (ends) marks.append(element('span', String(ends), 'calendar-mark end'));
       if (rewards) marks.append(element('span', String(rewards), 'calendar-mark reward'));
       button.append(marks);
       button.addEventListener('click', () => {

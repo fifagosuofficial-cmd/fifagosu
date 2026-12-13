@@ -1489,3 +1489,106 @@ body[data-view="home"] .home-notices .portal-headlines a:hover > span:not(:first
 .g-black { background: linear-gradient(135deg, #3a3f44, #1d2124) !important; color: #E6E9EB !important; }
 .gb.g-black, .pm2-grade-menu button.g-black { background: #2b2f33 !important; border-color: #454b50 !important; color: #fff !important; }
 .pm2-grade.g-black .pm2-grade-trigger { color: #fff; }
+
+/* Mobile readability: lift tiny type to a legible floor, fix light board rows. */
+.fc-board-table .fc-notice td, .fc-board-table .fc-notice .fc-title-cell { background: #17211C !important; }
+.fc-board-table .fc-hot:not(.fc-notice) .fc-title-cell, .fc-board-table .fc-current-post .fc-title-cell { background: #151E19 !important; }
+.fc-board-table tbody tr:hover td { background: #1A231F !important; }
+.fc-board-table .fc-notice .fc-post-title { color: var(--fg-text) !important; }
+.fc-replies, .fc-board-table .fc-hot .fc-likes, .fg-community #fcPage { color: var(--fg-primary) !important; filter: none !important; }
+@media (max-width: 760px) {
+  header.top .fg-nav-shell nav.menu > a, header.top .fg-nav-shell nav.menu > a.nav-fun, header.top nav.menu .core span, header.top .fg-fun-copy span { font-size: 13.5px !important; }
+  .fc-mobile-meta, .fc-board-table td.fc-title-cell small { font-size: 12px !important; }
+  .lab-ranked-name, .lab-identity, .lab-section-title, .eff-steps, .agenda-date small { font-size: 12px !important; }
+  .sfb-chip { font-size: 12px !important; }
+  .fg-account-icon .fg-account-text { font-size: 12.5px !important; }
+  body[data-view="home"] .home-notices .portal-headlines a, body[data-view="home"] .home-notices .portal-headlines a span { font-size: 13.5px !important; line-height: 1.5; }
+  body[data-view="home"] .home-notices .portal-news-label { font-size: 11.5px !important; }
+  .home-pl h2 a, .portal-list h2 a { font-size: 12.5px !important; }
+  .home-fixtures .fx-dow { font-size: 12px !important; }
+  .home-fixtures .fx-team { font-size: 14px !important; }
+  #v-home .market-dashboard .mk-tile .mk-k, .market-dashboard .mk-strip-counts .mk-k { font-size: 12px !important; }
+  .mk-player .mk-nm b { font-size: 14px !important; }
+  .mk-player .mk-nm small { font-size: 11.5px !important; line-height: 1.35 !important; }
+  .mk-player .grade, .mk-player .mk-grade-badge { font-size: 11px !important; padding: 1px 4px !important; }
+  .mk-player .mk-ssn .ssn { font-size: 9.5px !important; max-width: 34px !important; }
+  .mk-stock-row td.mk-rank, .mk-stock-table th { font-size: 12px !important; }
+  .mk-stock-row td.mk-num { font-size: 13px !important; }
+  .mk-mobile-delta { font-size: 11.5px !important; }
+  .fg-community .fc-tabs button { font-size: 13.5px !important; }
+  main.sq .sq-tag { font-size: 11px !important; }
+  main.sq small, main.sq .sq-actions button, main.sq .sq-title a { font-size: 13px !important; }
+  footer a, footer button { font-size: 12.5px !important; }
+}
+@media (max-width: 700px) {
+  body[data-view="board"] > .wrap { width: 100% !important; margin-inline: 0 !important; padding-inline: 14px !important; box-sizing: border-box; }
+}
+
+/* ── Light theme (html[data-theme="light"]) ─────────────────────────────
+   Dark stays the default. Header keeps its near-black brand band in both themes;
+   everything below it switches to a white/off-white canvas with ink text and a deeper green accent. */
+.fg-theme-toggle { display: inline-grid; place-items: center; width: 38px; height: 38px; flex: none; padding: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.18); background: transparent; color: #E8EDEA; cursor: pointer; }
+.fg-theme-toggle:hover { background: rgba(255,255,255,.08); color: #fff; }
+.fg-theme-toggle:focus-visible { outline: 2px solid #78F321; outline-offset: 2px; }
+.fg-theme-toggle svg { width: 18px; height: 18px; }
+.fg-theme-toggle .fg-ico-moon { display: none; }
+html[data-theme="light"] .fg-theme-toggle .fg-ico-sun { display: none; }
+html[data-theme="light"] .fg-theme-toggle .fg-ico-moon { display: block; }
+@media (max-width: 760px) { .fg-theme-toggle { width: 34px; height: 34px; } }
+
+html[data-theme="light"] body, html[data-theme="light"] body[data-view="home"] {
+  --fg-canvas: #F3F5F4; --fg-surface: #FFFFFF; --fg-surface-subtle: #F1F4F2; --fg-border: #E1E6E3; --fg-border-strong: #CBD3CE;
+  --fg-text: #101820; --fg-text-subtle: #5B6862; --fg-positive: #D93A2B; --fg-negative: #1F64D6; --fg-success: #1F7A2E;
+  --fg-primary: #1F7A2E; --fg-primary-hover: #17652A; --fg-primary-contrast: #FFFFFF; --fg-primary-highlight: #E6F6DA;
+  --fg-brand-ink: #101820; --fg-shadow: 0 1px 2px rgba(16,24,32,.06); --fg-focus: 0 0 0 3px rgba(31,122,46,.28);
+  --bg: #F3F5F4; --surface: #FFFFFF; --sunk: #EEF2F0; --raise: #F1F4F2; --line: #E1E6E3; --fg: #101820; --muted: #5B6862;
+  --accent: #1F7A2E; --accent-ink: #FFFFFF; --accent-soft: #E6F6DA;
+  background: #F3F5F4 !important; color: #101820; color-scheme: light;
+}
+html[data-theme="light"] :is(body, .home3, .market-dashboard, .mk-box, .mk-tile, .mk-stock-table, .mk-sort, .mk-head) { --up: #D93A2B !important; --down: #1F64D6 !important; }
+html[data-theme="light"] body[data-view="home"] #v-home .home-pl .fg-index { --up: #D93A2B; --down: #1F64D6; }
+html[data-theme="light"] footer, html[data-theme="light"] body[data-view="home"] footer { background: #FFFFFF !important; border-top-color: #E1E6E3 !important; color: #5B6862; }
+html[data-theme="light"] footer .fg-brand-picture .fg-brand-light { display: block !important; }
+html[data-theme="light"] footer .fg-brand-picture .fg-brand-dark { display: none !important; }
+html[data-theme="light"] footer :is(a, button) { color: #3C4842 !important; }
+
+/* Home */
+html[data-theme="light"] body[data-view="home"] #v-home :is(.fg-index, .home-news, .home-notices, .home-fixtures, .portal-list, .panel, .mk-card, .mk-stat, .portal-board) { border: 1px solid #E6EAE8 !important; }
+html[data-theme="light"] body[data-view="home"] #v-home .slot { background: #EEF2F0 !important; border-color: #E1E6E3 !important; color: #7B8781 !important; }
+html[data-theme="light"] body[data-view="home"] #v-home .fx-day[aria-pressed="true"] { background: #101820; color: #fff; }
+html[data-theme="light"] body[data-view="home"] #v-home .fx-day[aria-pressed="true"] .fx-dow { color: #C9D2CD; }
+html[data-theme="light"] #v-home .fx-day.is-weekend .fx-dow { color: #C2600F; }
+html[data-theme="light"] body[data-view="home"] #v-home .home-pl .fgix-value { color: #101820 !important; }
+html[data-theme="light"] body[data-view="home"] #v-home .fgix-period button[aria-pressed="true"] { color: #101820 !important; box-shadow: inset 0 -2px 0 #1F7A2E !important; }
+html[data-theme="light"] body[data-view="home"] #v-home .fgix-bottom button { border-color: #CBD3CE !important; }
+html[data-theme="light"] body[data-view="home"] #v-home .home-pl .fgix-head > div::before { color: #1F7A2E; }
+html[data-theme="light"] .home-new-face { background: linear-gradient(180deg, #EEF3F0, #E1E8E4) !important; }
+html[data-theme="light"] body[data-view="home"] .home-news-list .home-news-copy > b,
+html[data-theme="light"] body[data-view="home"] .home-notices .portal-headlines a > span:not(:first-child) { color: #101820 !important; }
+html[data-theme="light"] body[data-view="home"] .home-news-list a:hover .home-news-copy > b,
+html[data-theme="light"] body[data-view="home"] .home-notices .portal-headlines a:hover > span:not(:first-child) { color: #1F7A2E !important; }
+
+/* Event calendar */
+html[data-theme="light"] main.research.calendar { --cal-start: #3FA417; --cal-end: #D9452F; --cal-reward: #7B55E0; --cal-line: rgba(16,24,32,.08); }
+html[data-theme="light"] main.research.calendar .calendar-day:hover { background: rgba(16,24,32,.04); }
+html[data-theme="light"] main.research.calendar .calendar-day.is-past { color: rgba(16,24,32,.36); }
+html[data-theme="light"] main.research.calendar .calendar-day.is-sat:not(.is-past), html[data-theme="light"] main.research.calendar .calendar-weekday:nth-child(6) { color: #2563C9; }
+html[data-theme="light"] main.research.calendar .calendar-day.is-sun:not(.is-past), html[data-theme="light"] main.research.calendar .calendar-weekday:nth-child(7) { color: #CC3B2B; }
+html[data-theme="light"] main.research.calendar .calendar-day[aria-current=date] .calendar-num { background: #78F321; color: #101820; }
+html[data-theme="light"] main.research.calendar .research-switch button[aria-pressed=true] { box-shadow: inset 0 -2px 0 #1F7A2E; }
+html[data-theme="light"] main.research.calendar .calendar-agenda { scrollbar-color: #CBD3CE transparent; }
+html[data-theme="light"] main.research.calendar .research-eyebrow { color: #1F7A2E; }
+
+/* Community, my page, board */
+html[data-theme="light"] .fg-community { --cta-bg: #E6F6DA; --cta-bd: #B9E39A; --cta-fg: #1B5E26; }
+html[data-theme="light"] .fg-community :is(button, select):hover { border-color: #B9C3BE; }
+html[data-theme="light"] .fg-community input::placeholder, html[data-theme="light"] .fg-community textarea::placeholder { color: #8A958F; }
+html[data-theme="light"] .fg-community :is(.fc-primary, #fcWrite, #fcSignIn, .fc-gift-open):hover { background: #D7F0C4 !important; }
+html[data-theme="light"] .fg-community[data-screen="mypage"] #fcWithdraw, html[data-theme="light"] .fg-community .fc-error, html[data-theme="light"] .fg-community .fc-point-minus { color: #C0392B !important; }
+html[data-theme="light"] .fg-community :is(#fcLogin, .fc-panel) a:not(.fc-admin-link) { color: #1F5FC4; }
+html[data-theme="light"] .fg-value-up { color: #D93A2B !important; } html[data-theme="light"] .fg-value-down { color: #1F64D6 !important; }
+html[data-theme="light"] .fg-community :is(.fc-type, .fc-replies, .fc-likes, #fcPage), html[data-theme="light"] .agenda-item .agenda-type { filter: none !important; }
+html[data-theme="light"] .fc-board-table .fc-notice td, html[data-theme="light"] .fc-board-table .fc-notice .fc-title-cell { background: #F1F5F2 !important; }
+html[data-theme="light"] .fc-board-table .fc-hot:not(.fc-notice) .fc-title-cell, html[data-theme="light"] .fc-board-table .fc-current-post .fc-title-cell { background: #F4FAF5 !important; }
+html[data-theme="light"] .fc-board-table tbody tr:hover td { background: #EEF5F0 !important; }
+html[data-theme="light"] :is(#fcGiftDialog, #fcMemberDialog)::backdrop { background: rgba(16,24,32,.35); }

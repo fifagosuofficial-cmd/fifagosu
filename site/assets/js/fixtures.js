@@ -10,16 +10,22 @@
   const teams=cfg.teams||{};
   if(!leagues.length)return;
   const list=box.querySelector('[data-fx-list]'),empty=box.querySelector('[data-fx-empty]'),dayEl=box.querySelector('[data-fx-day]');
+  const el0=(tag,cls)=>{const n=document.createElement(tag);n.className=cls;return n;};
   const KST=9*36e5;
   const iso=t=>new Date(t+KST).toISOString().slice(0,10);
   const today=iso(Date.now());
   const shift=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*864e5).toISOString().slice(0,10);
-  const dates=[-1,0,1,2].map(n=>shift(today,n));
-  let day=today,league='',token=0;
+  const dow=d=>new Date(d+'T00:00:00Z').getUTCDay();
+  const monday=d=>shift(d,-((dow(d)+6)%7));
+  const first=monday(shift(today,-7)),last=shift(monday(shift(today,21)),6);
+  let day=today,week=monday(today),league='',token=0;
+  const strip=el0('div','fx-week');strip.setAttribute('role','group');strip.setAttribute('aria-label','날짜 선택');
+  box.querySelector('.fx-head').after(strip);
+  box.querySelector('[data-fx-step="-1"]').setAttribute('aria-label','이전 주');box.querySelector('[data-fx-step="1"]').setAttribute('aria-label','다음 주');
   const cache={};
   if(seed&&Array.isArray(seed.matches)&&seed.today===today){for(const d of seed.dates||[])cache[d]=Promise.resolve({rows:seed.matches.filter(m=>m.date===d),ok:true});}
   const W='일월화수목금토';
-  const label=d=>{const t=new Date(d+'T00:00:00Z');const s=(t.getUTCMonth()+1)+'.'+t.getUTCDate()+' ('+W[t.getUTCDay()]+')';return d===today?'오늘 '+s:s;};
+  const md=d=>(+d.slice(5,7))+'.'+(+d.slice(8,10));
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
   const logo=t=>{const u=(t&&t.logo)||'';const m=/^https:\/\/a\.espncdn\.com(\/i\/teamlogos\/[\w\/.-]+\.png)$/.exec(u);return m?'https://a.espncdn.com/combiner/i?img='+m[1]+'&w=44&h=44':'';};
   const name=t=>{t=t||{};for(const k of ['displayName','shortDisplayName','name'])if(t[k]&&teams[t[k]])return teams[t[k]];return t.shortDisplayName||t.displayName||t.abbreviation||'?';};
@@ -66,10 +72,17 @@
   }
   async function render(){
     const my=++token;
-    dayEl.textContent=label(day);
-    const i=dates.indexOf(day);
-    box.querySelector('[data-fx-step="-1"]').disabled=i<=0;
-    box.querySelector('[data-fx-step="1"]').disabled=i>=dates.length-1;
+    dayEl.textContent=md(week)+' – '+md(shift(week,6));
+    box.querySelector('[data-fx-step="-1"]').disabled=week<=first;
+    box.querySelector('[data-fx-step="1"]').disabled=shift(week,7)>last;
+    strip.replaceChildren();
+    for(let n=0;n<7;n++){
+      const d=shift(week,n);const b=el0('button','fx-day');b.type='button';b.dataset.fxDate=d;
+      b.append(el('span','fx-dow',d===today?'오늘':W[dow(d)]),el('span','fx-dnum',md(d)));
+      if(d===today)b.classList.add('is-today');if(dow(d)===0||dow(d)===6)b.classList.add('is-weekend');
+      b.setAttribute('aria-pressed',String(d===day));b.setAttribute('aria-label',md(d)+' '+W[dow(d)]+'요일');
+      strip.append(b);
+    }
     box.querySelectorAll('[data-fx-league]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.fxLeague===league)));
     list.replaceChildren();
     empty.textContent='경기 일정을 불러오는 중이에요';empty.hidden=false;
@@ -98,7 +111,9 @@
   }
   box.addEventListener('click',e=>{
     const step=e.target.closest('[data-fx-step]');
-    if(step){const i=dates.indexOf(day)+Number(step.dataset.fxStep);if(i>=0&&i<dates.length){day=dates[i];render();}return;}
+    if(step){const w=shift(week,7*Number(step.dataset.fxStep));if(w>=first&&w<=last){week=w;day=(today>=w&&today<=shift(w,6))?today:w;render();}return;}
+    const dd=e.target.closest('[data-fx-date]');
+    if(dd){day=dd.dataset.fxDate;render();return;}
     const lg=e.target.closest('[data-fx-league]');
     if(lg){league=lg.dataset.fxLeague||'';render();}
   });

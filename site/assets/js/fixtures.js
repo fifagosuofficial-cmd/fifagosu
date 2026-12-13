@@ -23,11 +23,15 @@
   box.querySelector('.fx-head').after(strip);
   box.querySelector('[data-fx-step="-1"]').setAttribute('aria-label','이전 주');box.querySelector('[data-fx-step="1"]').setAttribute('aria-label','다음 주');
   const cache={};
-  if(seed&&Array.isArray(seed.matches)&&seed.today===today){for(const d of seed.dates||[])cache[d]=Promise.resolve({rows:seed.matches.filter(m=>m.date===d),ok:true});}
+  // K리그는 빌드 때 공식 사이트에서 받아 둔 일정을 써요(ESPN에 없음).
+  const kRows=seed&&Array.isArray(seed.kleague)?seed.kleague:null;
+  const kOn=d=>kRows?kRows.filter(m=>m.date===d):[];
+  if(seed&&Array.isArray(seed.matches)&&seed.today===today){for(const d of seed.dates||[])cache[d]=Promise.resolve({rows:seed.matches.filter(m=>m.date===d&&m.league!=='K').concat(kOn(d)).sort((a,b)=>a.time.localeCompare(b.time)),ok:true});}
   const W='일월화수목금토';
   const md=d=>(+d.slice(5,7))+'.'+(+d.slice(8,10));
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
   const logo=t=>{const u=(t&&t.logo)||'';const m=/^https:\/\/a\.espncdn\.com(\/i\/teamlogos\/[\w\/.-]+\.png)$/.exec(u);return m?'https://a.espncdn.com/combiner/i?img='+m[1]+'&w=44&h=44':'';};
+  const safeLogo=u=>/^https:\/\/(a\.espncdn\.com\/combiner\/i\?img=\/i\/teamlogos\/[\w\/.-]+\.png&w=44&h=44|www\.kleague\.com\/assets\/images\/emblem\/emblem_\w+\.png)$/.test(u||'')?u:'';
   const name=t=>{t=t||{};for(const k of ['displayName','shortDisplayName','name'])if(t[k]&&teams[t[k]])return teams[t[k]];return t.shortDisplayName||t.displayName||t.abbreviation||'?';};
   function parse(json,key){
     const out=[];
@@ -54,10 +58,10 @@
     if(cache[d])return cache[d];
     // ESPN 날짜는 미국 기준이라 한국 날짜 하루를 덮으려면 전날·당일을 같이 받아요.
     const ymds=[shift(d,-1),d].map(x=>x.replace(/-/g,''));
-    cache[d]=Promise.all(leagues.filter(l=>l.code).flatMap(l=>ymds.map(y=>get(l.code,y).then(j=>parse(j,l.key)).catch(()=>null))))
+    cache[d]=Promise.all(leagues.filter(l=>l.code&&l.key!=='K').flatMap(l=>ymds.map(y=>get(l.code,y).then(j=>parse(j,l.key)).catch(()=>null))))
       .then(parts=>{
         const ok=parts.some(p=>p);const seen=new Set();const rows=[];
-        for(const r of parts.flat()){if(!r||r.date!==d)continue;const id=r.league+r.id;if(seen.has(id))continue;seen.add(id);rows.push(r);}
+        for(const r of parts.flat().concat(kOn(d))){if(!r||r.date!==d)continue;const id=r.league+r.id;if(seen.has(id))continue;seen.add(id);rows.push(r);}
         rows.sort((a,b)=>a.time.localeCompare(b.time));
         if(!ok)delete cache[d];
         return {rows,ok};
@@ -100,13 +104,13 @@
         const [t,cls]=mid(m);
         const li=el('li','fx-row');
         const img=u=>{const i=el('img','fx-logo');i.alt='';i.width=22;i.height=22;i.loading='lazy';i.decoding='async';if(u){i.src=u;i.onerror=()=>i.classList.add('is-none');}else i.classList.add('is-none');return i;};
-        li.append(el('span','fx-team fx-home',m.home),img(m.hl),el('span','fx-mid '+cls,t),img(m.al),el('span','fx-team fx-away',m.away));
+        li.append(el('span','fx-team fx-home',m.home),img(safeLogo(m.hl)),el('span','fx-mid '+cls,t),img(safeLogo(m.al)),el('span','fx-team fx-away',m.away));
         li.setAttribute('aria-label',`${m.home} 대 ${m.away}, ${m.state==='pre'?t+' 시작':t}`);
         ul.append(li);shown++;
       }
       g.append(ul);list.append(g);
     }
-    empty.textContent=ok?'이 날짜엔 경기가 없어요':'경기 일정을 불러오지 못했어요';
+    empty.textContent=league==='K'&&kRows&&!kRows.length?'K리그는 시즌 휴식기예요. 새 시즌 일정이 나오면 자동으로 보여 드려요':league==='K'&&!kRows?'K리그 일정을 불러오지 못했어요':ok?'이 날짜엔 경기가 없어요':'경기 일정을 불러오지 못했어요';
     empty.hidden=shown>0;
   }
   box.addEventListener('click',e=>{

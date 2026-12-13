@@ -8,7 +8,7 @@ const H=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>
 const won=v=>{v=Math.round(+v||0);if(!v)return '0';const neg=v<0;v=Math.abs(v);const jo=Math.floor(v/1e12),eok=Math.floor(v%1e12/1e8),man=Math.floor(v%1e8/1e4);const p=[];if(jo)p.push(jo.toLocaleString()+'조');if(eok)p.push(eok.toLocaleString()+'억');if(man&&!jo)p.push(man.toLocaleString()+'만');return (neg?'−':'')+(p.join(' ')||v.toLocaleString())};
 const sgn=v=>(v>0?'+':v<0?'':'')+won(v);
 const SUCC=GRADE_SUCCESS, MAX=13, ADAPT=4;
-const tier=g=>g>=11?'백금카':g>=8?'금카':g>=5?'은카':'동카', gcls=g=>g>=11?'plat':g>=8?'gold':g>=5?'silver':'bronze';
+const tier=g=>g>=11?'백금카':g>=8?'금카':g>=5?'은카':g>=2?'동카':'1카', gcls=g=>g>=11?'plat':g>=8?'gold':g>=5?'silver':g>=2?'bronze':'black';
 const gchip=g=>`<span class="gchip g-${gcls(g)}">${g}</span>`;
 
 /* ================= 판매 조건 (모든 탭 공통) ================= */

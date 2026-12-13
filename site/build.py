@@ -168,11 +168,9 @@ def load_news(data_dir, today):
 
 
 def load_fixtures(data_dir, today):
-    """홈 '경기 일정' 패널. Actions 빌드 때 ESPN에서 새로 받고, 실패하면 data/fixtures.json, 그것도 없으면 None."""
-    live = os.environ.get("FG_FIXTURES_LIVE")
-    if live is None:
-        live = "1" if os.environ.get("GITHUB_ACTIONS") == "true" and "PYTEST_CURRENT_TEST" not in os.environ else "0"
-    if live == "1":
+    """홈 '경기 일정' 초기값(선택). 방문자 브라우저가 ESPN에서 직접 받으므로 빌드 때는 data/fixtures.json만 읽어요.
+    (GitHub Actions 서버는 ESPN이 403으로 막아요. FG_FIXTURES_LIVE=1 이면 빌드 때도 시도.)"""
+    if os.environ.get("FG_FIXTURES_LIVE") == "1":
         try:
             data = fixtures_mod.collect(dt.date.fromisoformat(today))
             if data["matches"] or len(data["failed"]) < len(fixtures_mod.LEAGUES):
@@ -647,7 +645,9 @@ def main(argv=None):
     if market and not market.get("byGrade"):
         market = None
     fixtures = load_fixtures(data_dir, today)
-    common = dict(news=news, fixtures=fixtures, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
+    fx_config = {"leagues": [{"key": k, "chip": c, "name": n, "code": code} for code, k, c, n in fixtures_mod.LEAGUES],
+                 "teams": fixtures_mod.TEAM_KO}
+    common = dict(news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None)
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)

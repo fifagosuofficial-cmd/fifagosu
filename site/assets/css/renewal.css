@@ -1045,3 +1045,107 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
   #v-home .home-portal-grid .home-news-copy b { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: unset; }
   #v-home .home-portal-grid .home-news-source { display: none; }
 }
+
+/* Premier League-style home — 2026-12-13.
+   Ticker → [시세 동향 | 축구 소식 + 공지 | 경기 일정]. Brand colors, data and ad slots unchanged. */
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+#v-home .home-ticker { overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--fg-border); }
+#v-home .home-ticker::-webkit-scrollbar { display: none; }
+#v-home .home-ticker ul { display: flex; width: max-content; margin: 0; padding: 0; list-style: none; }
+#v-home .home-ticker li + li { border-left: 1px solid var(--fg-border); }
+#v-home .home-ticker a {
+  display: flex; align-items: baseline; gap: 8px; padding: 10px 18px 11px;
+  color: var(--fg-text) !important; font-size: 14px; font-weight: 600; letter-spacing: -.01em;
+  white-space: nowrap; text-decoration: none;
+}
+#v-home .home-ticker li:first-child a { padding-left: 2px; }
+#v-home .home-ticker a:hover .home-ticker-title { text-decoration: underline; text-underline-offset: 3px; }
+#v-home .home-ticker-tag { flex: none; color: var(--fg-primary); font-size: 12px; font-weight: 800; letter-spacing: .02em; }
+#v-home .home-ticker-tag.is-event { color: #b5520b; }
+#v-home .home-ticker-title { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+#v-home .home-ticker time { flex: none; color: var(--fg-text-subtle); font-size: 12px; font-weight: 500; }
+
+#v-home .home-portal-grid.home-pl {
+  grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);
+  grid-template-areas: "index news fixtures" "notices notices fixtures";
+  grid-template-rows: auto 1fr; align-items: stretch;
+}
+#v-home .home-portal-grid.home-pl:not(:has(> .fg-index)) {
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  grid-template-areas: "news fixtures" "notices fixtures";
+}
+#v-home .home-pl > .home-portal-side { display: contents; }
+#v-home .home-pl .home-login-feature { display: none !important; }
+#v-home .home-pl .home-notices { grid-area: notices; }
+#v-home .home-pl .home-notices .portal-news-label { padding: 0; border: 0; background: none; color: var(--fg-primary); font-weight: 800; }
+#v-home .home-pl > .home-news { grid-area: news; grid-column: auto; }
+#v-home .home-pl > .fg-index { grid-area: index; border-top: 4px solid var(--fg-primary); }
+
+#v-home .home-fixtures {
+  grid-area: fixtures; position: relative; display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  border: 1px solid var(--fg-border); border-radius: var(--fg-radius); background: var(--fg-surface); box-shadow: var(--fg-shadow);
+}
+#v-home .home-fixtures::before { content: ""; display: block; height: 4px; flex: none; background: linear-gradient(90deg, #78F321, var(--fg-primary)); }
+#v-home .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px 4px; }
+#v-home .fx-head h2 { margin: 0; padding: 0; border: 0; font-size: 15px; }
+#v-home .fx-date { display: flex; align-items: center; gap: 4px; }
+#v-home .fx-date b { min-width: 74px; text-align: center; font-size: 12px; white-space: nowrap; }
+#v-home .fx-date button {
+  width: 30px; height: 30px; padding: 0; border: 1px solid var(--fg-border); border-radius: 50%;
+  background: var(--fg-surface); color: var(--fg-text); font-size: 16px; line-height: 1; cursor: pointer;
+}
+#v-home .fx-date button:disabled { opacity: .35; cursor: default; }
+#v-home .fx-leagues { display: flex; flex-wrap: wrap; gap: 2px 11px; padding: 4px 12px 8px; }
+#v-home .fx-leagues button {
+  position: relative; min-height: 30px; padding: 4px 0; border: 0; border-radius: 0; background: none;
+  color: var(--fg-text-subtle); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+#v-home .fx-leagues button:hover { color: var(--fg-text); }
+#v-home .fx-leagues button[aria-pressed="true"] { color: var(--fg-text); font-weight: 800; box-shadow: inset 0 -2px 0 var(--fg-primary); }
+#v-home .fx-list { flex: 1 1 auto; min-height: 0; max-height: 470px; overflow-y: auto; }
+#v-home .fx-group { border-top: 1px solid var(--fg-border); }
+#v-home .fx-group ul { margin: 0; padding: 0 0 4px; list-style: none; }
+#v-home .fx-league { display: flex; align-items: center; gap: 7px; margin: 0; padding: 10px 12px 2px; color: var(--fg-text); font-size: 12px; font-weight: 800; }
+#v-home .fx-dot { width: 3px; height: 12px; border-radius: 0; background: var(--fg-primary); }
+#v-home .fx-epl { background: #3d195b; } #v-home .fx-ll { background: #e8462e; } #v-home .fx-bl { background: #d20515; }
+#v-home .fx-sa { background: #1f5fa8; } #v-home .fx-l1 { background: #0b8f6c; } #v-home .fx-ucl { background: #0b1e5b; }
+#v-home .fx-uel { background: #f07b00; } #v-home .fx-uecl { background: #19a35b; } #v-home .fx-k { background: #00315f; }
+#v-home .fx-row { display: grid; grid-template-columns: minmax(0,1fr) 62px minmax(0,1fr); align-items: center; gap: 8px; min-height: 34px; padding: 3px 12px; }
+#v-home .fx-team { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
+#v-home .fx-home { text-align: right; }
+#v-home .fx-mid { text-align: center; font: 800 14px/1.2 "IBM Plex Mono", monospace; letter-spacing: -.02em; white-space: nowrap; }
+#v-home .fx-mid.is-pre { color: var(--fg-text-subtle); font-weight: 600; font-size: 13px; }
+#v-home .fx-mid.is-post { color: var(--fg-text); }
+#v-home .fx-mid.is-live { color: var(--fg-primary); }
+#v-home .fx-mid.is-off { color: var(--fg-text-subtle); font: 600 12px/1.2 inherit; }
+#v-home .fx-empty { margin: 0; padding: 34px 12px; border-top: 1px solid var(--fg-border); color: var(--fg-text-subtle); font-size: 13px; text-align: center; }
+
+@media (max-width: 1599px) {
+  #v-home .home-portal-grid.home-pl { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "index news" "notices notices" "fixtures fixtures"; grid-template-rows: auto auto auto; }
+  #v-home .home-portal-grid.home-pl:not(:has(> .fg-index)) { grid-template-areas: "news fixtures" "notices fixtures"; }
+  #v-home .home-pl .fx-list { max-height: 360px; }
+}
+@media (max-width: 760px) {
+  #v-home .home-ticker a { padding: 8px 12px 9px; font-size: 13px; }
+  #v-home .home-ticker-title { max-width: 230px; }
+  #v-home .home-portal-grid.home-pl,
+  #v-home .home-portal-grid.home-pl:not(:has(> .fg-index)) { grid-template-columns: minmax(0,1fr); grid-template-areas: "index" "news" "notices" "fixtures"; }
+  #v-home .fx-list { max-height: none; }
+  #v-home .fx-row { grid-template-columns: minmax(0,1fr) 56px minmax(0,1fr); }
+}
+@media (orientation: landscape) and (max-height: 600px) and (max-width: 1000px) {
+  #v-home .home-portal-grid.home-pl { grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "index news" "notices fixtures"; }
+}
+
+/* Text-first navigation (Premier League-style): no filled blocks, bold type, underline marks the page. */
+@media (min-width: 1181px) {
+  header.top .fg-nav-shell nav.menu, header.top .fg-nav-shell.fg-has-member nav.menu { justify-content: flex-start !important; gap: 0 !important; padding: 0 16px !important; }
+  header.top .fg-nav-shell nav.menu > a, header.top .fg-nav-shell nav.menu > a.nav-fun {
+    flex: 0 0 auto !important; min-height: 54px !important; height: 54px !important; padding: 0 17px !important;
+    font-size: 16px !important; font-weight: 750 !important; letter-spacing: -.02em;
+  }
+}
+header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible),
+header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: transparent !important; }
+header.top .fg-nav-shell nav.menu > a:not(.nav-diag-feature):not(.nav-fun) { color: rgba(255,255,255,.82) !important; }
+header.top .fg-nav-shell nav.menu > a:not(.nav-diag-feature):not(.nav-fun):is(:hover,:focus-visible,[aria-current="page"]) { color: #fff !important; }

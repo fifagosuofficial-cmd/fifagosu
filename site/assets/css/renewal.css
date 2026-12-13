@@ -1090,12 +1090,24 @@ header.top .fg-nav-shell nav.menu > a[aria-current="page"] { background: #ffffff
 #v-home .fx-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px 4px; }
 #v-home .fx-head h2 { margin: 0; padding: 0; border: 0; font-size: 15px; }
 #v-home .fx-date { display: flex; align-items: center; gap: 4px; }
-#v-home .fx-date b { min-width: 74px; text-align: center; font-size: 12px; white-space: nowrap; }
+#v-home .fx-date b { min-width: 96px; text-align: center; font-size: 13px; font-weight: 700; white-space: nowrap; }
 #v-home .fx-date button {
   width: 30px; height: 30px; padding: 0; border: 1px solid var(--fg-border); border-radius: 50%;
   background: var(--fg-surface); color: var(--fg-text); font-size: 16px; line-height: 1; cursor: pointer;
 }
 #v-home .fx-date button:disabled { opacity: .35; cursor: default; }
+#v-home .fx-week { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); margin: 2px 12px 4px; border-bottom: 1px solid var(--fg-border); }
+#v-home .fx-day {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 48px; padding: 6px 0 7px;
+  border: 0; border-radius: 0; background: none; color: var(--fg-text-subtle); cursor: pointer;
+}
+#v-home .fx-day:hover { color: var(--fg-text); }
+#v-home .fx-dow { font-size: 11px; font-weight: 600; }
+#v-home .fx-dnum { font-size: 14px; font-weight: 750; letter-spacing: -.02em; }
+#v-home .fx-day.is-weekend .fx-dow { color: #b5520b; }
+#v-home .fx-day.is-today .fx-dow { color: var(--fg-primary); font-weight: 800; }
+#v-home .fx-day[aria-pressed="true"] { color: var(--fg-text); box-shadow: inset 0 -3px 0 var(--fg-primary); }
+#v-home .fx-day[aria-pressed="true"] .fx-dnum { font-weight: 850; }
 #v-home .fx-leagues { display: flex; flex-wrap: wrap; gap: 2px 11px; padding: 4px 12px 8px; }
 #v-home .fx-leagues button {
   position: relative; min-height: 30px; padding: 4px 0; border: 0; border-radius: 0; background: none;

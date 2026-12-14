@@ -109,7 +109,7 @@
   </section>
   {% endif %}
   <section class="portal-list home-community"><h2><span class="section-icon" aria-hidden="true">○</span> 커뮤니티 인기글<a href="/board/?category=popular">더보기 →</a></h2><ul data-portal-posts="popular" aria-live="polite"><li class="portal-empty">인기글을 불러오는 중입니다.</li></ul><div class="home-community-latest"><h3>최신 게시글</h3><ul data-portal-posts="all" aria-live="polite"><li class="portal-empty">최신글을 불러오는 중입니다.</li></ul></div></section>
-  {% if news and news.events %}<div class="portal-events home-events">{{ N.events_box(news.events[:4], news.events|length) }}</div>{% endif %}
+  {% if news and news.events %}<div class="portal-events home-events">{{ N.events_box(news.events[:8], news.events|length) }}</div>{% endif %}
   </div>
 </main>
 

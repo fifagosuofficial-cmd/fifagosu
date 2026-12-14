@@ -2248,3 +2248,61 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   html body header.top .fg-account-group .fg-welcome { order: 2; }
   html body header.top .fg-account-group .fg-account-icon { order: 3; }
 }
+
+/* ── PC home auto-slide (≥761px) — 2026-12-14 ─────────────────────── */
+.d-car { display: none; }
+@media (min-width: 761px) {
+  #v-home > .d-car { display: block; width: 100%; min-width: 0; }
+  .d-car-view { overflow: hidden; transition: height .35s ease; }
+  .d-car-track { display: flex; align-items: flex-start; transition: transform .55s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+  .d-slide { flex: 0 0 100%; min-width: 0; box-sizing: border-box; }
+  .d-slide > * { margin: 0 !important; }
+  .d-car-ctrl { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 14px 0 4px; }
+  .d-car-arrow { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 1px solid var(--fg-border); border-radius: 17px; background: var(--fg-surface, #131A17); color: var(--fg-text, #F4F7F5); font-size: 20px; line-height: 1; cursor: pointer; }
+  html[data-theme="light"] .d-car-arrow { background: #FFFFFF; border-color: #E1E6E3; color: #101820; }
+  .d-car-arrow:hover { border-color: #78F321; }
+  .d-car-dots { display: flex; gap: 2px; margin: 0 6px; }
+  .d-car-dots button { display: grid; place-items: center; width: 36px; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .d-car-dots i { position: relative; overflow: hidden; display: block; width: 8px; height: 8px; border-radius: 4px; background: var(--fg-border-strong, #2C3631); transition: width .3s ease; }
+  html[data-theme="light"] .d-car-dots i { background: #CBD3CE; }
+  .d-car-dots button[aria-current="true"] i { width: 28px; background: rgba(120,243,33,.3); }
+  html[data-theme="light"] .d-car-dots button[aria-current="true"] i { background: rgba(63,164,23,.22); }
+  .d-car-dots button[aria-current="true"] i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #78F321; }
+  html[data-theme="light"] .d-car-dots button[aria-current="true"] i::after { background: #3FA417; }
+  .d-car.is-auto .d-car-dots button[aria-current="true"] i::after { transform: scaleX(0); transform-origin: left; animation: dCarProg 7s linear forwards; }
+  @keyframes dCarProg { to { transform: scaleX(1); } }
+  /* slide 3 grows toward the other slides' height: cards stretch, new-card tiles get taller */
+  #v-home .d-slide > .home-lower-grid { align-items: stretch !important; }
+  #v-home .d-slide > .home-lower-grid > * { display: flex; flex-direction: column; }
+  #v-home .d-slide > .home-lower-grid .mk-new-grid, #v-home .d-slide > .home-lower-grid .mk-new > div:last-child { flex: 1 1 auto; }
+  #v-home .d-slide > .home-lower-grid .mk-new [class*="grid"] { grid-auto-rows: 1fr; }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) { .d-car-view, .d-car-track { transition: none; } }
+@media (max-width: 760px) { #v-home .home-events .ev-list li:nth-child(n+5) { display: none; } }
+/* Header edges line up with the page's content (JS measures the visible <main>); bigger logo + menu text */
+@media (min-width: 761px) {
+  html body header.top { padding-left: var(--hdr-pl, max(16px, calc((100% - 1240px) / 2 + 16px))) !important; padding-right: var(--hdr-pr, max(16px, calc((100% - 1240px) / 2 + 16px))) !important; height: 80px; column-gap: 32px; }
+  html body header.top > .row .logo img { width: 156px !important; }
+  html body header.top #fg-drawer, html body header.top #fg-drawer nav.menu { height: 80px; }
+  html body header.top #fg-drawer nav.menu { gap: 32px !important; }
+  html body header.top #fg-drawer nav.menu > a, html body header.top #fg-drawer nav.menu > a:is(.nav-diag-feature,.nav-fun), html body header.top #fg-drawer .nav-group-btn { height: 80px !important; font-size: 18px !important; }
+}
+@media (min-width: 1000px) and (max-width: 1239px) {
+  html body header.top { column-gap: 22px; }
+  html body header.top > .row .logo img { width: 140px !important; }
+  html body header.top #fg-drawer nav.menu { gap: 22px !important; }
+  html body header.top #fg-drawer nav.menu > a, html body header.top #fg-drawer nav.menu > a:is(.nav-diag-feature,.nav-fun), html body header.top #fg-drawer .nav-group-btn { font-size: 16px !important; }
+}
+@media (min-width: 761px) and (max-width: 999px) {
+  html body header.top { height: auto; }
+  html body header.top > .row .logo img { width: 136px !important; }
+  html body header.top #fg-drawer, html body header.top #fg-drawer nav.menu { height: 52px; }
+  html body header.top #fg-drawer nav.menu > a, html body header.top #fg-drawer nav.menu > a:is(.nav-diag-feature,.nav-fun), html body header.top #fg-drawer .nav-group-btn { height: 52px !important; font-size: 15.5px !important; }
+}
+@media (min-width: 1240px) and (max-width: 1599px) {
+  html body header.top { column-gap: 26px; }
+  html body header.top > .row .logo img { width: 148px !important; }
+  html body header.top #fg-drawer nav.menu { gap: 26px !important; }
+  html body header.top #fg-drawer nav.menu > a, html body header.top #fg-drawer nav.menu > a:is(.nav-diag-feature,.nav-fun), html body header.top #fg-drawer .nav-group-btn { font-size: 17px !important; }
+  html body header.top .fg-welcome-xp { display: none !important; }
+}

@@ -1841,3 +1841,10 @@ header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after, htm
   html body[data-view] header.top .fg-nav-shell nav.menu > a, html body header.top .fg-nav-shell nav.menu > a { height: 44px !important; min-height: 44px !important; padding: 0 !important; background: transparent !important; }
   body header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible,[aria-current="page"])::after { left: 0 !important; right: 0 !important; width: auto !important; }
 }
+/* Current-page menu item: no grey box or bar from the old styles, underline aligned under the label. */
+html body header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)[aria-current],
+html body header.top .fg-nav-shell nav.menu > a[aria-current] { background: transparent !important; box-shadow: none !important; }
+@media (max-width: 760px) {
+  html body header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current])::after,
+  html body header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible,[aria-current])::after { left: 0 !important; right: 0 !important; width: auto !important; transform: none !important; }
+}

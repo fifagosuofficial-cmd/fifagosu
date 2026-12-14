@@ -1956,3 +1956,88 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   html body[data-view="home"] #v-home .home-pl .fg-index { padding-bottom: 14px !important; }
   #lab-facts { display: none !important; }
 }
+
+/* ── Mobile home auto-slide (≤760px) — 2026-12-14 ──────────────────
+   Slide 1: news + fixtures. Slide 2: index chart + player movers + FC Online notices. */
+.m-car { display: none; }
+@media (max-width: 760px) {
+  body[data-view="home"] #v-home .home-pl > .m-car { display: block; grid-column: 1 / -1; min-width: 0; }
+  .m-car-tabs { display: flex; gap: 4px; padding: 4px; margin: 0 0 12px; border-radius: 14px; background: var(--m-sub2); }
+  .m-car-tabs button {
+    position: relative; overflow: hidden; flex: 1 1 0; height: 38px; padding: 0; border: 0; border-radius: 10px;
+    background: transparent; color: var(--fg-text-subtle, #8C9792); font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .m-car-tabs button[aria-selected="true"] { background: var(--fg-surface); color: var(--fg-text); font-weight: 800; box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .m-car-tabs button::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: 4px; height: 2px; border-radius: 2px; background: #78F321; transform: scaleX(0); transform-origin: left; }
+  html[data-theme="light"] .m-car-tabs button::after { background: #3FA417; }
+  .m-car.is-auto .m-car-tabs button[aria-selected="true"]::after { animation: mCarProg 7s linear forwards; }
+  @keyframes mCarProg { to { transform: scaleX(1); } }
+  .m-car-view { overflow: hidden; transition: height .3s ease; }
+  .m-car-track { display: flex; align-items: flex-start; transition: transform .45s cubic-bezier(.2,.7,.2,1); will-change: transform; }
+  .m-slide { flex: 0 0 100%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; }
+
+  /* cards inside slides keep the mobile card look */
+  body[data-view="home"] #v-home .m-slide > section, body[data-view="home"] #v-home .m-slide > .home-primary {
+    margin: 0 !important; width: auto !important; max-width: none !important; min-width: 0;
+    border-radius: 20px !important; box-sizing: border-box;
+  }
+  body[data-view="home"] #v-home .m-slide > .home-notices {
+    display: block !important; padding: 20px 18px !important;
+    background: var(--fg-surface) !important; border: 1px solid var(--fg-border) !important;
+  }
+  body[data-view="home"] #v-home .m-slide > .home-primary { padding: 0 !important; background: none !important; border: 0 !important; }
+  body[data-view="home"] #v-home .m-slide > .home-primary > .portal-section-heading { display: none !important; }
+  body[data-view="home"] #v-home .m-slide .home-news .m-seg-news,
+  body[data-view="home"] #v-home .m-slide .home-news .m-notice-pane { display: none !important; }
+  body[data-view="home"] #v-home .m-slide .home-news .portal-headlines:not(.m-notice-pane) { display: block !important; }
+}
+@media (max-width: 760px) and (prefers-reduced-motion: reduce) {
+  .m-car-view, .m-car-track { transition: none; }
+}
+@media (max-width: 760px) {
+  html body[data-view="home"] #v-home .home-pl > section.m-car { padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  html body[data-view="home"] #v-home .m-slide > .home-primary {
+    padding: 18px !important; background: var(--fg-surface) !important; border: 1px solid var(--fg-border) !important;
+  }
+  html body[data-view="home"] #v-home .m-slide > .home-primary > .portal-section-heading { display: flex !important; align-items: center; justify-content: space-between; margin: 0 0 12px !important; padding: 0 !important; border: 0 !important; }
+  html body[data-view="home"] #v-home .m-slide > .home-primary > .portal-section-heading h2 { font-size: 19px !important; letter-spacing: -.03em; margin: 0 !important; }
+  html body[data-view="home"] #v-home .m-slide > .home-primary > .portal-section-heading h2 .section-icon { display: none; }
+  html body[data-view="home"] #v-home .m-slide > .home-primary > .portal-section-heading a { font-size: 13px; color: var(--fg-text-subtle) !important; }
+  html body[data-view="home"] #v-home .m-slide > .home-primary .market-dashboard { padding: 0 !important; margin: 0 !important; background: none !important; border: 0 !important; border-radius: 0 !important; }
+}
+@media (max-width: 760px) {
+  html body[data-view="home"] #v-home .m-slide .home-notices li { display: flex !important; align-items: center; gap: 10px; min-width: 0; }
+  html body[data-view="home"] #v-home .m-slide .home-notices li > a { flex: 1 1 auto; min-width: 0; display: flex !important; gap: 8px; overflow: hidden; }
+  html body[data-view="home"] #v-home .m-slide .home-notices li > a > span:last-child { display: block !important; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html body[data-view="home"] #v-home .m-slide .home-notices li > time { flex: none; }
+  html body[data-view="home"] #v-home .m-slide .home-notices h2 .section-icon { display: none; }
+}
+/* auto-slide: no title tabs, just dots under the slides */
+@media (max-width: 760px) {
+  .m-car-tabs { display: none !important; }
+  .m-car-dots { display: flex; justify-content: center; gap: 2px; margin: 10px 0 0; }
+  .m-car-dots button { display: grid; place-items: center; width: 32px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; }
+  .m-car-dots i { position: relative; overflow: hidden; display: block; width: 7px; height: 7px; border-radius: 4px; background: var(--fg-border-strong, #2C3631); transition: width .3s ease; }
+  .m-car-dots button[aria-current="true"] i { width: 22px; background: rgba(120,243,33,.35); }
+  .m-car-dots button[aria-current="true"] i::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #78F321; }
+  .m-car.is-auto .m-car-dots button[aria-current="true"] i::after { transform: scaleX(0); transform-origin: left; animation: mCarProg 7s linear forwards; }
+  html[data-theme="light"] .m-car-dots button[aria-current="true"] i { background: rgba(63,164,23,.25); }
+  html[data-theme="light"] .m-car-dots button[aria-current="true"] i::after { background: #3FA417; }
+}
+/* mobile home: tighter side margins (screen edge → text ≈ 22px) */
+@media (max-width: 760px) {
+  html body[data-view="home"] .wrap { margin-left: 0 !important; margin-right: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+  html body[data-view="home"] #v-home .home-pl, html body[data-view="home"] #v-home .home-dashboard { padding-left: 8px !important; padding-right: 8px !important; }
+  html body[data-view="home"] #v-home .m-slide > section:not(.home-primary),
+  html body[data-view="home"] #v-home .m-slide > .home-primary,
+  html body[data-view="home"] #v-home .home-pl .fg-index,
+  html body[data-view="home"] #v-home .home-pl .home-news,
+  html body[data-view="home"] #v-home .home-pl .home-fixtures,
+  html body[data-view="home"] #v-home .mk-new,
+  html body[data-view="home"] #v-home .home-dashboard > section,
+  html body[data-view="home"] #v-home .home-lower-grid > section,
+  html body[data-view="home"] #v-home .home-lower-grid > div { padding-left: 14px !important; padding-right: 14px !important; }
+}
+@media (max-width: 760px) {
+  html body[data-view="home"] .wrap, html body[data-view="home"] main.wrap { width: auto !important; max-width: none !important; box-sizing: border-box; }
+}

@@ -1848,3 +1848,10 @@ html body header.top .fg-nav-shell nav.menu > a[aria-current] { background: tran
   html body header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current])::after,
   html body header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible,[aria-current])::after { left: 0 !important; right: 0 !important; width: auto !important; transform: none !important; }
 }
+/* Home index chart grows to fill the card height. */
+body[data-view="home"] #v-home .home-pl .fg-index { display: flex !important; flex-direction: column; }
+body[data-view="home"] #v-home .home-pl .fg-index .fgix-chart { position: relative; flex: 1 1 auto; min-height: 150px; display: block !important; }
+body[data-view="home"] #v-home .home-pl .fg-index .fgix-chart > svg { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-height: none !important; }
+body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14px !important; }
+@media (max-width: 760px) { body[data-view="home"] #v-home .home-pl .fg-index .fgix-chart { min-height: 132px; flex: none; } }
+@media (max-width: 760px) { body[data-view="home"] #v-home .home-pl .fg-index .fgix-chart > svg { height: 100% !important; max-height: none !important; } }

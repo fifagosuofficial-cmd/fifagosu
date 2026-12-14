@@ -1793,3 +1793,28 @@ html[data-theme="light"] .fg-theme-toggle:focus-visible { outline-color: #1F7A2E
   body { padding-bottom: calc(68px + env(safe-area-inset-bottom)) !important; }
   #fgFloatingChat { bottom: calc(80px + env(safe-area-inset-bottom)) !important; }
 }
+
+/* Menu: one lime underline for the current page (no white bar), and highlighted key menus. */
+header.top .fg-nav-shell nav.menu > a[aria-current], header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun) { box-shadow: none !important; }
+@keyframes fgNavPing { 0% { box-shadow: 0 0 0 0 var(--ping, rgba(120,243,33,.55)); } 70%, 100% { box-shadow: 0 0 0 6px transparent; } }
+header.top .fg-nav-shell nav.menu > a.nav-diag-feature { --hl: #A6F46B; --dot: #78F321; --ping: rgba(120,243,33,.55); --hl-bg: rgba(120,243,33,.10); --hl-bd: rgba(120,243,33,.38); }
+header.top .fg-nav-shell nav.menu > a.nav-fun { --hl: #D9B8FF; --dot: #B57BFF; --ping: rgba(181,123,255,.55); --hl-bg: rgba(168,85,247,.14); --hl-bd: rgba(181,123,255,.45); }
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a.nav-diag-feature { --hl: #1F7A2E; --dot: #3FA417; --ping: rgba(63,164,23,.45); --hl-bg: #E6F6DA; --hl-bd: #B9E39A; }
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a.nav-fun { --hl: #6D28D9; --dot: #8B5CF6; --ping: rgba(139,92,246,.45); --hl-bg: #F1E9FF; --hl-bd: #D4BFFF; }
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun),
+html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun) { color: var(--hl) !important; font-weight: 800 !important; }
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun) :is(svg, .fg-fun-icon, .core span) { color: var(--hl) !important; }
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::before { content: ""; position: absolute; top: 50%; right: 2px; width: 6px; height: 6px; margin-top: -14px; border-radius: 50%; background: var(--dot); animation: fgNavPing 2.2s ease-out infinite; pointer-events: none; }
+header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after, html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::after { background: var(--dot) !important; }
+@media (max-width: 760px) {
+  header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):not([aria-current="page"]) { background: var(--hl-bg) !important; box-shadow: inset 0 0 0 1px var(--hl-bd) !important; color: var(--hl) !important; }
+  html[data-theme="light"] header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):not([aria-current="page"]) { color: var(--hl) !important; }
+  header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::before { position: static; margin: 0 0 0 6px; order: 9; flex: none; }
+  header.top .fg-nav-shell nav.menu > a.nav-fun[aria-current="page"] { background: #B57BFF !important; color: #160B26 !important; }
+}
+@media (prefers-reduced-motion: reduce) { header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::before { animation: none; } }
+@media (min-width: 1600px) {
+  header.top .fg-nav-shell nav.menu > a:is(:hover,:focus-visible,[aria-current="page"])::after,
+  header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun):is(:hover,:focus-visible,[aria-current="page"])::after { width: 100% !important; }
+  header.top .fg-nav-shell nav.menu > a:is(.nav-diag-feature,.nav-fun)::before { right: -9px; }
+}

@@ -98,3 +98,62 @@
   sync();
   mq.addEventListener&&mq.addEventListener('change',sync);
 })();
+
+/* PC 홈 자동 슬라이드(761px 이상): 1장 = 시세 그래프·NEWS·FIXTURES, 2장 = TRANSFER MARKET, 3장 = 새 카드·커뮤니티·이벤트.
+   7초마다 다음 장으로 넘어가고 끝에서 다시 1장으로 이어져요. 화살표·점을 누르거나 안을 만지면 7초를 다시 세요.
+   3장은 내용이 적어서 다른 장 높이에 가깝게 늘려요. 좁은 화면으로 바뀌면 원래 자리로 돌려놓아요. */
+(()=>{
+  const home=document.querySelector('#v-home');if(!home)return;
+  const secs=['.home-dashboard-top','.home-dashboard-market','.home-lower-grid'].map(s=>home.querySelector(':scope > '+s));
+  if(secs.some(x=>!x))return;
+  const mq=matchMedia('(min-width:761px)'),still=matchMedia('(prefers-reduced-motion: reduce)'),DELAY=7000,MS=550;
+  let car=null,view=null,track=null,slides=[],dots=[],idx=0,timer=0,busy=false,ro=null,marks=[];
+  const N=()=>slides.length;
+  const fit=el=>{if(view)view.style.height=(el||track.firstElementChild).offsetHeight+'px';};
+  const even=()=>{const h=Math.max(slides[0].offsetHeight,slides[1].offsetHeight);secs[2].style.minHeight=Math.round(h*.9)+'px';};
+  const mark=()=>{
+    dots.forEach((b,j)=>b.setAttribute('aria-current',j===idx?'true':'false'));
+    slides.forEach((s,j)=>{s.inert=j!==idx;s.setAttribute('aria-hidden',String(j!==idx));});
+    car.classList.remove('is-auto');void car.offsetWidth;car.classList.add('is-auto');
+  };
+  const jump=x=>{track.style.transition='none';track.style.transform='translateX('+x+'%)';void track.offsetWidth;track.style.transition='';};
+  const step=dir=>{
+    if(busy)return;const instant=still.matches;busy=!instant;
+    idx=(idx+dir+N())%N();const next=slides[idx];
+    if(dir>0){track.insertBefore(next,track.firstElementChild.nextSibling);fit(next);
+      if(instant){while(track.firstElementChild!==next)track.appendChild(track.firstElementChild);jump(0);}
+      else{track.style.transform='translateX(-100%)';setTimeout(()=>{while(track.firstElementChild!==next)track.appendChild(track.firstElementChild);jump(0);busy=false;},MS);}
+    }else{track.insertBefore(next,track.firstElementChild);fit(next);
+      if(instant)jump(0);else{jump(-100);track.style.transform='translateX(0%)';setTimeout(()=>{busy=false;},MS);}
+    }
+    mark();
+  };
+  const restart=()=>{if(!car||still.matches)return;clearInterval(timer);timer=setInterval(tick,DELAY);mark();};
+  const tick=()=>{if(document.hidden||car.matches(':focus-within'))return;const r=car.getBoundingClientRect();if(r.bottom<120||r.top>innerHeight)return;step(1);};
+  const goTo=i=>{if(i===idx)return;const f=(i-idx+N())%N();step(f<=N()/2?1:-1);if(f>1&&f<=N()/2)setTimeout(()=>step(1),MS+20);};
+  function build(){
+    if(car)return;
+    marks=secs.map(s=>{const m=document.createComment('d-car');s.before(m);return m;});
+    car=document.createElement('section');car.className='d-car';car.setAttribute('aria-roledescription','carousel');car.setAttribute('aria-label','홈 요약');
+    car.innerHTML='<div class="d-car-view"><div class="d-car-track">'+secs.map((_,i)=>'<div class="d-slide" role="group" aria-roledescription="slide" aria-label="'+(i+1)+' / '+secs.length+'"></div>').join('')+'</div></div>'+
+      '<div class="d-car-ctrl"><button type="button" class="d-car-arrow" data-d="-1" aria-label="이전 슬라이드">‹</button><div class="d-car-dots" role="group" aria-label="슬라이드 선택">'+
+      ['시세·소식·경기','이적시장','새 카드·커뮤니티·이벤트'].map((t,i)=>'<button type="button" aria-label="'+(i+1)+'번째 슬라이드: '+t+'"><i></i></button>').join('')+
+      '</div><button type="button" class="d-car-arrow" data-d="1" aria-label="다음 슬라이드">›</button></div>';
+    view=car.querySelector('.d-car-view');track=car.querySelector('.d-car-track');
+    slides=[...car.querySelectorAll('.d-slide')];dots=[...car.querySelectorAll('.d-car-dots button')];
+    marks[0].before(car);secs.forEach((s,i)=>slides[i].append(s));
+    dots.forEach((b,i)=>b.addEventListener('click',()=>{goTo(i);restart();}));
+    car.querySelectorAll('.d-car-arrow').forEach(b=>b.addEventListener('click',()=>{step(+b.dataset.d);restart();}));
+    slides.forEach(s=>s.addEventListener('click',restart));
+    ro=new ResizeObserver(()=>{even();if(!busy)fit();});slides.forEach(s=>ro.observe(s));
+    idx=0;jump(0);even();fit();mark();
+    if(!still.matches)timer=setInterval(tick,DELAY);else car.classList.remove('is-auto');
+  }
+  function unbuild(){
+    if(!car)return;clearInterval(timer);ro&&ro.disconnect();
+    secs.forEach((s,i)=>{marks[i].replaceWith(s);s.style.minHeight='';});
+    slides.forEach(s=>{s.inert=false;});car.remove();car=null;busy=false;
+  }
+  const sync=()=>mq.matches?build():unbuild();
+  sync();mq.addEventListener&&mq.addEventListener('change',sync);
+})();

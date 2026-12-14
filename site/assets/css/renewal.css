@@ -2306,3 +2306,8 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   html body header.top #fg-drawer nav.menu > a, html body header.top #fg-drawer nav.menu > a:is(.nav-diag-feature,.nav-fun), html body header.top #fg-drawer .nav-group-btn { font-size: 17px !important; }
   html body header.top .fg-welcome-xp { display: none !important; }
 }
+/* mobile slider: position dots sit above the slides so the carousel reads as a slider at a glance */
+@media (max-width: 760px) {
+  html body[data-view="home"] #v-home .home-pl > section.m-car { display: flex !important; flex-direction: column; }
+  html body[data-view="home"] #v-home .m-car > .m-car-dots { order: -1; margin: 0 0 8px; }
+}

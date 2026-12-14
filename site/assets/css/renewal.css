@@ -2318,3 +2318,7 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   html body .mk-stock-table .mk-player button { gap: 6px !important; }
   html body .mk-stock-table thead th:first-child { padding-right: 10px !important; }
 }
+/* mobile home: show all ten rows of 급등/급락 TOP 10 (was cut to 5) */
+@media (max-width: 760px) {
+  html body[data-view="home"] #v-home .market-dashboard[data-home] tr.mk-stock-row:nth-child(n+6) { display: table-row !important; }
+}

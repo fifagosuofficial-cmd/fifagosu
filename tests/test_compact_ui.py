@@ -9,8 +9,9 @@ def test_mobile_navigation_is_balanced_and_trade_is_promoted():
     index = (ROOT / "site/templates/index.html").read_text("utf-8")
     css = (ROOT / "site/assets/css/main.css").read_text("utf-8")
     for html in (base, index):
-        assert html.index("전적 진단") < html.index("선수 거래소") < html.index("AI 스쿼드")
-        assert 'data-mobile-label="강화·현질"' in html
+        nav = html[html.index('<nav class="menu"'):]
+        # 2026-12 one-row header: 소식▾ · 시세▾ · AI 스쿼드 · 메타 연구소 · 전적 진단 · 게시판 · 킥킥
+        assert nav.index(">소식<") < nav.index(">시세<") < nav.index("선수 거래소") < nav.index(">AI 스쿼드<") < nav.index("전적 진단") < nav.index(">게시판<")
     assert ".fg-nav-shell nav.menu{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))" in css
     assert ".nav-sim-label::after" in css
 
@@ -138,7 +139,7 @@ def test_mobile_nav_keeps_primary_links_without_extra_callout_row():
     for name in ("base.html", "index.html"):
         html = (ROOT / "site/templates" / name).read_text("utf-8")
         menu = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', html, re.S).group(1)
-        assert len(re.findall(r'<a\s', menu)) == 11
+        assert len(re.findall(r'<a\s', menu)) == 12  # 5 top-level links + 7 inside the 시세/소식 dropdowns
         assert "내 약점 찾기!" in menu and 'class="nav-fun"' in menu
     assert "gap:2px;margin-top:2px;padding:0 0 4px!important" in css
     assert "min-height:30px;height:30px;box-sizing:border-box" in css

@@ -2042,3 +2042,5 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   html body[data-view="home"] .wrap, html body[data-view="home"] main.wrap { width: auto !important; max-width: none !important; box-sizing: border-box; }
 }
 @media (max-width: 760px) { .m-car.is-auto .m-car-dots button[aria-current="true"] i::after { animation-duration: 10s; } }
+/* Meta Lab: fact tiles (기간·표본·데일리차트·수집 시각) hidden on every screen size */
+#lab-facts { display: none !important; }

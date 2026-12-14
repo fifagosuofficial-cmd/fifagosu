@@ -7,16 +7,21 @@
     </form>{% endblock %}
 {% block nav %}
   <nav class="menu" aria-label="메뉴" id="menu">
-    <a href="/" data-view="home"{% if view=='home' %} aria-current="page"{% endif %}>홈</a>
-    <a href="/news/"{% if active is defined and active in ('news','press','patch') %} aria-current="page"{% endif %}>소식</a>
-    <a href="/events/">이벤트 캘린더</a>
-    <a href="/meta-lab/">메타 연구소</a>
+    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if active is defined and active in ('news','press','patch','events') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">소식<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
+      <a href="/press/"{% if active is defined and active=='press' %} aria-current="page"{% endif %}><b>축구 소식</b><small>해외·국내 축구 뉴스</small></a>
+      <a href="/news/"{% if active is defined and active in ('news','patch') %} aria-current="page"{% endif %}><b>FC온라인 공지·패치</b><small>넥슨 공지와 업데이트 내용</small></a>
+      <a href="/events/"{% if active is defined and active=='events' %} aria-current="page"{% endif %}><b>이벤트 캘린더</b><small>진행 중 이벤트와 마감일</small></a>
+    </div></div>
+    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view in ('market','trade','cards','sim') or (active is defined and active=='sim') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">시세<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
+      <a href="/market/" data-view="market"{% if view=='market' %} aria-current="page"{% endif %}><b>시세 동향</b><small>오늘 오른 카드·내린 카드 한눈에</small></a>
+      <a href="/trade/" data-view="trade"{% if view=='trade' %} aria-current="page"{% endif %}><b>선수 거래소</b><small>강화별 최근 거래가 검색</small></a>
+      <a href="/cards" data-view="cards"{% if view=='cards' %} aria-current="page"{% endif %}><b>카드 검색</b><small>시즌·포지션·능력치로 전체 카드 찾기</small></a>
+      <a href="/sim/" data-view="sim"{% if view=='sim' or (active is defined and active=='sim') %} aria-current="page"{% endif %}><b>강화·현질 효율</b><small>강화 성공 확률·기대 비용 계산</small></a>
+    </div></div>
+    <a href="/squad/"{% if view=='squad' %} aria-current="page"{% endif %}>AI 스쿼드</a>
+    <a href="/meta-lab/"{% if active is defined and active=='meta-lab' %} aria-current="page"{% endif %}>메타 연구소</a>
     <a class="core nav-diag-feature" href="/diag" data-view="diag"{% if view=='diag' %} aria-current="page"{% endif %}><svg class="fg-diag-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14M6 13l4-5 3 3 4-6"/><path d="M14 5h3v3"/></svg><span>전적 진단</span><span class="fg-diag-bubble" aria-hidden="true">내 약점 찾기!</span></a>
-    <a href="/trade/" data-view="trade"{% if view=='trade' %} aria-current="page"{% endif %}>선수 거래소</a>
-    <a href="/squad/">AI 스쿼드</a>
     <a href="/board/"{% if view=='board' %} aria-current="page"{% endif %}>게시판</a>
-    <a href="/cards" data-view="cards"{% if view=='cards' %} aria-current="page"{% endif %}>카드 검색</a>
-    <a href="/sim/" class="nav-sim" data-view="sim" aria-label="강화·현질 효율" title="강화·현질 효율"{% if view=='sim' %} aria-current="page"{% endif %}><span class="nav-sim-label" data-mobile-label="강화·현질">강화·현질 효율</span></a>
     <a href="/fun/" class="nav-fun" title="축구 미니게임·테스트"><svg class="fg-fun-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6h11a4 4 0 0 1 3.9 3.2l1.2 5.6a3 3 0 0 1-5.1 2.8l-2.1-2.1H8.6l-2.1 2.1a3 3 0 0 1-5.1-2.8l1.2-5.6A4 4 0 0 1 6.5 6Z"/><path d="M7 9v5M4.5 11.5h5M16 10h.01M19 13h.01"/></svg><span class="fg-fun-copy"><span>킥킥</span><small aria-hidden="true"></small></span></a>
   </nav>
 {% endblock %}

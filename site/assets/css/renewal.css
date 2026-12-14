@@ -2311,3 +2311,10 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   html body[data-view="home"] #v-home .home-pl > section.m-car { display: flex !important; flex-direction: column; }
   html body[data-view="home"] #v-home .m-car > .m-car-dots { order: -1; margin: 0 0 8px; }
 }
+/* mobile: player mini-face back in the TOP 10 / TOP 100 tables */
+@media (max-width: 760px) {
+  html body .mk-stock-table .mk-face { display: block !important; width: 30px; height: 32px; flex: 0 0 30px; border-radius: 50%; background: var(--fg-surface-subtle, #18201C); }
+  html[data-theme="light"] body .mk-stock-table .mk-face { background: #EEF2EF; }
+  html body .mk-stock-table .mk-player button { gap: 6px !important; }
+  html body .mk-stock-table thead th:first-child { padding-right: 10px !important; }
+}

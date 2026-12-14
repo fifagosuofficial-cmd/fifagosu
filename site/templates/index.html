@@ -37,7 +37,7 @@
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
 {% endif %}
-    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 오늘의 축구 소식<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
+    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> NEWS<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
     <aside class="home-rail home-rail-top home-portal-side">
     <section class="portal-login home-login-compact home-login-feature" aria-labelledby="homeLoginTitle">
       <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>관심 선수와 내 활동을 한곳에서 관리하세요.</p></div>
@@ -46,7 +46,7 @@
     <section class="portal-list home-notices" aria-labelledby="homeNoticeTitle"><h2 id="homeNoticeTitle"><span class="section-icon" aria-hidden="true">◁</span> FC온라인 공지<a href="{{ root }}news/#notice">더보기 →</a></h2><ol class="portal-headlines">{% if news %}{% for x in news.official[:5] %}<li><a href="{{ root }}news/{{ x.id }}"><span class="portal-news-label">{{ x.label }}</span><span>{{ x.title }}</span></a><time datetime="{{ x.date }}">{{ N.date_md(x.date) }}</time></li>{% endfor %}{% endif %}</ol></section>
     </aside>
     <section class="home-fixtures" data-fixtures aria-labelledby="homeFixturesTitle">
-      <div class="fx-head"><h2 id="homeFixturesTitle"><span class="section-icon" aria-hidden="true">◷</span> 경기 일정</h2>
+      <div class="fx-head"><h2 id="homeFixturesTitle"><span class="section-icon" aria-hidden="true">◷</span> FIXTURES</h2>
         <div class="fx-date"><button type="button" data-fx-step="-1" aria-label="이전 날짜">‹</button><b data-fx-day aria-live="polite"></b><button type="button" data-fx-step="1" aria-label="다음 날짜">›</button></div></div>
       <div class="fx-leagues" role="group" aria-label="리그 선택"><button type="button" data-fx-league="" aria-pressed="true">전체</button>{% for l in fx_config.leagues %}<button type="button" data-fx-league="{{ l.key }}" aria-pressed="false">{{ l.chip }}</button>{% endfor %}</div>
       <div class="fx-list" data-fx-list></div>
@@ -59,7 +59,7 @@
   <div class="home-dashboard home-dashboard-market">
   <div class="home-primary">
 {% if market %}
-  <div class="portal-section-heading"><h2><span class="section-icon" aria-hidden="true">↔</span> 이적시장 시세 동향</h2><a href="{{ root }}market/">전체 시세 보기 →</a></div>
+  <div class="portal-section-heading"><h2><span class="section-icon" aria-hidden="true">↔</span> TRANSFER MARKET</h2><a href="{{ root }}market/">전체 시세 보기 →</a></div>
   <section class="market-dashboard" data-market-dashboard data-home="true" data-limit="10" aria-label="이적시장 시세 동향">
   {% for d in [1] %}{% set P = market.periods[d|string] %}{% set ix = P.index %}
   <div class="mk-period-panel" data-mdp="{{ d }}" data-default-sort="{{ P.defaultSort }}" data-fallback="{{ 'true' if P.fallback else 'false' }}"{% if not loop.first %} hidden{% endif %}>

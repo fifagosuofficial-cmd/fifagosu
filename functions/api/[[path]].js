@@ -32,6 +32,20 @@ const ttlFor = (p) =>
 const json = (status, body, extra = {}) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...extra } });
 
+/** 넥슨 호출: 연결 실패·5xx면 잠깐 쉬고 1번 더 시도. 끝내 연결이 안 되면 null */
+async function nexonFetch(env, target) {
+  for (let i = 0; i < 2; i++) {
+    try {
+      const up = await fetch(target, { headers: { 'x-nxopen-api-key': env.NEXON_API_KEY } });
+      if (up.status < 500 || i === 1) return up;
+    } catch (e) {
+      if (i === 1) return null;
+    }
+    await new Promise((r) => setTimeout(r, 400));
+  }
+  return null;
+}
+
 /** 넥슨 호출 + Cache API. 같은 주소는 일반 중계·묶음 경로가 캐시를 함께 써요. */
 export async function cachedFetch(env, waitUntil, pathWithQuery) {
   const path = pathWithQuery.split('?')[0];
@@ -40,7 +54,8 @@ export async function cachedFetch(env, waitUntil, pathWithQuery) {
   const key = new Request(target);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const up = await fetch(target, { headers: { 'x-nxopen-api-key': env.NEXON_API_KEY } });
+  const up = await nexonFetch(env, target);
+  if (!up) return json(503, { code: 'upstream', message: '넥슨 서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.' });
   const ttl = ttlFor(path);
   const res = new Response(up.body, {
     status: up.status,
@@ -62,8 +77,10 @@ async function summary(url, env, waitUntil) {
 
   const idRes = await cachedFetch(env, waitUntil, '/fconline/v1/id?nickname=' + encodeURIComponent(nick));
   if (idRes.status === 429) return json(429, { code: 'rate', message: '요청이 많아 잠시 막혔어요.' });
+  if (idRes.status === 503) return idRes;
+  if (idRes.status >= 500) return json(502, { code: 'upstream', message: `넥슨 API 응답 오류(${idRes.status})예요. 잠시 후 다시 시도해 주세요.` });
   if (!idRes.ok) return json(404, { code: 'no_user', message: '해당 닉네임의 구단주를 찾지 못했어요.' });
-  const { ouid } = await idRes.json();
+  const { ouid } = await idRes.json().catch(() => ({}));
   if (!ouid) return json(404, { code: 'no_user', message: '해당 닉네임의 구단주를 찾지 못했어요.' });
 
   const [b, m, l] = await Promise.all([
@@ -72,12 +89,12 @@ async function summary(url, env, waitUntil) {
     cachedFetch(env, waitUntil, `/fconline/v1/user/match?ouid=${ouid}&matchtype=${mt}&offset=0&limit=${limit}`),
   ]);
   if ([b, m, l].some((r) => r.status === 429)) return json(429, { code: 'rate', message: '요청이 많아 잠시 막혔어요.' });
-  if (!l.ok) return json(502, { code: 'upstream', message: `넥슨 API 응답 오류(${l.status})예요.` });
+  if (!l.ok) return json(502, { code: 'upstream', message: `넥슨 API 응답 오류(${l.status})예요. 잠시 후 다시 시도해 주세요.` });
   return json(200, {
     ouid,
-    basic: b.ok ? await b.json() : null,
-    maxdivision: m.ok ? await m.json() : [],
-    matches: await l.json(),
+    basic: b.ok ? await b.json().catch(() => null) : null,
+    maxdivision: m.ok ? await m.json().catch(() => []) : [],
+    matches: await l.json().catch(() => []),
   }, { 'cache-control': 'no-store' });
 }
 
@@ -206,13 +223,28 @@ async function shopParts(pid, waitUntil) {
   return res;
 }
 
-export async function onRequest({ request, env, params, waitUntil }) {
+export async function onRequest(ctx) {
+  try {
+    const res = await route(ctx);
+    // 일반 중계에서 넥슨이 5xx를 주면 그대로 넘기지 않고 안내 문구를 붙여요
+    if (res.status >= 500 && !(res.headers.get('content-type') || '').includes('json')) return json(502, { code: 'upstream', message: `넥슨 API 응답 오류(${res.status})예요. 잠시 후 다시 시도해 주세요.` });
+    if (res.status >= 500) {
+      const body = await res.clone().json().catch(() => null);
+      if (!body || !(body.code || body.message)) return json(502, { code: 'upstream', message: `넥슨 API 응답 오류(${res.status})예요. 잠시 후 다시 시도해 주세요.` });
+    }
+    return res;
+  } catch (e) {
+    return json(502, { code: 'upstream', message: '넥슨 서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.' });
+  }
+}
+
+async function route({ request, env, params, waitUntil }) {
   if (request.method !== 'GET') return json(405, { message: 'GET만 지원해요.' });
   const path = '/' + [].concat(params.path || []).join('/');
   const url = new URL(request.url);
   if (path === '/prob') return prob(url, waitUntil);
   if (path === '/shop') return url.searchParams.has('pid') ? shopParts(url.searchParams.get('pid'), waitUntil) : shop(waitUntil);
-  if (!env.NEXON_API_KEY) return json(500, { message: 'NEXON_API_KEY 환경 변수가 없어요.' });
+  if (!env.NEXON_API_KEY) return json(500, { code: 'config', message: 'NEXON_API_KEY 환경 변수가 없어요.' });
   if (path === '/summary') return summary(url, env, waitUntil);
   if (path === '/matches') return matches(url, env, waitUntil);
   if (!ALLOW.some((r) => r.test(path))) return json(404, { message: '지원하지 않는 경로예요.' });

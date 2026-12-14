@@ -19,7 +19,7 @@
 })();
 
 /* 모바일 홈 자동 슬라이드(아래 점으로 위치 표시): 1장 = 시세 그래프 + 선수 급등락 + FC온라인 공지, 2장 = NEWS + FIXTURES.
-   같은 방향으로 계속 넘겨도 끊김 없이 반복돼요. 점을 누르거나 옆으로 밀면 자동 넘김을 멈춰요.
+   같은 방향으로 계속 넘겨도 끊김 없이 반복돼요. 10초마다 자동으로 넘어가고, 만지면 10초를 다시 세요.
    넓은 화면으로 바뀌면 원래 자리로 돌려놓아요. */
 (()=>{
   const home=document.querySelector('#v-home'),pl=home&&home.querySelector('.home-pl');
@@ -27,7 +27,7 @@
   const parts=[['ix','.fg-index',0],['mk','.home-dashboard-market > .home-primary',0],['nt','.home-notices',0],['news','.home-news',1],['fx','.home-fixtures',1]]
     .map(([k,sel,s])=>({k,el:home.querySelector(sel),s}));
   if(parts.some(p=>!p.el))return;
-  const mq=matchMedia('(max-width:760px)'),still=matchMedia('(prefers-reduced-motion: reduce)'),DELAY=7000,MS=450;
+  const mq=matchMedia('(max-width:760px)'),still=matchMedia('(prefers-reduced-motion: reduce)'),DELAY=10000,MS=450;
   let car=null,view=null,track=null,slides=[],dots=[],idx=0,timer=0,stopped=false,ro=null,busy=false;
   const N=()=>slides.length;
   const fit=el=>{if(view)view.style.height=(el||track.firstElementChild).offsetHeight+'px';};
@@ -58,7 +58,8 @@
     mark();
   };
   const goTo=i=>{if(i===idx)return;step(((i-idx+N())%N())<=N()/2?1:-1);};
-  const stop=()=>{stopped=true;clearInterval(timer);car&&car.classList.remove('is-auto');};
+  /* 사용자가 만지면 타이머를 처음부터 다시 세요: 마지막으로 만진 뒤 10초가 지나면 다시 자동으로 넘어가요. */
+  const stop=()=>{if(stopped||!car)return;clearInterval(timer);timer=setInterval(tick,DELAY);car.classList.remove('is-auto');void car.offsetWidth;car.classList.add('is-auto');};
   const tick=()=>{
     if(document.hidden||car.matches(':focus-within'))return;
     const r=car.getBoundingClientRect();

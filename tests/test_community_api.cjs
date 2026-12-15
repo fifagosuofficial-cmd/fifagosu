@@ -324,7 +324,7 @@ test("endless lifting reward milestones and unlimited practice remain server-aut
 test("traffic records SPA navigation and activity on the current menu without duplicate initial view",()=>{
  const vm=require("node:vm"),code=fs.readFileSync(path.join(__dirname,"../site/assets/js/traffic.js"),"utf8"),events={},sent=[],store=new Map();let interval;
  const document={visibilityState:"visible",referrer:"",querySelector:()=>null,addEventListener:(name,fn)=>{events[name]=fn}};
- const sandbox={location:{protocol:"https:",pathname:"/",hostname:"example.test"},navigator:{userAgent:"iPhone"},window:{},document,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},crypto:{getRandomValues:x=>x.fill(7)},fetch:(url,o)=>{sent.push(JSON.parse(o.body));return Promise.resolve({})},setInterval:fn=>{interval=fn},Date,URL};
+ const sandbox={location:{protocol:"https:",pathname:"/",hostname:"fifagosu.com",search:""},navigator:{userAgent:"iPhone"},window:{},document,localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},crypto:{getRandomValues:x=>x.fill(7)},fetch:(url,o)=>{sent.push(JSON.parse(o.body));return Promise.resolve({})},setInterval:fn=>{interval=fn},Date,URL,URLSearchParams};
  vm.runInNewContext(code,sandbox);events["fg:view"]({detail:"home"});events["fg:view"]({detail:"diag"});events["fg:view"]({detail:"diag"});events["fg:view"]({detail:"sim"});
  document.visibilityState="hidden";events["fg:view"]({detail:"cards"});document.visibilityState="visible";events.visibilitychange();
  assert.deepEqual(sent.filter(x=>x.type==="page").map(x=>[x.page,x.kind]),[["home",1],["diag",1],["sim_win",1],["cards",1]]);assert.equal(new Set(sent.map(x=>x.token)).size,1);assert.equal(sent[1].device,"mobile");assert.ok(interval);
@@ -577,4 +577,20 @@ test("Kakao report compares complete KST days, rotates encrypted refresh tokens,
  await assert.rejects(deliverKakao(db,env),{status:503});
  assert.equal(messages.length,2);
  assert.equal(sql.prepare("SELECT sent FROM kakao_ops").get().sent,null);
+});
+
+
+test("AdSense report is administrator only and missing credentials never masquerade as zero revenue",async()=>{
+ const {env,sql}=fixture();
+ assert.equal((await callFixture(env,"admin/adsense?range=1")).status,401);
+ assert.equal((await callFixture(env,"admin/adsense?range=1",null,"b")).status,403);
+ const result=await callFixture(env,"admin/adsense?range=1",null,"a");
+ assert.equal(result.status,200);assert.equal(result.data.status,"not_configured");assert.equal(result.data.views,undefined);assert.equal(result.data.earnings,undefined);sql.close();
+});
+test("preview and marked production QA visits do not transmit traffic",()=>{
+ const vm=require("node:vm"),code=fs.readFileSync(path.join(__dirname,"../site/assets/js/traffic.js"),"utf8");
+ for(const [hostname,search] of [["renewal.fifagosu.pages.dev",""],["fifagosu.com","?fg-test=1"]]){
+  const sandbox={location:{protocol:"https:",hostname,search},window:{sessionStorage:{setItem(){},getItem(){return null}}},URLSearchParams,fetch(){assert.fail("QA traffic transmitted")}};
+  vm.runInNewContext(code,sandbox);
+ }
 });

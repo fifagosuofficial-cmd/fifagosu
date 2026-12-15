@@ -1175,7 +1175,14 @@ function dChangeView(a){
  return '<div class="d-change-top"><label>변경 이력 <select data-change-index>'+ev.map((x,j)=>'<option value="'+j+'"'+(j===i?' selected':'')+'>'+esc(new Date(x.date).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}))+' · '+x.changes.length+'개 변경</option>').join('')+'</select></label><div class="d-change-options">'+[10,20,30].map(k=>'<button type="button" data-change-limit="'+k+'" aria-pressed="'+(k===dChangeLimit)+'">'+k+'경기</button>').join('')+'</div></div><div class="d-change-head"><b>'+esc(date)+' · '+(e.changes.length===1?esc(e.changes[0].type):'동시 스쿼드 변경')+'</b><small>전후 각 '+n+'경기'+(n<dChangeLimit?' · 표본 부족':'')+'</small></div><div class="d-change-list">'+q.changes.map(x=>'<div class="d-change-pair"><span>'+esc(label(x.old))+'</span><span aria-hidden="true">→</span><span>'+esc(label(x.next))+'</span></div>').join('')+'</div>'+table([row('승률',q.before.wr,q.after.wr,'%'),row('경기당 득점',q.before.gf,q.after.gf),row('경기당 실점',q.before.ga,q.after.ga,'',true),row('팀 평균 평점',q.before.rating,q.after.rating),row('패스 성공률',q.before.pass,q.after.pass,'%'),row('태클 성공률',q.before.tackle,q.after.tackle,'%')].join(''))+(q.changes.length===1&&q.changes[0].before&&q.changes[0].after?'<h3 class="d-change-sub">변경 선수 기록</h3>'+table([['평균 평점','rating',''],['경기당 득점','goal',''],['경기당 도움','assist',''],['패스 성공률','pass','%'],['볼 경합 성공률','duel','%'],['태클 성공률','tackle','%']].map(([name,k,u])=>row(name,q.changes[0].before[k],q.changes[0].after[k],u)).join('')):'')+(n<10?'<p class="note">표본이 적어 해석에 주의하세요.</p>':'');
 }
 function dRenderTabs(){const list=DTABS[dMode];if(!list.some(t=>t[0]===dTab))dTab=list[0][0];$('dTabs').innerHTML=list.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${k===dTab}">${l}</button>`).join('')}
-function dRenderPanel(){$('dPanel').innerHTML={changes:dChangeView,stats:dStatsView,pstats:dPStatsView,time:timeChart,shot:shotMap,player:dPlayerTable,growth:dGrowthView,ranker:dRankerView,form:dFormView,line:dLineView}[dTab](dCur.a);$('dTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===dTab))}
+function dRenderPanel(){
+  const panel=$('dPanel');
+  const selectedMode=dTab==='pstats'?panel.querySelector('.dps-mode:checked')?.id:null;
+  panel.innerHTML={changes:dChangeView,stats:dStatsView,pstats:dPStatsView,time:timeChart,shot:shotMap,player:dPlayerTable,growth:dGrowthView,ranker:dRankerView,form:dFormView,line:dLineView}[dTab](dCur.a);
+  const mode=selectedMode&&$(selectedMode);
+  if(mode)mode.checked=true;
+  $('dTabs').querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===dTab));
+}
 function dRenderMatches(d,a){
   $('dAllN').textContent=`${d.matches.length}경기`;
   const md=s=>{const t=new Date(s);return `${t.getMonth()+1}/${t.getDate()} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`};

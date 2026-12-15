@@ -177,6 +177,8 @@ def test_diag_market_compact_trends_and_actual_periods(tmp_path):
                   ["2026-11-22", 120], ["2026-11-23", 150]],
             "5": [["2026-11-22", 1000], ["2026-11-23", 1000]],
             "8": [["2026-11-23", 8000]],
+            "11": [["2026-11-16", 10000], ["2026-11-22", 12000], ["2026-11-23", 15000]],
+            "13": [["2026-11-16", 30000], ["2026-11-22", 22000], ["2026-11-23", 18000]],
         },
         # 최신 전체 스냅샷의 가격이 없으면 과거 가격을 현재가로 재사용하지 않아요.
         "100000201": {"1": [["2026-11-22", 999]]},
@@ -186,13 +188,18 @@ def test_diag_market_compact_trends_and_actual_periods(tmp_path):
                       "diag_market_date": "2026-11-23"}
     manifest = json.loads((d / "diag" / "market.json").read_text("utf-8"))
     assert manifest["requestedDays"] == [1, 7, 30]
-    assert manifest["grades"] == [1, 5, 8]
+    assert manifest["grades"] == list(range(1, 14))
     assert manifest["historyFrom"] == "2026-10-20" and manifest["historyTo"] == "2026-11-23"
-    cards = json.loads((d / "diag" / "market-1.json").read_text("utf-8"))["cards"]
-    one, five, eight = cards["100000001"]
-    assert one == [150, 25.0, 36.4, 50.0, 1, 7, 34]
-    assert five == [1000, 0.0, None, None, 1, None, None]
-    assert eight == [8000, None, None, None, None, None, None]
+    shard = json.loads((d / "diag" / "market-1.json").read_text("utf-8"))
+    assert shard["grades"] == manifest["grades"]
+    cards = shard["cards"]
+    rows = dict(zip(shard["grades"], cards["100000001"]))
+    assert rows[1] == [150, 25.0, 36.4, 50.0, 1, 7, 34]
+    assert rows[5] == [1000, 0.0, None, None, 1, None, None]
+    assert rows[8] == [8000, None, None, None, None, None, None]
+    assert rows[10] is None
+    assert rows[11] == [15000, 25.0, 50.0, None, 1, 7, None]
+    assert rows[13] == [18000, -18.2, -40.0, None, 1, 7, None]
     assert "100000201" not in cards
 
 

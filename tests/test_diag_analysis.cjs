@@ -4,7 +4,7 @@ const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
 const src=fs.readFileSync(path.join(__dirname,'../site/assets/js/app.js'),'utf8');
 const ctx={sname:id=>({877:'UC',878:'DC'}[id]||'?'),LINE:()=> '수비',RK_ATT:[],RK_DEF:[['tackle','태클'],['block','블락']]};
 vm.createContext(ctx);
-for(const [a,b] of [['function dRankerCompare(','async function dLoadRanker('],['function dLatestLineup(','function analyze('],['function dAssessPlayer(','function dRatePlayers('],['function dExactPrice(','function dPriceText('],['function dInferTeamcolor(','async function dLoadTeamcolors(']]){
+for(const [a,b] of [['function dRankerCompare(','async function dLoadRanker('],['function dLatestLineup(','function analyze('],['function dAssessPlayer(','function dRatePlayers('],['function dExactPrice(','function dPriceText('],['function dMarketRow(','async function dMarket('],['function dInferTeamcolor(','async function dLoadTeamcolors(']]){
   const i=src.indexOf(a),j=src.indexOf(b,i);assert.ok(i>=0&&j>i);vm.runInContext(src.slice(i,j),ctx);
 }
 const p={apps:10,t:{tackle:3,block:2},spId:1,pos:'LB',avg:6.2,wr:.4,r:Array(10).fill(6.2),rtRef:{avg:6.5,n:100},rk:{tackle:1,block:1},rkLow:{tackle:{lb:'태클',mine:.3,avg:1},block:{lb:'블락',mine:.2,avg:1}}};
@@ -275,4 +275,19 @@ test('coach advice is conversational, only actual streaks appear, and no report 
  assert.doesNotMatch(scope.dAdvice({...base,weak:[{score:.1,unit:'태클 성공률'}]}),/태클이 잘/);
  const render=src.slice(src.indexOf('function dRenderTip('),src.indexOf('/* ---------- 상위 랭커 비교'));
  assert.doesNotMatch(render,/<small>최근/);
+});
+
+test('market trends resolve high grades exactly and support old representative-grade shards',()=>{
+  const grades=Array.from({length:13},(_,index)=>index+1);
+  const rows=grades.map(()=>null);
+  rows[10]=[150,25,50,null,1,7,null];
+  rows[12]=[180,-18.2,-40,null,1,7,null];
+  const shard={date:'2026-12-15',grades,cards:{100000001:rows}};
+  assert.equal(ctx.dMarketRow(shard,100000001,11).p1,25);
+  assert.equal(ctx.dMarketRow(shard,100000001,13).p7,-40);
+  assert.equal(ctx.dMarketRow(shard,100000001,12),null);
+  assert.equal(ctx.dMarketRow(shard,100000002,11),null);
+  const legacy={cards:{100000001:[null,[500,0,2,null,1,7,null],null]}};
+  assert.equal(ctx.dMarketRow(legacy,100000001,5).p1,0);
+  assert.equal(ctx.dMarketRow(legacy,100000001,11),null);
 });

@@ -770,11 +770,24 @@ function dOpponentTeamcolors(){
   if(!OPP_TC_P)OPP_TC_P=fetch(`${DATA_BASE}/diag/opponent-teamcolors.json`).then(r=>{if(!r.ok)throw new Error('opponent teamcolors unavailable');return r.json()}).then(j=>{if(!j||!Array.isArray(j.names)||!j.cards)throw new Error('invalid opponent teamcolors');return j}).catch(e=>{OPP_TC_P=null;throw e});
   return OPP_TC_P
 }
+function dMarketRow(data,spid,grade){
+  const grades=data?.grades??[1,5,8]; // Previous deployments did not include grade metadata.
+  const index=grades.indexOf(Number(grade));
+  const row=index<0?null:data?.cards?.[spid]?.[index];
+  if(!row)return null;
+  const [price,p1,p7,p30,...days]=row;
+  return {price,p1,p7,p30,days,date:data.date};
+}
 async function dMarket(spid,grade){
-  if(!LIVE)return null;const sh=spid%SHARDS;
-  if(!DIAG_MARKET[sh])DIAG_MARKET[sh]=fetch(`${DATA_BASE}/diag/market-${sh}.json`).then(r=>r.ok?r.json():null).catch(()=>null);
-  const j=await DIAG_MARKET[sh],rows=j&&j.cards&&j.cards[String(spid)],gi=grade===1?0:grade===5?1:grade===8?2:-1;
-  if(!rows||gi<0)return null;const r=rows[gi];return r?{price:r[0],p1:r[1],p7:r[2],p30:r[3],days:[r[4],r[5],r[6]],date:j.date}:null
+  if(!LIVE)return null;
+  const shard=spid%SHARDS;
+  if(!DIAG_MARKET[shard]){
+    DIAG_MARKET[shard]=fetch(`${DATA_BASE}/diag/market-${shard}.json`).then(r=>{
+      if(!r.ok)throw Error('diagnosis market unavailable');
+      return r.json();
+    }).catch(()=>{delete DIAG_MARKET[shard];return null});
+  }
+  return dMarketRow(await DIAG_MARKET[shard],spid,grade);
 }
 const dLineGroup=p=>LINE(p)==='GK'?'GK':LINE(p);
 /* 보강 판단: 비교 가능한 실제 표본만 반영. 점수/컷은 서비스 자체 기준이며 승률 예측이 아님. */
@@ -928,7 +941,12 @@ async function dEnrich(a,seq){
   await Promise.all(targets.map(async x=>{const R=await recoFor(x,{}).catch(()=>null);if(seq!==diagSeq||!R||!R.list||!R.list[0])return;const c=R.list[0];x.reco={id:c.id,name:c.name,price:c.price,grade:c.grade,need:x.price>0?Math.max(0,c.price-x.price):null}}));
   if(seq!==diagSeq)return;a.enriched=true;dSaveVisit(dCur.d,a);dRenderReport(dCur.d,a);if(['pstats','growth','ranker'].includes(dTab))dRenderPanel()
 }
-const dPct=(v,days)=>v==null?'<span class="muted">조회 불가</span>':`<span class="${v>0?'up':v<0?'dn':''}"${days?` title="실제 ${days}일 전 전체 스냅샷과 비교"`:''}>${v>0?'+':''}${v.toFixed(1)}%${days?`<small> · ${days}일</small>`:''}</span>`;
+function dPct(value,days,requested,ready){
+  if(!Number.isFinite(value))return `<span class="muted">${ready?'이력 부족':'불러오는 중'}</span>`;
+  const sign=value>0?'+':'';
+  const trend=value>0?'up':value<0?'dn':'';
+  return `<span class="${trend}" title="실제 ${days}일 전 수집가와 비교">${sign}${value.toFixed(1)}%${days!==requested?`<small> · ${days}일 전</small>`:''}</span>`;
+}
 let dImageData=null;const dShareLogo=new Image();dShareLogo.onload=()=>{if(dImageData)dDrawImage()};dShareLogo.src="/site/brand/logo-v2-dark.svg";
 async function dOpenImage(d,a){if(!window.FGDiagTools)return;window.FGUsage?.("diag_image");const box=$('dImageDialog'),entry={d,a};dImageData=entry;$('dImageNick').checked=false;const status=$('dImageStatus'),save=$('dImageDownload'),share=$('dImageShare');save.disabled=share.disabled=true;status.textContent='분석 결과표를 만드는 중…';$('dImageCanvas').hidden=true;if(!box.open)box.showModal();if(window.FGMascot)await FGMascot.ready;if(dImageData!==entry||!box.open)return;dDrawImage();$('dImageCanvas').hidden=false;save.disabled=share.disabled=false;status.textContent=''}
 function dHealthRanker(a){
@@ -1077,7 +1095,7 @@ function dPStatsMobile(records,columns){
     ['종합 평가',[[1,'출전'],[2,'승률'],[3,'평점'],[20,'종합 점수'],[21,'판정']]],
     ['공격',[[4,'골'],[5,'도움'],[6,'슛(유효)'],[7,'패스%'],[8,'드리블%']]],
     ['수비',[[9,'볼 경합'],[10,'공중볼'],[11,'태클'],[12,'차단'],[13,'블락']]],
-    ['시세',[[14,'현재 시세'],[15,'24시간'],[16,'7일']]],
+    ['시세',[[14,'현재 시세'],[15,'전일'],[16,'7일']]],
     ['교체 후보',[[19,'순위'],[17,'골/경기'],[18,'도움/경기'],[22,'교체 후보'],[23,'필요 BP']]]
   ];
   const tabs=groups.map(([label],i)=>'<input class="dps-mode" type="radio" name="dps-mode" id="dps-mode-'+i+'"'+(i===0?' checked':'')+'><label for="dps-mode-'+i+'">'+label+'</label>').join('');
@@ -1092,7 +1110,7 @@ function dPStatsView(a){
   const wrc=v=>v>=0.6?'wr-hi':v<0.4?'wr-lo':'';
   const rkNote=!LIVE?'':a.rkN==null?' 상위 랭커 비교 데이터를 불러오는 중이에요…':a.rkN?` <span class="rk-ic">!</span> 빨간 느낌표는 동일 선수·포지션의 상위 랭커(TOP 10,000) 비교에서 경기당 횟수가 평균의 70% 미만이거나, 패스·드리블 성공률이 10%p 이상 낮고 랭커 성공률의 85% 미만인 기록이에요. 성공률 비교 표본이 없으면 경고하지 않아요. 공격수·미드필더는 공격 지표, 수비수·미드필더는 수비 지표를 비교해요.`:' 이 스쿼드 선수들은 상위 랭커 비교 데이터가 없어요.';
   let rows=dRecentRows(a.players,a.recentLineup,dFilter.recent).filter(x=>(!dFilter.pos||dLineGroup(x.pos)===dFilter.pos)&&x.apps>=dFilter.apps&&(!dFilter.action||x.action===dFilter.action));const sorts={apps:(x,y)=>y.apps-x.apps,rating:(x,y)=>y.avg-x.avg,win:(x,y)=>y.wr-x.wr,eval:(x,y)=>(y.eval??-1)-(x.eval??-1),price:(x,y)=>(y.price||0)-(x.price||0),pitch:dComparePosition};rows.sort(sorts[dFilter.sort]||sorts.pitch);
-  const columns=["선수","출전","승률","평점","골","도움","슈팅(유효)","패스 성공률","드리블 성공률","볼 경합 성공률","공중볼 성공률","태클","가로채기","블락","현재 시세","24시간","7일","경기당 골","경기당 도움","포지션 순위","종합 점수","판정","교체 후보","필요 BP"], records=rows.map(x=>{const t=st(x);return {mobileCells:{9:dDuelCell(t.ballPossesionSuccess,t.ballPossesionTry,true),10:dDuelCell(t.aerialSuccess,t.aerialTry,true)},state:`${dReinforce(x)?'low':x.action==='개선 필요'?'improve':x.low?'low':['핵심 선수','기용 추천'].includes(x.action)?'hi':''}`,mobileName:`<span class="dps-player-meta"><span class="pos">${esc(x.pos)}</span>${sch(x.seasonId)}${a.dm||x.grade>1?gch(x.grade):""}${recoFlag(x)}</span><span class="dps-player-name" title="${esc(x.name)}">${esc(x.name)}</span>`,cells:[`<span class="pos">${x.pos}</span>${sch(x.seasonId)}${esc(x.name)}${recoFlag(x)}${a.dm||x.grade>1?`${gch(x.grade)}`:''}`,
+  const columns=["선수","출전","승률","평점","골","도움","슈팅(유효)","패스 성공률","드리블 성공률","볼 경합 성공률","공중볼 성공률","태클","가로채기","블락","현재 시세","전일","7일","경기당 골","경기당 도움","포지션 순위","종합 점수","판정","교체 후보","필요 BP"], records=rows.map(x=>{const t=st(x);return {mobileCells:{9:dDuelCell(t.ballPossesionSuccess,t.ballPossesionTry,true),10:dDuelCell(t.aerialSuccess,t.aerialTry,true)},state:`${dReinforce(x)?'low':x.action==='개선 필요'?'improve':x.low?'low':['핵심 선수','기용 추천'].includes(x.action)?'hi':''}`,mobileName:`<span class="dps-player-meta"><span class="pos">${esc(x.pos)}</span>${sch(x.seasonId)}${a.dm||x.grade>1?gch(x.grade):""}${recoFlag(x)}</span><span class="dps-player-name" title="${esc(x.name)}">${esc(x.name)}</span>`,cells:[`<span class="pos">${x.pos}</span>${sch(x.seasonId)}${esc(x.name)}${recoFlag(x)}${a.dm||x.grade>1?`${gch(x.grade)}`:''}`,
     `${x.apps}`,
     `<span class="${wrc(x.wr)}">${Math.round(x.wr*100)}%</span><span class="why">${x.w}승</span>`,
     `${rtCell(x)}`,
@@ -1107,8 +1125,8 @@ function dPStatsView(a){
     `${t.intercept}`,
     `${rkCell(x,'block',t.block)}`,
     `${dPriceText(x)}`,
-    `${x.market?dPct(x.market.p1,x.market.days[0]):'<span class="muted">조회 불가</span>'}`,
-    `${x.market?dPct(x.market.p7,x.market.days[1]):'<span class="muted">조회 불가</span>'}`,
+    `${dPct(x.market?.p1,x.market?.days[0],1,a.enriched)}`,
+    `${dPct(x.market?.p7,x.market?.days[1],7,a.enriched)}`,
     `${(x.g/x.apps).toFixed(2)}`,
     `${(x.a/x.apps).toFixed(2)}`,
     `${x.posRank||'-'}`,

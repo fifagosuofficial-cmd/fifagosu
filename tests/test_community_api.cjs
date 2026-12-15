@@ -594,3 +594,12 @@ test("preview and marked production QA visits do not transmit traffic",()=>{
   vm.runInNewContext(code,sandbox);
  }
 });
+
+
+test("advertising analysis requires admin and exposes no invented figures before setup",async()=>{
+ const {env,sql}=fixture();
+ assert.equal((await callFixture(env,"admin/adsense?range=analysis")).status,401);
+ assert.equal((await callFixture(env,"admin/adsense?range=analysis",null,"b")).status,403);
+ const result=await callFixture(env,"admin/adsense?range=analysis",null,"a");
+ assert.equal(result.status,200);assert.equal(result.data.status,"not_configured");assert.equal(result.data.days,undefined);assert.equal(result.data.month,undefined);sql.close();
+});

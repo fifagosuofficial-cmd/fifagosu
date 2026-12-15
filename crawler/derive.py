@@ -215,7 +215,7 @@ def step_history(data, date):
 # ---------------------------------------------------------------- 시장 요약 (홈 '오늘의 시장 브리핑')
 
 MARKET_GRADES = list(range(1, 14))    # 시장 이력·급등락은 전체 강화 단계
-DIAG_MARKET_GRADES = [1, 5, 8]       # 전적 진단의 기존 압축 스키마는 유지
+DIAG_MARKET_GRADES = MARKET_GRADES  # 전적 진단에서도 1~13강을 같은 강화끼리 비교
 MARKET_TOP = 10
 NEW_KEEP_DAYS = 14
 MARKET_RANKER_CAP = 100              # 챔피언스 이상 공식경기 사용량 상위 카드만 가격 그래프 조회
@@ -330,6 +330,8 @@ def step_diag_market(data, date):
 
     total = 0
     written = set()
+    # 날짜는 모든 카드에 반복되므로 스냅샷별 비교 간격을 한 번만 계산해요.
+    age_by_date = {day: (as_of_date - dt.date.fromisoformat(day)).days for day in dates}
     for shard_no in range(SHARDS):
         source = load(data / "market" / "all_card_history" / f"{shard_no}.json", {})
         cards = {}
@@ -342,35 +344,29 @@ def step_diag_market(data, date):
                     if not isinstance(point, list) or len(point) < 2 or not point[0] or point[1] is None:
                         continue
                     try:
-                        day = dt.date.fromisoformat(point[0])
+                        age = age_by_date.get(point[0])
                         value = int(point[1])
-                    except (TypeError, ValueError):
+                    except (TypeError, ValueError, OverflowError):
                         continue
-                    if value > 0 and day <= as_of_date:
-                        prices[day] = value
-                current = prices.get(as_of_date)
+                    if value > 0 and age is not None:
+                        prices[age] = value
+                current = prices.get(0)
                 if not current:
                     grade_out.append(None)
                     continue
                 changes, actual_days = [], []
-                price_dates = sorted(prices)
+                price_ages = sorted(prices)
                 for requested in DIAG_TREND_DAYS:
-                    target = as_of_date - dt.timedelta(days=requested)
-                    prior = [day for day in price_dates if day <= target]
-                    if not prior:
-                        changes.append(None)
-                        actual_days.append(None)
-                        continue
-                    start = prior[-1]
-                    previous = prices[start]
+                    age = next((age for age in price_ages if age >= requested), None)
+                    previous = prices.get(age)
                     changes.append(round((current - previous) / previous * 100, 1) if previous else None)
-                    actual_days.append((as_of_date - start).days)
+                    actual_days.append(age)
                 grade_out.append([current, *changes, *actual_days])
                 has_row = True
             if has_row:
                 cards[str(card_id)] = grade_out
         if cards:
-            save(out_dir / f"market-{shard_no}.json", {"date": as_of, "cards": cards})
+            save(out_dir / f"market-{shard_no}.json", {"date": as_of, "grades": DIAG_MARKET_GRADES, "cards": cards})
             written.add(shard_no)
             total += len(cards)
 
@@ -382,7 +378,7 @@ def step_diag_market(data, date):
             except ValueError:
                 continue
             if shard_no not in written:
-                save(path, {"date": as_of, "cards": {}})
+                save(path, {"date": as_of, "grades": DIAG_MARKET_GRADES, "cards": {}})
 
     manifest = {
         "date": as_of,

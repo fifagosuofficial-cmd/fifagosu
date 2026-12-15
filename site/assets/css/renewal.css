@@ -2389,3 +2389,24 @@ html[data-theme="light"] #homeNewCards .mk-chips button em.hn-line { color: #101
 #homeNewCards .mk-chips button em.hn-line .hn-feet { gap: 2px; margin-left: 6px; }
 #homeNewCards .mk-chips button em.hn-line .hn-foot { width: 14px; height: 23px; }
 #homeNewCards .mk-chips button em.hn-line .hn-foot text { font-size: 13px; font-weight: 800; }
+
+/* One desktop content width for the main navigation pages. */
+@media (min-width: 761px) {
+  html body > .wrap.fg-page-shell,
+  html body[data-view="home"] > .wrap.fg-page-shell[data-ad-layout],
+  html body[data-view="market"] > .wrap.fg-page-shell {
+    --fg-content-width: 1200px;
+    width: min(calc(100% - 32px), var(--fg-content-width));
+    max-width: var(--fg-content-width);
+    margin-inline: auto;
+    padding-inline: 0;
+    box-sizing: border-box;
+  }
+  html body > .wrap.fg-page-shell > main,
+  html body > .wrap.fg-page-shell > main.fg-community[data-screen="mypage"] {
+    width: 100%;
+    max-width: 100% !important;
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+}

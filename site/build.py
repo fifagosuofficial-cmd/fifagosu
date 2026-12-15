@@ -115,14 +115,16 @@ def valid_press_url(value):
 
 
 def load_news(data_dir, today):
-    """data/news/feed.json·events.json → 템플릿용 값. 파일이 없으면 None(예전 홈 그대로)."""
-    feed = _load(data_dir / "news" / "feed.json")
-    if not feed or not feed.get("items"):
+    """Read the general news and dedicated update feeds for page rendering."""
+    feed = _load(data_dir / "news" / "feed.json") or {}
+    patch = _load(data_dir / "news" / "patch.json") or {"updated": "", "items": []}
+    feed_items = feed.get("items") or []
+    if not feed_items and not patch.get("items"):
         return None
     ev = (_load(data_dir / "news" / "events.json") or {}).get("items", [])
-    items = [x for x in clean_news_items(feed["items"]) if x["cat"] not in PRESS or valid_press_url(x.get("url"))]
-    if items != feed["items"]:
-        print(f"news cleanup: {len(feed['items'])} -> {len(items)}")
+    items = [x for x in clean_news_items(feed_items) if x["cat"] not in PRESS or valid_press_url(x.get("url"))]
+    if items != feed_items:
+        print(f"news cleanup: {len(feed_items)} -> {len(items)}")
         feed["items"] = items
         feed_path = data_dir / "news" / "feed.json"
         tmp = feed_path.with_suffix(".tmp")
@@ -131,7 +133,6 @@ def load_news(data_dir, today):
     official = [x for x in items if x["cat"] in OFFICIAL and x["cat"] != "update"]
     updates = [x for x in items if x["cat"] == "update"]
     press = [x for x in items if x["cat"] in PRESS]
-    patch = _load(data_dir / "news" / "patch.json") or {"updated": "", "items": []}
     check = next((x for x in official if x["cat"] == "check"), None)
     if check:
         t = check["title"]
@@ -151,8 +152,23 @@ def load_news(data_dir, today):
     events.sort(key=lambda e: e["end"])
     timeline = sorted(official + updates[:1], key=lambda x: x.get("date") or "", reverse=True)
     world = [x for x in press if x["cat"] == "world"]
-    patches = sorted([x for x in items if x["cat"] == "update" or (x["cat"] in ("notice", "check") and PATCH_RE.search(x["title"]))],
-                     key=lambda x: x.get("date") or "", reverse=True)
+    # Older updates can roll out of the general news feed but remain in patch.json.
+    patch_by_url = {x["url"]: x for x in items
+                    if x["cat"] == "update" or (x["cat"] in ("notice", "check") and PATCH_RE.search(x["title"]))}
+    for row in patch.get("items") or []:
+        url = row.get("url")
+        if not valid_press_url(url):
+            continue
+        host = urlsplit(url).hostname or ""
+        if host != "fconline.nexon.com" and not host.endswith(".fconline.nexon.com"):
+            continue
+        previous = patch_by_url.get(url, {})
+        patch_by_url[url] = {
+            **previous, "cat": "update", "label": "업데이트", "source": "FC온라인 공식",
+            "title": row["title"], "url": url, "date": row["date"],
+            "summary": row.get("summary") or previous.get("summary", []),
+        }
+    patches = sorted(patch_by_url.values(), key=lambda x: x.get("date") or "", reverse=True)
     return {"updated": feed.get("updated", ""), "official": timeline[:8], "press": press[:7], "world": world[:8], "patches": patches, "events": events, "patch": patch,
             "check": check, "upd": updates[0] if updates else None,
             "all_official": sorted(official + updates, key=lambda x: x.get("date") or "", reverse=True)[:150],

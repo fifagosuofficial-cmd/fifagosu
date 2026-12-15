@@ -105,7 +105,8 @@ header.top>.row{max-width:1240px!important;min-height:82px;padding:12px 16px;ali
   <nav class="menu" aria-label="메뉴">
     <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if active is defined and active in ('news','press','patch','events') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">소식<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
       <a href="/press/"{% if active is defined and active=='press' %} aria-current="page"{% endif %}><b>축구 소식</b><small>해외·국내 축구 뉴스</small></a>
-      <a href="/news/"{% if active is defined and active in ('news','patch') %} aria-current="page"{% endif %}><b>FC온라인 공지·패치</b><small>넥슨 공지와 업데이트 내용</small></a>
+      <a href="/news/"{% if active is defined and active=='news' %} aria-current="page"{% endif %}><b>FC온라인 공지</b><small>넥슨 공지와 점검 안내</small></a>
+      <a href="/patch/"{% if active is defined and active=='patch' %} aria-current="page"{% endif %}><b>패치노트</b><small>업데이트·밸런스 변경 내역</small></a>
       <a href="/events/"{% if active is defined and active=='events' %} aria-current="page"{% endif %}><b>이벤트 캘린더</b><small>진행 중 이벤트와 마감일</small></a>
     </div></div>
     <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view in ('market','trade','cards','sim') or (active is defined and active=='sim') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">시세<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">

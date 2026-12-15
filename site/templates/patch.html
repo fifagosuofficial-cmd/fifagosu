@@ -17,12 +17,12 @@
       <details{% if loop.first %} open{% endif %}>
         <summary>
           <time datetime="{{ x.date }}"><b>{{ x.date[8:10]|int }}</b><small>{{ x.date[5:7]|int }}월</small></time>
-          <span class="pt-main"><span class="cl-badge cat-{{ x.cat }}">{{ x.label }}</span><span class="pt-title">{{ x.title }}</span></span>
+          <span class="pt-main"><span class="cl-badge cat-{{ x.cat }}">{{ x.label }}</span><span class="pt-title">{{ x.title|e }}</span></span>
         </summary>
         <div class="pt-body">
-          {% if x.summary %}<ul>{% for l in x.summary %}<li>{{ l }}</li>{% endfor %}</ul>
+          {% if x.summary %}<ul>{% for l in x.summary %}<li>{{ l|e }}</li>{% endfor %}</ul>
           {% else %}<p class="cl-empty">요약할 본문이 없는 공지예요(이미지·이벤트 페이지). 원문에서 확인해 주세요.</p>{% endif %}
-          <p class="cl-src">출처: {{ x.source }} · <a href="{{ root }}news/{{ x.id }}">게시글로 보기</a> · <a href="{{ x.url }}" target="_blank" rel="noopener nofollow">원문 보기 ↗</a></p>
+          <p class="cl-src">출처: {{ x.source|e }}{% if x.id is defined %} · <a href="{{ root }}news/{{ x.id|e }}">게시글로 보기</a>{% endif %} · <a href="{{ x.url|e }}" target="_blank" rel="noopener nofollow">원문 보기 ↗</a></p>
         </div>
       </details>
     </li>

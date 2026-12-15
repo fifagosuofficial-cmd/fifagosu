@@ -79,6 +79,42 @@ const trafficV2DDL="CREATE TABLE IF NOT EXISTS traffic_events_v2(day INTEGER NOT
 const trafficFeatures=new Set(["diag_official","diag_manager","diag_pstats","diag_ranker","diag_stats","diag_growth","diag_changes","diag_time","diag_shot","diag_form","diag_line","diag_image","diag_download","diag_share","card_search","card_detail","card_price","card_feat","card_club","card_stat","card_pos","card_grade","card_favorite","card_review","new_card","market_card","squad_generate","squad_mode","squad_save","squad_image","squad_share","squad_picker","boost_budget","boost_lookup","boost_mode","boost_step","enhance_sim","enhance_auto","pack_open","cash_calc","board_read","board_search","board_write","board_comment","news_click","mini_penalty","mini_lifting","mini_player","mini_price"]);
 const trafficReady=new WeakMap();
 async function ensureTraffic(db){if(!trafficReady.has(db)){const job=(async()=>{const row=await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='traffic_events'").first();if(!row)await db.prepare(trafficDDL).run();await db.prepare(trafficV2DDL).run()})().catch(e=>{trafficReady.delete(db);throw e});trafficReady.set(db,job)}await trafficReady.get(db)}
+
+const adsenseReportCache=new Map();
+async function adsenseSummary(env,u){
+ const account=String(env.ADSENSE_ACCOUNT_ID||"").replace(/^accounts\//,"");
+ if(!/^pub-\d+$/.test(account)||!env.ADSENSE_CLIENT_ID||!env.ADSENSE_CLIENT_SECRET||!env.ADSENSE_REFRESH_TOKEN)return {status:"not_configured"};
+ const range=u.searchParams.get("range")==="30"?30:u.searchParams.get("range")==="7"?7:1;
+ const key=account+":"+range,old=adsenseReportCache.get(key);
+ if(old&&Date.now()-old.at<300000)return old.data;
+ try{
+  const tokenRes=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.ADSENSE_CLIENT_ID,client_secret:env.ADSENSE_CLIENT_SECRET,refresh_token:env.ADSENSE_REFRESH_TOKEN,grant_type:"refresh_token"}),signal:AbortSignal.timeout(8000)});
+  if(!tokenRes.ok)return {status:"unavailable"};
+  const token=(await tokenRes.json()).access_token;if(!token)return {status:"unavailable"};
+  const metrics=["PAGE_VIEWS","ESTIMATED_EARNINGS"];
+  async function report(start,end){
+   const p=new URLSearchParams({dateRange:start?"CUSTOM":"TODAY",reportingTimeZone:"ACCOUNT_TIME_ZONE",currencyCode:"KRW"});
+   for(const m of metrics)p.append("metrics",m);
+   p.append("filters","DOMAIN_CODE==fifagosu.com,DOMAIN_CODE==www.fifagosu.com");
+   if(start)for(const [prefix,d] of [["startDate",start],["endDate",end]])for(const k of ["year","month","day"])p.set(prefix+"."+k,String(d[k]));
+   const res=await fetch("https://adsense.googleapis.com/v2/accounts/"+encodeURIComponent(account)+"/reports:generate?"+p,{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(8000)});
+   if(!res.ok)throw Error("report unavailable");return await res.json();
+  }
+  let r=await report();
+  if(range>1){
+   const end=r.endDate;if(!end?.year||!end.month||!end.day)throw Error("missing report dates");
+   const date=new Date(Date.UTC(end.year,end.month-1,end.day-range+1));
+   r=await report({year:date.getUTCFullYear(),month:date.getUTCMonth()+1,day:date.getUTCDate()},end);
+  }
+  const metric=m=>{const i=r.headers?.findIndex(h=>h.name===m)??-1;if(i<0)throw Error("missing metric");const raw=r.totals?.cells?.[i]?.value??(String(r.totalMatchedRows)==="0"?"0":null);if(raw===null||raw===""||!Number.isFinite(Number(raw)))throw Error("missing value");return Number(raw)};
+  const views=metric("PAGE_VIEWS"),earnings=metric("ESTIMATED_EARNINGS"),currency=r.headers?.find(h=>h.name==="ESTIMATED_EARNINGS")?.currencyCode;
+  if(currency!=="KRW"||views<0||!Number.isInteger(views))throw Error("invalid report");
+  const fmt=d=>d&&[d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-");
+  const data={status:"ok",views,earnings,rpm:views?earnings*1000/views:null,currency,start:fmt(r.startDate),end:fmt(r.endDate),updated:Date.now()};
+  adsenseReportCache.set(key,{at:Date.now(),data});return data;
+ }catch{return {status:"unavailable"}}
+}
+
 async function trafficSummary(db,u){
  await ensureTraffic(db);
  const t=now(),day=trafficDay(t),start=day-29,minute=Math.floor(t/60);
@@ -342,6 +378,7 @@ export async function onRequest({request,env,waitUntil}){
      }
    }
    if(p==="admin/traffic"){requireAdmin();return json(await trafficSummary(db,u))}
+    if(p==="admin/adsense"){requireAdmin();return json(await adsenseSummary(env,u))}
    if(p==="admin/ops"){requireAdmin();return json(await opsSummary(db,u,env))}
    if(p==="admin/workflows"){requireAdmin();return json(await workflowHealth())}
    if(p==="admin"){requireAdmin();await ensureBoard(db);await cleanup();

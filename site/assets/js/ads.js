@@ -5,7 +5,7 @@ const cfg=window.FG_AD_CONFIG||{},layout=document.querySelector('body>.wrap[data
 if(!layout)return;
 const slots=[...layout.querySelectorAll("[data-ad-slot]")],ids=cfg.slots&&typeof cfg.slots==="object"?cfg.slots:{};
 const client=String(cfg.adsense_client||"").trim(),valid=v=>/^\d+$/.test(String(v||""));
-const testVisit=()=>{try{const marked=new URLSearchParams(location.search||"").get("fg-test")==="1";if(marked)window.sessionStorage?.setItem("fg-test","1");return marked||window.sessionStorage?.getItem("fg-test")==="1"||window.navigator?.webdriver===true}catch{return false}};
+const testVisit=()=>{try{const marked=new URLSearchParams(location.search||"").get("fg-test")==="1";if(marked)window.sessionStorage?.setItem("fg-test","1");return marked||window.sessionStorage?.getItem("fg-test")==="1"||window.navigator?.webdriver===true||/bot|crawl|spider|headless|preview|curl|wget|ChatGPT-User|Claude-User|Claude-Web|Perplexity-User|OAI-Search|GoogleOther|Bytespider|CCBot/i.test(window.navigator?.userAgent||"")}catch{return false}};
 const enabled=["fifagosu.com","www.fifagosu.com"].includes(location.hostname)&&!testVisit()&&cfg.enabled===true&&cfg.provider==="adsense"&&/^ca-pub-\d{6,}$/.test(client);
 const preview=(!cfg.enabled||!Object.values(ids).some(valid))&&new URLSearchParams(location.search).get("ad-preview")==="1";
 const activeView=()=>document.body.dataset.view||"";

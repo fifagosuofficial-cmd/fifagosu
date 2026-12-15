@@ -4,15 +4,12 @@
 {% set P = bkind == 'press' %}
 {% set board = news.boards[bkind] if news else [] %}
 <main class="wrap newsp">
-  <nav class="fg-news-switch" aria-label="소식 종류"><a href="{{ root }}news/"{% if active=='news' %} aria-current="page"{% endif %}>공식 소식</a><a href="{{ root }}press/"{% if active=='press' %} aria-current="page"{% endif %}>축구 뉴스</a><a href="{{ root }}patch/"{% if active=='patch' %} aria-current="page"{% endif %}>패치노트</a></nav>
-  <div class="bd-head">
-    <div>
-      <h1 class="bd-h1">{{ '축구 뉴스' if P else '소식 게시판' }}</h1>
-    </div>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ '축구 뉴스' if P else '소식 게시판' }}</h1></div>
     <form class="bd-search" role="search" onsubmit="return false">
       <input type="search" id="bdQ" placeholder="{{ '제목·출처 검색 (예: 손흥민, EPL, K리그)' if P else '제목·내용 검색 (예: 점검, 강화, 이벤트)' }}" aria-label="{{ '뉴스' if P else '소식' }} 검색" autocomplete="off">
     </form>
-  </div>
+  </header>
+  <nav class="fg-news-switch" aria-label="소식 종류"><a href="{{ root }}news/"{% if active=='news' %} aria-current="page"{% endif %}>공식 소식</a><a href="{{ root }}press/"{% if active=='press' %} aria-current="page"{% endif %}>축구 뉴스</a><a href="{{ root }}patch/"{% if active=='patch' %} aria-current="page"{% endif %}>패치노트</a></nav>
   <aside class="slot" data-ad-slot="{{ 'press-1' if P else 'news-1' }}" aria-label="광고"></aside>
 {% if news %}
   <div class="h2-grid{% if P %} press-full{% endif %}">

@@ -115,8 +115,8 @@
 
 <!-- ================= 이적시장 TOP 100 ================= -->
 <main id="v-market" class="wrap market-page"{% if view!='market' %} hidden{% endif %}>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">이적시장 급등락 TOP 100</h1></div><a class="fg-page-title-link" href="/">홈 시세 동향 <span aria-hidden="true">↗</span></a></header>
 {% if market %}
-  <header class="market-page-head"><div><a href="/">← 홈 시세 동향</a><h1>이적시장 급등락 TOP 100</h1></div></header>
   <aside class="slot" data-ad-slot="market-1" aria-label="광고"></aside>
   <section class="market-dashboard" data-market-dashboard data-detail="true" data-limit="100" aria-label="이적시장 급등락 상세">
     <div class="mk-controls">
@@ -137,8 +137,9 @@
 
 <!-- ================= 전적 진단 ================= -->
 <main id="v-diag" class="wrap"{% if view!='diag' %} hidden{% endif %}>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">전적 진단</h1><p class="fg-page-title-note">최근 공식경기·감독모드 기록으로 내 스쿼드의 강점과 약점을 확인하세요.</p></div></header>
   <form class="ask" id="dForm" autocomplete="off" role="search" aria-labelledby="dSearchTitle">
-    <h1 id="dSearchTitle"><label for="dNick">구단주 검색</label></h1>
+    <label id="dSearchTitle" class="d-search-label" for="dNick">구단주 검색</label>
     <div class="d-search-row">
       <input id="dNick" placeholder="FC 온라인 구단주 닉네임 입력" enterkeyhint="search">
       <button class="go" type="submit">진단하기</button>
@@ -152,6 +153,27 @@
       <details id="dQuick" class="dquick-menu"><summary class="dquick-trigger" aria-label="즐겨찾기 및 구단 메뉴"><span class="dquick-star" aria-hidden="true">★</span><span>즐겨찾기</span><small id="dFavCount" hidden></small><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div class="dquick-popover"><div class="dquick-pop-head"><b>즐겨찾기</b><span>최대 10개</span></div><div id="dFavs" class="dquick-list"><span class="muted">즐겨찾기가 없어요.</span></div><div class="dquick-actions"><button type="button" class="ghost" id="dFav" disabled>☆ 즐겨찾기 추가</button><button type="button" class="ghost" id="dMine" disabled>내 구단 등록</button><button type="button" class="ghost" id="dShare" disabled>진단 공유</button></div><small id="dUpdated"></small></div></details>
     </div>
   </form>
+  <section class="d-overview" aria-labelledby="dOverviewTitle">
+    <h2 id="dOverviewTitle">진단 결과, 이렇게 활용하세요</h2>
+    <div class="d-overview-grid">
+      <article>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg>
+        <h3>선수별 기여도</h3>
+        <p>출전 승률과 평점, 공격·수비 기록을 비교해 주전으로 쓸 선수와 교체를 검토할 선수를 확인하세요.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 19h18M5 15l5-6 4 4 5-7"/><path d="M15 6h4v4"/></svg>
+        <h3>경기 흐름과 약점</h3>
+        <p>득실 시간대와 슈팅 위치를 보고, 실점이 잦은 구간의 수비 전술이나 교체 타이밍을 점검하세요.</p>
+      </article>
+      <article>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 19V9m7 10V5m7 14v-7M3 21h18"/></svg>
+        <h3>랭커 비교와 보강 후보</h3>
+        <p>비교할 기록이 있는 포지션의 랭커 지표와 교체 후보 시세를 보고, 예산에 맞는 보강 순서를 정하세요.</p>
+      </article>
+    </div>
+    <p class="d-overview-note">선수 평가는 피파고수의 경기 기록 기반 지표입니다. 최근 경기 표본을 참고해 게임에서 전술과 선수 구성을 조정해 보세요.</p>
+  </section>
   <div class="diag-intro">
     <div class="board" id="dBoard"></div>
     <section class="dtip" id="dTip" hidden aria-label="피파고수의 한마디"></section>
@@ -175,8 +197,8 @@
 
 <!-- ================= 카드 검색 ================= -->
 <main id="v-cards" class="wrap"{% if view!='cards' %} hidden{% endif %}>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">카드 검색</h1><p class="fg-page-title-note" id="cMeta"></p></div></header>
   <section>
-    <h2>카드 검색 <small id="cMeta"></small></h2>
     <div class="panel sheet">
       <input id="cq" type="search" placeholder="선수 이름 또는 시즌 (예: 손흥민, 26 TOTS, 앙리 ICON)" aria-label="카드 검색" autocomplete="off">
       <div class="grid"><label class="f">시즌<select id="cSeason"><option value="">전체 시즌</option></select></label><label class="f">정렬<select id="cSort"><option value="rel">관련도</option><option value="ovr">OVR 높은 순</option><option value="pdesc">1강 시세 높은 순</option><option value="pasc">1강 시세 낮은 순</option></select></label><label class="f" style="grid-auto-flow:column;align-items:center;justify-content:start;gap:8px;align-self:end"><input id="cTrade" type="checkbox" style="width:auto"> 거래 가능한 카드만</label></div>
@@ -190,12 +212,7 @@
 
 <!-- ================= 강화/현질 효율 (강화 효율 · 강화 · 팩 오픈 · 현질 효율) ================= -->
 <main id="v-sim" class="wrap newsp simp"{% if view!='sim' %} hidden{% endif %}>
-  <div class="sim-head">
-    <div>
-      <h1 class="bd-h1">{{ sim_title|default("강화·현질 효율") }}</h1>
-      <p class="sim-disclaim">시뮬레이션 추정값입니다. 참고만 해 주세요.</p>
-    </div>
-  </div>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ sim_title|default("강화·현질 효율") }}</h1><p class="fg-page-title-note sim-disclaim">시뮬레이션 결과는 확률과 시세를 바탕으로 한 추정치입니다.</p></div></header>
 
   <!-- 판매 조건: 모든 탭이 같이 써요 -->
   <div class="sim-fee-bar" role="group" aria-label="판매 조건">
@@ -337,12 +354,7 @@
 
 <!-- ================= 선수 거래소 ================= -->
 <main id="v-trade" class="wrap newsp trp"{% if view!='trade' %} hidden{% endif %}>
-  <div class="tr-head">
-    <div>
-      <h1 class="bd-h1">선수 거래소</h1>
-    </div>
-    <button type="button" class="go tr-write-btn" id="trWriteBtn">글쓰기</button>
-  </div>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">선수 거래소</h1></div><button type="button" class="go tr-write-btn" id="trWriteBtn">글쓰기</button></header>
 
   <!-- 글쓰기 -->
   <section class="tr-form sim-box" id="trForm" hidden aria-label="선수 거래소 글쓰기">
@@ -393,7 +405,7 @@
 
 <!-- ================= 게임 가이드 ================= -->
 <main id="v-guide" class="wrap"{% if view!='guide' %} hidden{% endif %}>
-  <div class="hero" style="padding-top:0"><h1 style="font-size:clamp(24px,5vw,32px)">FC온라인 <em>게임 가이드</em></h1></div>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">FC온라인 게임 가이드</h1></div></header>
   {% if guide_only %}<p class="sub" style="margin:0 0 8px"><a href="{{ root }}guide/">← 게임 가이드 전체 보기</a></p>{% endif %}<nav class="chips" aria-label="가이드 목차"><a class="chip" href="{{ root }}guide/official"{% if guide_only=='g-official' %} aria-current="page"{% endif %}>공식경기 등급</a><a class="chip" href="{{ root }}guide/manager"{% if guide_only=='g-manager' %} aria-current="page"{% endif %}>감독모드</a><a class="chip" href="{{ root }}guide/grade"{% if guide_only=='g-grade' %} aria-current="page"{% endif %}>강화</a><a class="chip" href="{{ root }}guide/tc"{% if guide_only=='g-tc' %} aria-current="page"{% endif %}>팀컬러</a><a class="chip" href="{{ root }}guide/season"{% if guide_only=='g-season' %} aria-current="page"{% endif %}>시즌·이미지</a><a class="chip" href="{{ root }}guide/market"{% if guide_only=='g-market' %} aria-current="page"{% endif %}>급여·이적시장</a></nav>
   <aside class="slot" data-ad-slot="guide-1" aria-label="광고"></aside>
 {% if not guide_only or guide_only=='g-official' %}

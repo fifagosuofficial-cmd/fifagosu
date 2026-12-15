@@ -2279,9 +2279,10 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
 }
 @media (min-width: 761px) and (prefers-reduced-motion: reduce) { .d-car-view, .d-car-track { transition: none; } }
 @media (max-width: 760px) { #v-home .home-events .ev-list li:nth-child(n+5) { display: none; } }
-/* Header edges line up with the page's content (JS measures the visible <main>); bigger logo + menu text */
+/* Keep desktop header alignment consistent on pages with and without a scrollbar. */
 @media (min-width: 761px) {
-  html body header.top { padding-left: var(--hdr-pl, max(16px, calc((100% - 1240px) / 2 + 16px))) !important; padding-right: var(--hdr-pr, max(16px, calc((100% - 1240px) / 2 + 16px))) !important; height: 80px; column-gap: 32px; }
+  html { scrollbar-gutter: stable; }
+  html body header.top { height: 80px; column-gap: 32px; }
   html body header.top > .row .logo img { width: 156px !important; }
   html body header.top #fg-drawer, html body header.top #fg-drawer nav.menu { height: 80px; }
   html body header.top #fg-drawer nav.menu { gap: 32px !important; }

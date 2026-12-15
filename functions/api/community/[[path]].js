@@ -460,7 +460,7 @@ export async function onRequest({request,env,waitUntil}){
    return json({ok:true});
  }
  if(p==="ops-event"){
-   if(admin||request.headers.get("Sec-GPC")==="1"||request.headers.get("DNT")==="1"||/bot|crawl|spider|headless|preview|curl|wget/i.test(request.headers.get("User-Agent")||""))return json({ok:true});
+   if(admin||request.headers.get("Sec-GPC")==="1"||request.headers.get("DNT")==="1"||/bot|crawl|spider|headless|preview|curl|wget|ChatGPT-User|Claude-User|Claude-Web|Perplexity-User|OAI-Search|GoogleOther|Bytespider|CCBot/i.test(request.headers.get("User-Agent")||""))return json({ok:true});
    check(raw.length<=200&&b&&Object.keys(b).length===3&&opsFeatures.has(b.feature)&&opsOutcomes.has(b.outcome)&&Number.isInteger(b.ms)&&b.ms>=0&&b.ms<=300000,"잘못된 기능 통계 요청입니다.");
    await ensureOps(db);const t=now();await run(opsInsert,Math.floor(t/3600),"feature",b.feature,b.outcome,b.ms,b.ms,t);
    if(Math.random()<0.01)await run("DELETE FROM ops_counts WHERE hour<?",(trafficDay(t)-29)*24-9);

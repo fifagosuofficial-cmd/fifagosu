@@ -2366,3 +2366,20 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
 @media (max-width: 760px) {
   #homeNewCards .mk-chips button:nth-child(n+9) { display: none !important; }
 }
+/* Home "새로 나온 카드": one line — position · OVR · both-foot ratings (main foot bold) */
+#homeNewCards .mk-chips button em.hn-line { grid-column: 1 / -1; justify-self: center; display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; font-style: normal; font-variant-numeric: tabular-nums; }
+#homeNewCards .mk-chips button em.hn-line i { font-style: normal; font-weight: 800; color: #1F7A2E; }
+html:not([data-theme="light"]) #homeNewCards .mk-chips button em.hn-line i { color: #78F321; }
+#homeNewCards .mk-chips button em.hn-line small { font-size: .86em; font-weight: 600; color: var(--fg-text-subtle, #8C9792); }
+#homeNewCards .mk-chips button em.hn-line small .on { font-weight: 800; color: var(--fg-text, #F4F7F5); }
+html[data-theme="light"] #homeNewCards .mk-chips button em.hn-line small .on { color: #101820; }
+#homeNewCards .mk-chips button em.hn-line { color: var(--fg-text, #F4F7F5); font-weight: 800; }
+html[data-theme="light"] #homeNewCards .mk-chips button em.hn-line { color: #101820; }
+/* new-card foot ratings as footprint badges: 5 = green, others = dark grey, white number */
+#homeNewCards .mk-chips button em.hn-line .hn-feet { display: inline-flex; gap: 1px; margin-left: 4px; align-self: center; }
+#homeNewCards .mk-chips button em.hn-line .hn-foot { display: block; width: 17px; height: 23px; fill: #4B5551; }
+#homeNewCards .mk-chips button em.hn-line .hn-foot.max { fill: #3AA935; }
+#homeNewCards .mk-chips button em.hn-line .hn-foot text { fill: #FFFFFF; font-size: 10.5px; font-weight: 800; font-family: inherit; }
+/* new-card text: every line centred in the tile */
+#homeNewCards .mk-chips button { text-align: center; justify-items: center; }
+#homeNewCards .mk-chips button em.hn-line { grid-column: 1 / -1 !important; justify-self: stretch !important; justify-content: center !important; width: 100%; margin: 0 !important; }

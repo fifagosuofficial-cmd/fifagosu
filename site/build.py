@@ -204,6 +204,27 @@ def _load(p):
         return None
 
 
+
+def enrich_new_cards(data_dir, market, limit=16):
+    """Home "새로 나온 카드" tiles: main position, its OVR, and both-foot ratings from the card detail."""
+    if not market or not market.get("newCards"):
+        return market
+    shards = {}
+    for card in market["newCards"][:limit]:
+        try:
+            cid = int(card.get("id"))
+        except (TypeError, ValueError):
+            continue
+        d = shards.setdefault(cid % 200, _load(data_dir / "detail" / f"{cid % 200}.json") or {}).get(str(cid)) or {}
+        pos = (d.get("pos") or [[None, None]])[0]
+        if pos and pos[0]:
+            card["pp"], card["po"] = pos[0], pos[1]
+        foot = d.get("foot") or {}
+        if foot.get("l") is not None and foot.get("r") is not None:
+            card["fl"], card["fr"], card["fm"] = foot["l"], foot["r"], foot.get("main")
+    return market
+
+
 def market_report(market, seasons):
     """Compact daily promotional report; no extra API calls or synthetic prices."""
     m = market or {}
@@ -628,6 +649,7 @@ def main(argv=None):
     news = load_news(data_dir, today)
     market = refresh_popular_market_cards(data_dir, _load(data_dir / "market" / "summary.json"))
     market = market_period_views(data_dir, market)
+    market = enrich_new_cards(data_dir, market)
     if market:
         for days, period in market.get("periods", {}).items():
             ix = period.get("index")

@@ -139,7 +139,7 @@ def test_mobile_nav_keeps_primary_links_without_extra_callout_row():
     for name in ("base.html", "index.html"):
         html = (ROOT / "site/templates" / name).read_text("utf-8")
         menu = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', html, re.S).group(1)
-        assert len(re.findall(r'<a\s', menu)) == 12  # 5 top-level links + 7 inside the 시세/소식 dropdowns
+        assert len(re.findall(r'<a\s', menu)) == 13  # 5 top-level links + 8 inside the 시세/소식 dropdowns
         assert "내 약점 찾기!" in menu and 'class="nav-fun"' in menu
     assert "gap:2px;margin-top:2px;padding:0 0 4px!important" in css
     assert "min-height:30px;height:30px;box-sizing:border-box" in css

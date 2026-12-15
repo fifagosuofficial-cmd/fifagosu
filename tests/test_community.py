@@ -61,7 +61,7 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
     (out / "calc.html").write_text("old", encoding="utf-8")
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
     expected = ["AI 스쿼드", "메타 연구소", "전적 진단", "게시판", "킥킥"]
-    groups = [["소식", ["축구 소식", "FC온라인 공지·패치", "이벤트 캘린더"]], ["시세", ["시세 동향", "선수 거래소", "카드 검색", "강화·현질 효율"]]]
+    groups = [["소식", ["축구 소식", "FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "선수 거래소", "카드 검색", "강화·현질 효율"]]]
     for file in ("index.html", "board/index.html", "news/index.html", "press/index.html", "patch/index.html", "sim/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         bubble = doc.select_one("nav.menu > a.nav-diag-feature .fg-diag-bubble")
@@ -300,7 +300,7 @@ def test_primary_menu_links_survive_spa_path_changes(tmp_path):
     from urllib.parse import urljoin
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["/press/", "/news/", "/events/", "/market/", "/trade/", "/cards", "/sim/", "/squad/", "/meta-lab/", "/diag", "/board/", "/fun/"]
+    expected = ["/press/", "/news/", "/patch/", "/events/", "/market/", "/trade/", "/cards", "/sim/", "/squad/", "/meta-lab/", "/diag", "/board/", "/fun/"]
     for file in ("index.html", "diag.html", "sim/index.html", "trade/index.html", "guide/index.html", "board/index.html", "news/index.html", "squad/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         hrefs = [a["href"] for a in doc.select("nav.menu a")]

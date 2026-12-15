@@ -280,7 +280,9 @@ def test_arcade_and_mypage_link(tmp_path):
     assert tab.select_one(".arc-xp-bubble").get_text(strip=True) == "포인트 획득 기회!"
     assert 'href="#/" aria-current="page">축구테스트</a>' in source
     assert 'window.FGArcade.mount' in source
-    assert 'view!="mypage"' in (root/"site/templates/community.html").read_text("utf-8")
+    community = (root/"site/templates/community.html").read_text("utf-8")
+    assert 'class="fc-heading{% if view!=\'admin\' %} fg-page-title{% endif %}"' in community
+    assert '{% if view=="admin" %}<small>FIFAGOSU COMMUNITY</small>{% endif %}' in community
 
 
 def test_board_header_uses_common_nav_width():

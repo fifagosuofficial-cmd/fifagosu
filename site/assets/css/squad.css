@@ -81,32 +81,6 @@
 @keyframes sq-loading-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sq-loading-spinner{animation:none;border-color:#14866a}}
 #sqOutput{scroll-margin-top:90px}@media(max-width:700px){.sq-loading{min-height:190px;padding:22px 12px;margin:12px auto;scroll-margin-top:55px}.sq-loading strong{font-size:18px}.sq-loading p{font-size:14px}#sqOutput{scroll-margin-top:55px}}
 
-/* Meta Lab's colour and grid treatment, sized for the squad form. */
-main.sq .sq-masthead {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 24px;
-  padding: clamp(17px, 2.7vw, 29px);
-  margin-bottom: 12px;
-  border: 1px solid #214b4a;
-  border-radius: 12px;
-  background: linear-gradient(112deg, #102b35 0%, #133d3e 62%, #125746 100%);
-  color: #fff;
-}
-.sq-masthead::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image: linear-gradient(#b2edda30 1px, transparent 1px), linear-gradient(90deg, #b2edda30 1px, transparent 1px);
-  background-size: 24px 24px;
-  mask-image: linear-gradient(90deg, transparent 25%, #000);
-}
 main.sq .sq-masthead .sq-tag { color: #a9e6d1 !important; letter-spacing: .06em; }
 main.sq .sq-masthead h1 {
   margin: 5px 0 0;
@@ -131,6 +105,3 @@ main.sq .sq-masthead > a {
 }
 main.sq .sq-masthead > a:hover,
 main.sq .sq-masthead > a:focus-visible { color: #112e2a; background: #a9eed3; }
-@media (max-width: 760px) {
-  main.sq .sq-masthead { gap: 9px 14px; padding: 14px; }
-}

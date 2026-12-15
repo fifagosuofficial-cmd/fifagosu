@@ -15,13 +15,6 @@
   --chart-fill:#45bc91; --chart-old:#8c9dac; --delta-up:#84e6ba; --delta-down:#ffb0b8;
   --highlight:#203e35; --canvas:#111a18;
 }
-.meta-dashboard .lab-masthead {
-  position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center;
-  justify-content:space-between; gap:16px; flex-wrap:wrap; padding:clamp(18px,3vw,30px);
-  border-radius:12px; background:linear-gradient(112deg,#102b35 0%,#133d3e 62%,#125746 100%); color:#fff;
-  border:1px solid #214b4a;
-}
-.lab-masthead::after {content:"";position:absolute;inset:0;z-index:-1;opacity:.16;pointer-events:none;background-image:linear-gradient(#b2edda44 1px,transparent 1px),linear-gradient(90deg,#b2edda44 1px,transparent 1px);background-size:24px 24px;mask-image:linear-gradient(90deg,transparent,#000)}
 .lab-identity {min-width:0}
 .lab-eyebrow {display:flex;align-items:center;gap:7px;color:#a9e6d1;font:600 10px/1.4 'IBM Plex Mono',monospace;letter-spacing:.08em}
 .lab-eyebrow span {display:inline-block;width:5px;height:5px;border-radius:50%;background:#7ce8bc}
@@ -127,7 +120,6 @@
 }
 @media(max-width:540px) {
   .meta-dashboard {padding:10px;border-radius:8px}
-  .meta-dashboard .lab-masthead {padding:16px;gap:12px}
   .lab-mode-box {width:100%}
   .meta-dashboard #lab-mode button {flex:1}
   .lab-fact {padding:10px;gap:4px}
@@ -152,6 +144,5 @@
   .official-stat strong {font-size:18px}
 }
 @media(max-height:480px) and (orientation:landscape) {
-  .meta-dashboard .lab-masthead {padding:14px 20px}
   .lab-section {margin-top:20px}
 }

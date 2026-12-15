@@ -1,6 +1,9 @@
 (()=>{"use strict";
 if(location.protocol!=="https:")return;
-const blocked=()=>navigator.globalPrivacyControl||navigator.doNotTrack==="1"||window.doNotTrack==="1"||navigator.webdriver;
+if(!["fifagosu.com","www.fifagosu.com"].includes(location.hostname))return;
+function testVisit(){try{if(new URLSearchParams(location.search||"").get("fg-test")==="1")window.sessionStorage?.setItem("fg-test","1");return new URLSearchParams(location.search||"").get("fg-test")==="1"||window.sessionStorage?.getItem("fg-test")==="1"}catch{return false}}
+if(testVisit())return;
+const blocked=()=>navigator.globalPrivacyControl||navigator.doNotTrack==="1"||window.doNotTrack==="1"||navigator.webdriver||/bot|crawl|spider|headless|preview|curl|wget|ChatGPT-User|Claude-User|Claude-Web|Perplexity-User|OAI-Search|GoogleOther|Bytespider|CCBot/i.test(navigator.userAgent||"");
 const keys={choice:"fg-traffic-off",daily:"fg-traffic-day"},pages={diag:"diag",market:"market",trade:"trade",squad:"squad",cards:"cards",sim:"sim_win",calc:"sim_win",news:"news",press:"press",patch:"patch",events:"events","meta-lab":"meta_lab",board:"board",fun:"fun",guide:"guide"};
 let storage;try{storage=localStorage;storage.getItem(keys.choice)}catch{return}
 const toggle=document.querySelector("[data-fg-traffic-toggle]");
@@ -25,9 +28,8 @@ const sessionKey="fg-traffic-session-v2",allowed=new Set(["diag_official","diag_
 let session=null,last=0,lastDay=-1,lastPage=null,lastInput=Date.now(),activeAt=Date.now(),visible=document.visibilityState==="visible",entryPending=true;
 let tabStorage;try{tabStorage=window.sessionStorage||null}catch{}
 function sessionState(v){const now=Date.now();if(session&&session.day===v.day&&now-session.at<1800000)return session;let old;try{old=JSON.parse(tabStorage?.getItem(sessionKey)||"null")}catch{}
- const external=source();let same=false;try{same=new URL(document.referrer).hostname===location.hostname}catch{}
- const reload=window.performance?.getEntriesByType?.("navigation")?.[0]?.type==="reload";
- if(!session&&old?.day===v.day&&validId(old.id)&&now-old.at<1800000&&(same||reload)){session=old;entryPending=false}
+ const external=source();
+ if(!session&&old?.day===v.day&&validId(old.id)&&now-old.at<1800000){session=old;entryPending=false}
  else{session={day:v.day,id:randomId(),source:external||"direct",at:now};entryPending=true}return session}
 function remember(){if(session){session.at=Date.now();try{tabStorage?.setItem(sessionKey,JSON.stringify(session))}catch{}}}
 function clearSession(){session=null;entryPending=true;lastDay=-1;lastPage=null;try{tabStorage?.removeItem(sessionKey)}catch{}}

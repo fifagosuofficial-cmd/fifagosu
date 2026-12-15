@@ -2359,3 +2359,10 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   }
 }
 @media (min-width: 761px) { #homeNewCards .mk-chips button .hn-meta { word-break: keep-all; } }
+/* Home "새로 나온 카드": 16 tiles on PC (4×4) at their natural height; phones keep 8 */
+@media (min-width: 761px) {
+  #v-home .d-slide > .home-lower-grid #homeNewCards .mk-chips { align-content: start; grid-auto-rows: auto; }
+}
+@media (max-width: 760px) {
+  #homeNewCards .mk-chips button:nth-child(n+9) { display: none !important; }
+}

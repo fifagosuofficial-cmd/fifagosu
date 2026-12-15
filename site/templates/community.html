@@ -3,7 +3,7 @@
 {% block content %}
 <main class="fg-community" data-screen="{{ view }}">
 <header class="fc-heading{% if view!='admin' %} fg-page-title{% endif %}">
-  <div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ '마이페이지' if view=='mypage' else '관리자' if view=='admin' else '피파고수 게시판' }}</h1></div>
+  <div class="fg-page-title-copy">{% if view=="admin" %}<small>FIFAGOSU COMMUNITY</small>{% endif %}<h1 class="fg-page-title-text">{{ '마이페이지' if view=='mypage' else '관리자' if view=='admin' else '피파고수 게시판' }}</h1></div>
   {% if view=="admin" %}<a id="fcAccountLink" href="/mypage/">내 계정</a>{% endif %}
 </header>
 <p id="fcStatus" role="status" aria-live="polite"></p>

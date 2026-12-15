@@ -2383,3 +2383,7 @@ html[data-theme="light"] #homeNewCards .mk-chips button em.hn-line { color: #101
 /* new-card text: every line centred in the tile */
 #homeNewCards .mk-chips button { text-align: center; justify-items: center; }
 #homeNewCards .mk-chips button em.hn-line { grid-column: 1 / -1 !important; justify-self: stretch !important; justify-content: center !important; width: 100%; margin: 0 !important; }
+/* foot badge v2: insole shape like the in-game icon, big centred number */
+#homeNewCards .mk-chips button em.hn-line .hn-feet { gap: 2px; margin-left: 6px; }
+#homeNewCards .mk-chips button em.hn-line .hn-foot { width: 14px; height: 23px; }
+#homeNewCards .mk-chips button em.hn-line .hn-foot text { font-size: 13px; font-weight: 800; }

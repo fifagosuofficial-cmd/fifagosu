@@ -84,7 +84,7 @@ const adsenseReportCache=new Map();
 async function adsenseSummary(env,u){
  const account=String(env.ADSENSE_ACCOUNT_ID||"").replace(/^accounts\//,"");
  if(!/^pub-\d+$/.test(account)||!env.ADSENSE_CLIENT_ID||!env.ADSENSE_CLIENT_SECRET||!env.ADSENSE_REFRESH_TOKEN)return {status:"not_configured"};
- const range=u.searchParams.get("range")==="30"?30:u.searchParams.get("range")==="7"?7:1;
+ const analysis=u.searchParams.get("range")==="analysis",range=analysis?62:u.searchParams.get("range")==="30"?30:u.searchParams.get("range")==="7"?7:1;
  const key=account+":"+range,old=adsenseReportCache.get(key);
  if(old&&Date.now()-old.at<300000)return old.data;
  try{
@@ -92,9 +92,10 @@ async function adsenseSummary(env,u){
   if(!tokenRes.ok)return {status:"unavailable"};
   const token=(await tokenRes.json()).access_token;if(!token)return {status:"unavailable"};
   const metrics=["PAGE_VIEWS","ESTIMATED_EARNINGS"];
-  async function report(start,end){
+  async function report(start,end,daily=false){
    const p=new URLSearchParams({dateRange:start?"CUSTOM":"TODAY",reportingTimeZone:"ACCOUNT_TIME_ZONE",currencyCode:"KRW"});
    for(const m of metrics)p.append("metrics",m);
+   if(daily)p.append("dimensions","DATE");
    p.append("filters","DOMAIN_CODE==fifagosu.com,DOMAIN_CODE==www.fifagosu.com");
    if(start)for(const [prefix,d] of [["startDate",start],["endDate",end]])for(const k of ["year","month","day"])p.set(prefix+"."+k,String(d[k]));
    const res=await fetch("https://adsense.googleapis.com/v2/accounts/"+encodeURIComponent(account)+"/reports:generate?"+p,{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(8000)});
@@ -104,13 +105,31 @@ async function adsenseSummary(env,u){
   if(range>1){
    const end=r.endDate;if(!end?.year||!end.month||!end.day)throw Error("missing report dates");
    const date=new Date(Date.UTC(end.year,end.month-1,end.day-range+1));
-   r=await report({year:date.getUTCFullYear(),month:date.getUTCMonth()+1,day:date.getUTCDate()},end);
+   r=await report({year:date.getUTCFullYear(),month:date.getUTCMonth()+1,day:date.getUTCDate()},end,analysis);
   }
   const metric=m=>{const i=r.headers?.findIndex(h=>h.name===m)??-1;if(i<0)throw Error("missing metric");const raw=r.totals?.cells?.[i]?.value??(String(r.totalMatchedRows)==="0"?"0":null);if(raw===null||raw===""||!Number.isFinite(Number(raw)))throw Error("missing value");return Number(raw)};
   const views=metric("PAGE_VIEWS"),earnings=metric("ESTIMATED_EARNINGS"),currency=r.headers?.find(h=>h.name==="ESTIMATED_EARNINGS")?.currencyCode;
   if(currency!=="KRW"||views<0||!Number.isInteger(views))throw Error("invalid report");
   const fmt=d=>d&&[d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-");
   const data={status:"ok",views,earnings,rpm:views?earnings*1000/views:null,currency,start:fmt(r.startDate),end:fmt(r.endDate),updated:Date.now()};
+  if(analysis){
+   const index=m=>r.headers.findIndex(h=>h.name===m);
+   const di=index("DATE"),vi=index("PAGE_VIEWS"),ei=index("ESTIMATED_EARNINGS");
+   if([di,vi,ei].some(i=>i<0)||r.totalMatchedRows&&Number(r.totalMatchedRows)>(r.rows||[]).length)throw Error("incomplete daily report");
+   const rows=new Map();
+   for(const row of r.rows||[]){
+    const day=row.cells?.[di]?.value,v=Number(row.cells?.[vi]?.value),e=Number(row.cells?.[ei]?.value);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isInteger(v)||v<0||!Number.isFinite(e)||rows.has(day))throw Error("invalid daily report");
+    rows.set(day,{day,views:v,earnings:e,rpm:v?e*1000/v:null});
+   }
+   const start=Date.parse(data.start+"T00:00:00Z"),end=Date.parse(data.end+"T00:00:00Z");
+   if(!Number.isFinite(start)||!Number.isFinite(end)||end<start||end-start>62*86400000)throw Error("invalid dates");
+   data.days=[];for(let t=start;t<=end;t+=86400000){const day=new Date(t).toISOString().slice(0,10);data.days.push(rows.get(day)||{day,views:0,earnings:0,rpm:null})}
+   const month=data.end.slice(0,7),completed=data.days.filter(x=>x.day.startsWith(month)&&x.day<data.end),current=data.days.filter(x=>x.day.startsWith(month));
+   const total=current.reduce((n,x)=>n+x.earnings,0),completedTotal=completed.reduce((n,x)=>n+x.earnings,0);
+   const [year,mo]=month.split("-").map(Number),monthDays=new Date(Date.UTC(year,mo,0)).getUTCDate();
+   data.month={total,daysCompleted:completed.length,daysInMonth:monthDays,forecast:completed.length?completedTotal/completed.length*monthDays:null};
+  }
   adsenseReportCache.set(key,{at:Date.now(),data});return data;
  }catch{return {status:"unavailable"}}
 }

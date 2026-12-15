@@ -2456,21 +2456,21 @@ main.fg-feature-page > .sq-masthead > a { justify-self: start; }
   main.fg-feature-page > .fg-feature-banner {
     grid-template-columns: minmax(0, 1fr);
     align-content: center;
-    min-height: 150px;
+    min-height: 164px;
     padding: 14px;
   }
 }
 
 /* Consistent page titles with room for an optional action or search. */
 html body .fg-page-shell > main:has(> .fg-page-title) { margin-top: 14px; }
-body main > .fg-page-title,
+body .fg-page-shell > main > .fg-page-title,
 body main.fg-community > .fc-heading.fg-page-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px 20px;
-  min-height: 78px;
+  min-height: 88px;
   margin: 0;
   padding: 12px clamp(13px, 2vw, 22px);
   border: 1px solid var(--fg-border);
@@ -2480,7 +2480,8 @@ body main.fg-community > .fc-heading.fg-page-title {
   background: var(--fg-surface);
 }
 body main.fg-community > .fc-heading.fg-page-title { margin-bottom: 10px; }
-body main > .fg-page-title .fg-page-title-text {
+body[data-view="board"] .fc-reading > .fc-heading.fg-page-title { display: none; }
+body .fg-page-shell > main > .fg-page-title .fg-page-title-text {
   margin: 0;
   color: var(--fg-text);
   font-size: clamp(22px, 2.6vw, 30px);
@@ -2489,7 +2490,7 @@ body main > .fg-page-title .fg-page-title-text {
   line-height: 1.18;
 }
 .fg-page-title-copy { min-width: 0; }
-body main > .fg-page-title .fg-page-title-note {
+body .fg-page-shell > main > .fg-page-title .fg-page-title-note {
   margin: 5px 0 0;
   color: var(--fg-text-subtle);
   font-size: 13px;
@@ -2539,7 +2540,7 @@ body main > .fg-page-title .fg-page-title-note {
 .d-overview-note { margin-top: 10px; font-size: 12px; }
 @media (max-width: 760px) {
   html body .fg-page-shell > main:has(> .fg-page-title) { margin-top: 8px; }
-  body main > .fg-page-title, body main.fg-community > .fc-heading.fg-page-title { min-height: 64px; }
+  body .fg-page-shell > main > .fg-page-title, body main.fg-community > .fc-heading.fg-page-title { min-height: 64px; }
   .fg-page-title .bd-search { flex-basis: 100%; }
 }
 @media (max-width: 620px) {

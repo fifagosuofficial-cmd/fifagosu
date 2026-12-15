@@ -2322,3 +2322,40 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
 @media (max-width: 760px) {
   html body[data-view="home"] #v-home .market-dashboard[data-home] tr.mk-stock-row:nth-child(n+6) { display: table-row !important; }
 }
+
+/* PC home "새로 나온 카드": position · pay · foot · skill line + six summary-stat bars fill the empty tile space */
+.hn-meta, .hn-stats { display: none; }
+@media (min-width: 761px) {
+  #homeNewCards .mk-chips button .hn-meta {
+    grid-column: 1 / -1; display: block; margin: 6px 10px 0; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 12px; font-weight: 600; font-style: normal; color: var(--fg-text-subtle, #8C9792);
+  }
+  #homeNewCards .mk-chips button .hn-meta i { font-style: normal; font-weight: 800; color: var(--fg-text, #F4F7F5); }
+  html[data-theme="light"] #homeNewCards .mk-chips button .hn-meta i { color: #101820; }
+  #homeNewCards .mk-chips button .hn-stats {
+    grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin: 10px 12px 12px; align-self: start;
+  }
+  #homeNewCards .mk-chips button .hn-st { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 2px 4px; min-width: 0; text-align: left; }
+  #homeNewCards .mk-chips button .hn-st > span { font-size: 11.5px; font-weight: 600; color: var(--fg-text-subtle, #8C9792); white-space: nowrap; }
+  #homeNewCards .mk-chips button .hn-st > b { font-size: 13px !important; font-weight: 800; color: var(--fg-text, #F4F7F5); font-variant-numeric: tabular-nums; overflow: visible !important; }
+  html[data-theme="light"] #homeNewCards .mk-chips button .hn-st > b { color: #101820; }
+  #homeNewCards .mk-chips button .hn-st > i { grid-column: 1 / -1; display: block; height: 4px; border-radius: 2px; background: var(--fg-border, rgba(255,255,255,.08)); overflow: hidden; }
+  html[data-theme="light"] #homeNewCards .mk-chips button .hn-st > i { background: #E3E8E5; }
+  #homeNewCards .mk-chips button .hn-st > i > em { display: block; height: 100%; border-radius: 2px; background: #9AA5A0; font-style: normal; }
+  #homeNewCards .mk-chips button .hn-st.hi > i > em { background: #78F321; }
+  html[data-theme="light"] #homeNewCards .mk-chips button .hn-st.hi > i > em { background: #3FA417; }
+  #homeNewCards .mk-chips button .hn-st.hi > b { color: #78F321; }
+  html[data-theme="light"] #homeNewCards .mk-chips button .hn-st.hi > b { color: #1F7A2E; }
+  #homeNewCards .mk-chips button .hn-st.lo > i > em { background: #C7CEC9; opacity: .7; }
+  #homeNewCards .mk-chips button .hn-st.lo > b { color: var(--fg-text-subtle, #8C9792); }
+}
+@media (min-width: 761px) {
+  #homeNewCards .mk-chips button { container-type: inline-size; }
+  #homeNewCards .mk-chips button .hn-meta { white-space: normal; line-height: 1.45; font-size: 11.5px; margin: 6px 8px 0; }
+  #homeNewCards .mk-chips button .hn-stats { grid-template-columns: 1fr; gap: 6px; margin: 8px 10px 10px; }
+  @container (min-width: 170px) {
+    .hn-stats { grid-template-columns: 1fr 1fr !important; gap: 8px 12px !important; }
+    .hn-meta { font-size: 12px !important; }
+  }
+}
+@media (min-width: 761px) { #homeNewCards .mk-chips button .hn-meta { word-break: keep-all; } }

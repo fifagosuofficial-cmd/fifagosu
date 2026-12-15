@@ -157,3 +157,30 @@ def test_press_links_go_directly_to_publisher_and_legacy_pages_only_redirect():
     assert x["summary"][0] not in rendered
     assert '{% if P %}href="{{ x.url|e }}"' in board
     assert '"press_redirect.html"' in build and "valid_press_url" in build
+
+
+def test_patch_page_keeps_updates_outside_the_general_feed(tmp_path):
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[1] / "site" / "build.py"
+    spec = importlib.util.spec_from_file_location("patch_test_build", path)
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    directory = tmp_path / "news"
+    directory.mkdir()
+    older = {"title": "10월 업데이트", "date": "2026-10-29",
+             "url": "https://events.fconline.nexon.com/261029/s/update", "summary": []}
+    recent = {"title": "11월 업데이트", "date": "2026-11-26",
+              "url": "https://events.fconline.nexon.com/261126/s/update", "summary": ["신규 기능 추가"]}
+    (directory / "patch.json").write_text(json.dumps({"items": [older, recent]}), encoding="utf-8")
+    patches = build.load_news(tmp_path, "2026-12-16")["patches"]
+    assert [x["url"] for x in patches] == [recent["url"], older["url"]]
+    assert "id" not in patches[0]
+
+    item = {**recent, "id": "known", "cat": "update", "kind": "official",
+            "source": "FC온라인 공식", "label": "업데이트", "date": "2026-11-26T00:00:00+09:00", "summary": []}
+    (directory / "feed.json").write_text(json.dumps({"items": [item]}), encoding="utf-8")
+    patches = build.load_news(tmp_path, "2026-12-16")["patches"]
+    assert [x["url"] for x in patches] == [recent["url"], older["url"]]
+    assert patches[0]["id"] == "known"
+    assert patches[0]["summary"] == ["신규 기능 추가"]

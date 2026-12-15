@@ -151,6 +151,13 @@ jobs:
           workingDirectory: dist
           command: pages deploy . --project-name=fifagosu --branch=${{ github.ref_name == 'main' && 'main' || 'renewal' }}
 
+      - name: 운영 패치노트 확인
+        if: github.event_name == 'push' && github.ref_name == 'main' && env.CF_TOKEN != ''
+        run: |
+          live=$(mktemp)
+          curl --fail --silent --show-error --max-time 20 --retry 3 "https://fifagosu.com/patch/?v=$GITHUB_SHA" -o "$live"
+          python -c 'from pathlib import Path; import sys; match = "<li class=\"pt-item\""; built = Path("dist/patch/index.html").read_text().count(match); live = Path(sys.argv[1]).read_text().count(match); print(f"Patch notes: {live} live / {built} built"); assert live == built' "$live"
+
       - name: 운영 채팅 화면 및 WebSocket 확인
         if: github.event_name == 'push' && github.ref_name == 'main' && env.CF_TOKEN != ''
         run: python tools/verify_social_live.py

@@ -204,6 +204,36 @@ def _load(p):
         return None
 
 
+
+def enrich_new_cards(data_dir, market, limit=8):
+    """Attach a compact stat line (6 summary stats, position, pay, foot, skill) to the home "새로 나온 카드" tiles."""
+    if not market or not market.get("newCards"):
+        return market
+    shards = {}
+    for card in market["newCards"][:limit]:
+        try:
+            cid = int(card.get("id"))
+        except (TypeError, ValueError):
+            continue
+        shard = shards.setdefault(cid % 200, _load(data_dir / "detail" / f"{cid % 200}.json") or {})
+        d = shard.get(str(cid)) or {}
+        summary = [(str(k), int(v)) for k, v in (d.get("summary") or []) if isinstance(v, (int, float))]
+        if len(summary) != 6:
+            continue
+        ranked = sorted((v for _, v in summary), reverse=True)
+        top2, best = ranked[1], ranked[0]
+        card["sm"] = [{"k": k, "v": v, "w": max(6, min(100, round((v - 50) / 90 * 100))),
+                       "c": "hi" if v >= top2 else ("lo" if v <= best - 25 else "")} for k, v in summary]
+        pos = (d.get("pos") or [[None, None]])[0]
+        card["pp"], card["po"] = pos[0], pos[1]
+        card["pay"] = d.get("pay")
+        foot = d.get("foot") or {}
+        main = foot.get("main")
+        if main in ("L", "R"):
+            card["ft"] = ("왼발 " if main == "L" else "오른발 ") + f"{foot.get(main.lower(), '')}/{foot.get('r' if main == 'L' else 'l', '')}"
+        card["sk"] = d.get("skill")
+    return market
+
 def market_report(market, seasons):
     """Compact daily promotional report; no extra API calls or synthetic prices."""
     m = market or {}
@@ -628,6 +658,7 @@ def main(argv=None):
     news = load_news(data_dir, today)
     market = refresh_popular_market_cards(data_dir, _load(data_dir / "market" / "summary.json"))
     market = market_period_views(data_dir, market)
+    market = enrich_new_cards(data_dir, market)
     if market:
         for days, period in market.get("periods", {}).items():
             ix = period.get("index")

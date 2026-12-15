@@ -2366,3 +2366,12 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
 @media (max-width: 760px) {
   #homeNewCards .mk-chips button:nth-child(n+9) { display: none !important; }
 }
+/* Home "새로 나온 카드": one line — position · OVR · both-foot ratings (main foot bold) */
+#homeNewCards .mk-chips button em.hn-line { grid-column: 1 / -1; justify-self: center; display: inline-flex; align-items: baseline; gap: 4px; white-space: nowrap; font-style: normal; font-variant-numeric: tabular-nums; }
+#homeNewCards .mk-chips button em.hn-line i { font-style: normal; font-weight: 800; color: #1F7A2E; }
+html:not([data-theme="light"]) #homeNewCards .mk-chips button em.hn-line i { color: #78F321; }
+#homeNewCards .mk-chips button em.hn-line small { font-size: .86em; font-weight: 600; color: var(--fg-text-subtle, #8C9792); }
+#homeNewCards .mk-chips button em.hn-line small .on { font-weight: 800; color: var(--fg-text, #F4F7F5); }
+html[data-theme="light"] #homeNewCards .mk-chips button em.hn-line small .on { color: #101820; }
+#homeNewCards .mk-chips button em.hn-line { color: var(--fg-text, #F4F7F5); font-weight: 800; }
+html[data-theme="light"] #homeNewCards .mk-chips button em.hn-line { color: #101820; }

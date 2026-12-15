@@ -3,7 +3,7 @@ if(location.protocol!=="https:")return;
 if(!["fifagosu.com","www.fifagosu.com"].includes(location.hostname))return;
 function testVisit(){try{if(new URLSearchParams(location.search||"").get("fg-test")==="1")window.sessionStorage?.setItem("fg-test","1");return new URLSearchParams(location.search||"").get("fg-test")==="1"||window.sessionStorage?.getItem("fg-test")==="1"}catch{return false}}
 if(testVisit())return;
-const blocked=()=>navigator.globalPrivacyControl||navigator.doNotTrack==="1"||window.doNotTrack==="1"||navigator.webdriver;
+const blocked=()=>navigator.globalPrivacyControl||navigator.doNotTrack==="1"||window.doNotTrack==="1"||navigator.webdriver||/bot|crawl|spider|headless|preview|curl|wget|ChatGPT-User|Claude-User|Claude-Web|Perplexity-User|OAI-Search|GoogleOther|Bytespider|CCBot/i.test(navigator.userAgent||"");
 const keys={choice:"fg-traffic-off",daily:"fg-traffic-day"},pages={diag:"diag",market:"market",trade:"trade",squad:"squad",cards:"cards",sim:"sim_win",calc:"sim_win",news:"news",press:"press",patch:"patch",events:"events","meta-lab":"meta_lab",board:"board",fun:"fun",guide:"guide"};
 let storage;try{storage=localStorage;storage.getItem(keys.choice)}catch{return}
 const toggle=document.querySelector("[data-fg-traffic-toggle]");

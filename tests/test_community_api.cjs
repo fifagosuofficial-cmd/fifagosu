@@ -27,7 +27,7 @@ test("non-admin member cannot create notice",async()=>{
 test("popular feed applies inclusive 30-vote threshold before pagination",async()=>{
  const {onRequest}=await load();
  let sql="";
- const env={...enabled,COMMUNITY_DB:{prepare(s){if(s.includes("sqlite_master"))return {first:async()=>({n:6})};sql=s;return {bind(){return {all:async()=>({results:[{id:2,likes:30}]})}}}}}};
+ const env={...enabled,COMMUNITY_DB:{prepare(s){if(s.includes("sqlite_master"))return {first:async()=>({n:7})};sql=s;return {bind(){return {all:async()=>({results:[{id:2,likes:30}]})}}}}}};
  const r=await onRequest({request:new Request(origin+"/api/community/posts?category=popular"),env});
  assert.equal(r.status,200);
  assert.match(sql,/WHERE .*p\.hidden=0.*\(\(SELECT count\(\*\) FROM votes v WHERE v\.post_id=p\.id\)-\(SELECT count\(\*\) FROM post_dislikes d WHERE d\.post_id=p\.id\)\)>=30.*ORDER BY likes DESC.*LIMIT 30/);
@@ -66,7 +66,7 @@ test("login state queue is cleaned and capped before inserting more OAuth state"
 test("public verification uses the allowlisted subject, never a nickname, and never leaks subject",async()=>{
  const {onRequest}=await load();
  const rows=[{id:1,nickname:"피파고수",author_subject:"ordinary"},{id:2,nickname:"different",author_subject:"owner-sub"}];
- const env={...enabled,COMMUNITY_ADMIN_SUBS:"owner-sub",COMMUNITY_DB:{prepare(sql){if(sql.includes("sqlite_master"))return {first:async()=>({n:6})};return {bind(){return {all:async()=>({results:rows}),first:async()=>rows[1]}}}}}};
+ const env={...enabled,COMMUNITY_ADMIN_SUBS:"owner-sub",COMMUNITY_DB:{prepare(sql){if(sql.includes("sqlite_master"))return {first:async()=>({n:7})};return {bind(){return {all:async()=>({results:rows}),first:async()=>rows[1]}}}}}};
  let r=await onRequest({request:new Request(origin+"/api/community/posts"),env});
  assert.equal(r.status,200);let j=await r.json();
  assert.deepEqual(j.posts.map(x=>x.verified),[false,true]);
@@ -678,6 +678,50 @@ test("board autopost requires the scheduler and exposes the internal author thro
     assert.equal(admin.data.rows.length, 0);
     assert.deepEqual(admin.data.automatedMembers.map(x => x.post_id), [first.id]);
   } finally {
+    sql.close();
+  }
+});
+
+test("scheduled comments reuse another post author or create a separate writing account", async () => {
+  const {sql, env} = fixture();
+  const {boardCommentTimes, publishBoardComment} = await import("../functions/api/community/_board-autocomment.mjs");
+  const originalRandom = Math.random;
+  const created = 1797408000;
+  const newPost = (title, time, label) => {
+    const id = Array.from({length: 100}, (_, i) => label + i).find(id => boardCommentTimes(id, time).length === 1);
+    assert.ok(id);
+    const result = sql.prepare("INSERT INTO posts(category,prefix,title,body,created) VALUES('free','normal',?,'테스트',?)").run(title, time);
+    sql.prepare("INSERT INTO automated_board_accounts(id,nickname,slot,created,post_id) VALUES(?,?,?,?,?)").run(id, label, time, time, result.lastInsertRowid);
+    return {id: Number(result.lastInsertRowid), author: id, due: boardCommentTimes(id, time)[0]};
+  };
+  try {
+    assert.equal((await callFixture(env, "posts")).status, 200);
+    const source = newPost("공경 한판만이 제일 어려움", created - 86400, "source");
+    const first = newPost("재료비 보고 창닫음", created, "target");
+    Math.random = () => 0.1;
+    assert.equal((await publishBoardComment(env.COMMUNITY_DB, {time: first.due})).status, "commented");
+    assert.equal((await publishBoardComment(env.COMMUNITY_DB, {time: first.due})).status, "waiting");
+    const stored = sql.prepare("SELECT account_id FROM automated_board_comment_runs WHERE post_id=?").get(first.id);
+    assert.equal(stored.account_id, source.author);
+
+    const second = newPost("골대쪽으로 공가는 순간", created + 86400, "second");
+    Math.random = () => 0.8;
+    assert.equal((await publishBoardComment(env.COMMUNITY_DB, {time: second.due})).status, "commented");
+    const newAuthor = sql.prepare("SELECT a.nickname,a.post_id,a.slot FROM automated_board_comment_runs r JOIN automated_board_accounts a ON a.id=r.account_id WHERE r.post_id=?").get(second.id);
+    assert.equal(newAuthor.post_id, null);
+    assert.ok(newAuthor.slot < 0);
+    const comments = await callFixture(env, "post?id=" + second.id);
+    assert.equal(comments.status, 200);
+    assert.equal(comments.data.comments[0]?.nickname, newAuthor.nickname);
+    assert.ok(!("account_id" in comments.data.comments[0]));
+    assert.ok(!("automatedMembers" in comments.data.comments[0]));
+    const admin = await callFixture(env, "admin/member-search?q=" + encodeURIComponent(newAuthor.nickname), null, "a");
+    assert.equal(admin.data.automatedMembers[0]?.comment_count, 1);
+    assert.equal(admin.data.automatedMembers[0]?.comment_post_id, second.id);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM members").get().n, 2);
+    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM comments WHERE post_id=1").get().n, 1);
+  } finally {
+    Math.random = originalRandom;
     sql.close();
   }
 });

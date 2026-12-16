@@ -269,7 +269,12 @@ function selectAdmin(tab){adminTab=tab;if(tab==="traffic")return loadTraffic();i
 function memberRows(rows, automated = []){
  const regular=entries(rows,x=>entry(x.nickname||"닉네임 미설정",date(x.created)+" · "+(x.suspended?"정지":"정상")+" · "+(x.rank?.name||"")+" · "+count(x.rank?.points)+" 포인트",btn("상세","data-admin","member-detail:"+x.id)+btn("포인트 조정","data-admin","points:"+x.id)+btn("로그인 해제","data-admin","member-sessions:"+x.id)+btn(x.suspended?"해제":"정지","data-admin","member:"+x.id+":"+(x.suspended?0:1))));
  if(!automated.length)return regular;
- const scheduled=entries(automated,x=>entry(x.nickname,"작성용 예비계정 · "+date(x.created)+(x.hidden?" · 게시글 숨김":""),x.post_id&&!x.hidden?'<a href="/board/?id='+encodeURIComponent(x.post_id)+'">글 보기</a>':""));
+ const scheduled=entries(automated,x=>{
+  const label="작성용 예비계정 · "+date(x.created)+" · 댓글 "+count(x.comment_count)+(x.hidden?" · 게시글 숨김":"");
+  const article=x.post_id&&!x.hidden?'<a href="/board/?id='+encodeURIComponent(x.post_id)+'">글 보기</a>':"";
+  const comment=x.comment_post_id?'<a href="/board/?id='+encodeURIComponent(x.comment_post_id)+'">최근 댓글 글 보기</a>':"";
+  return entry(x.nickname,label,[article,comment].filter(Boolean).join(" "));
+ });
  return '<h3>일반 회원</h3>'+regular+'<h3>작성용 예비계정</h3>'+scheduled;
 }
 async function showMember(id){const d=await get("admin/member-detail?id="+encodeURIComponent(id)),x=d.member;$("fcMemberDetailTitle").textContent=x.nickname||"닉네임 미설정";$("fcMemberDetailBody").innerHTML='<p>'+esc(x.rank.name+" · "+count(x.rank.points)+" 포인트 · "+(x.suspended?"정지":"정상"))+'</p><p>게시글 '+count(x.posts)+' · 댓글 '+count(x.comments)+' · 유효 세션 '+count(x.sessions)+'</p><h3>포인트 내역</h3>'+pointRows(d.rows)+'<h3>관리 이력</h3>'+entries(d.audit,r=>entry(r.action,date(r.created)+" · "+r.reason));$("fcMemberDialog").showModal()}

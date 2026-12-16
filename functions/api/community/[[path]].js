@@ -1,6 +1,7 @@
 import {KakaoError,connectKakao,deliverKakao,kakaoConsent,kakaoStatus,openKakao,saveKakaoSettings} from "./_kakao-ops.mjs";
 import {validJob} from "./_asset-job.mjs";
 import {automatedBoardDDL,publishBoardPost} from "./_board-autopost.mjs";
+import {publishBoardComment} from "./_board-autocomment.mjs";
 import {cachedFetch} from "../[[path]].js";
 import {AssetError,migrate,readAssets,runDaily,writeAssets} from "./_assets.mjs";
 // Community API. Disabled unless operator explicitly configures reviewed policies and bindings.
@@ -33,7 +34,7 @@ async function publicRows(env,db,rows){const ranks=await authorRanks(db,rows.map
 // Additive, idempotent migration. Existing votes and content are never rewritten.
 const boardDDL=["CREATE TABLE IF NOT EXISTS arcade_rounds(id TEXT PRIMARY KEY,member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,game TEXT NOT NULL,day INTEGER NOT NULL,created INTEGER NOT NULL,expires INTEGER NOT NULL,issued INTEGER NOT NULL,questions TEXT NOT NULL,step INTEGER NOT NULL DEFAULT 0,score INTEGER NOT NULL DEFAULT 0,fee INTEGER NOT NULL CHECK(fee IN (0,2)),reward INTEGER NOT NULL DEFAULT 0,state INTEGER NOT NULL DEFAULT 0 CHECK(state IN (0,1,2)))","CREATE INDEX IF NOT EXISTS arcade_owner_day ON arcade_rounds(member_id,day)","CREATE INDEX IF NOT EXISTS arcade_week ON arcade_rounds(game,day,state,score)","CREATE UNIQUE INDEX IF NOT EXISTS arcade_one_active ON arcade_rounds(member_id) WHERE state=0","CREATE TABLE IF NOT EXISTS post_dislikes(member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,PRIMARY KEY(member_id,post_id))","CREATE INDEX IF NOT EXISTS post_dislike_post ON post_dislikes(post_id)","CREATE TABLE IF NOT EXISTS comment_votes(member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,value INTEGER NOT NULL CHECK(value IN (-1,1)),PRIMARY KEY(member_id,comment_id))","CREATE INDEX IF NOT EXISTS comment_vote_comment ON comment_votes(comment_id)","CREATE TABLE IF NOT EXISTS comment_replies(comment_id INTEGER PRIMARY KEY REFERENCES comments(id) ON DELETE CASCADE,parent_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE)","CREATE TABLE IF NOT EXISTS point_events(id TEXT PRIMARY KEY,kind TEXT NOT NULL CHECK(kind IN ('gift','adjust')),sender TEXT REFERENCES members(id) ON DELETE SET NULL,recipient TEXT REFERENCES members(id) ON DELETE SET NULL,actor TEXT REFERENCES members(id) ON DELETE SET NULL,amount INTEGER NOT NULL CHECK(amount BETWEEN 1 AND 100000),reason TEXT,created INTEGER NOT NULL)","CREATE INDEX IF NOT EXISTS point_event_sender ON point_events(sender,created)","CREATE INDEX IF NOT EXISTS point_event_recipient ON point_events(recipient,created)","CREATE TRIGGER IF NOT EXISTS point_adjust_audit AFTER INSERT ON point_events WHEN NEW.kind='adjust' BEGIN INSERT INTO audit(actor,action,target,reason,created) VALUES(NEW.actor,'point-adjust',COALESCE(NEW.recipient,NEW.sender),CASE WHEN NEW.recipient IS NOT NULL THEN '+' ELSE '-' END || NEW.amount || ' 포인트 · ' || NEW.reason,NEW.created); END",...automatedBoardDDL];
 const migrated=new WeakMap();
-async function ensureBoard(db){if(!migrated.has(db)){const job=(async()=>{const ready=await db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name IN ('post_dislikes','comment_votes','comment_replies','arcade_rounds','point_events','automated_board_accounts')").first();if(ready?.n!==6)await db.batch(boardDDL.map(sql=>db.prepare(sql)))})().catch(e=>{migrated.delete(db);throw e});migrated.set(db,job)}await migrated.get(db)}
+async function ensureBoard(db){if(!migrated.has(db)){const job=(async()=>{const ready=await db.prepare("SELECT count(*) n FROM sqlite_master WHERE type='table' AND name IN ('post_dislikes','comment_votes','comment_replies','arcade_rounds','point_events','automated_board_accounts','automated_board_comment_runs')").first();if(ready?.n!==7)await db.batch(boardDDL.map(sql=>db.prepare(sql)))})().catch(e=>{migrated.delete(db);throw e});migrated.set(db,job)}await migrated.get(db)}
 const upCount="(SELECT count(*) FROM votes v WHERE v.post_id=p.id)";
 const downCount="(SELECT count(*) FROM post_dislikes d WHERE d.post_id=p.id)";
 const netCount=upCount+"-"+downCount;
@@ -297,7 +298,11 @@ export async function onRequest({request,env,waitUntil}){
  const pointId=(id,value)=>{check(typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),"전송 번호가 올바르지 않습니다.");return value.toLowerCase()};
  const audit=async(action,target,reason)=>run("INSERT INTO audit(actor,action,target,reason,created) VALUES(?,?,?,?,?)",member.id,action,String(target),reason,now());
  const automatedMembers=term=>all(
-   "SELECT a.nickname,a.created,a.post_id,p.title,p.hidden FROM automated_board_accounts a " +
+   "SELECT a.nickname,a.created,a.post_id,p.title,p.hidden," +
+   "(SELECT COUNT(*) FROM automated_board_comment_runs r WHERE r.account_id=a.id AND r.comment_id IS NOT NULL) comment_count," +
+   "(SELECT r.post_id FROM automated_board_comment_runs r JOIN posts t ON t.id=r.post_id " +
+   "JOIN comments c ON c.id=r.comment_id WHERE r.account_id=a.id AND t.hidden=0 AND c.hidden=0 " +
+   "ORDER BY r.tick DESC LIMIT 1) comment_post_id FROM automated_board_accounts a " +
    "LEFT JOIN posts p ON p.id=a.post_id WHERE instr(lower(a.nickname),lower(?))>0 OR ?='' " +
    "ORDER BY a.created DESC LIMIT 100",term,term);
  const assets={db,url:u,nexon:path=>cachedFetch(env,waitUntil,path)};
@@ -309,7 +314,11 @@ export async function onRequest({request,env,waitUntil}){
      endpoint:"https://fifagosu.com/api/community/ops/board-autopost"
    }),"접근이 제한됩니다.",403);
    const category=Array.from(cats)[Math.floor(Math.random()*cats.size)];
-   return json(await publishBoardPost(db,category,{preview:u.searchParams.get("preview")==="1"}));
+   if(u.searchParams.get("preview")==="1")return json(await publishBoardPost(db,category,{preview:true}));
+   await ensureBoard(db);
+   const post=await publishBoardPost(db,category);
+   const comment=await publishBoardComment(db);
+   return json({status:post.status,comment:comment.status});
  }
  if(p==="ops/kakao/daily"){
    check(request.method==="POST","허용되지 않는 요청입니다.",405);
@@ -385,7 +394,7 @@ export async function onRequest({request,env,waitUntil}){
      await ensureBoard(db);
      const id=integer(Number(u.searchParams.get("id"))),post=await first("SELECT p.id,p.category,p.prefix,p.title,p.body,p.squad,p.card_id,p.created,p.views,COALESCE(m.nickname,a.nickname,'탈퇴 회원') nickname,m.subject author_subject,m.id author_id,p.author=? own,"+upCount+" likes,"+downCount+" dislikes,CASE WHEN EXISTS(SELECT 1 FROM votes v WHERE v.post_id=p.id AND v.member_id=?) THEN 1 WHEN EXISTS(SELECT 1 FROM post_dislikes d WHERE d.post_id=p.id AND d.member_id=?) THEN -1 ELSE 0 END my_vote,EXISTS(SELECT 1 FROM bookmarks b WHERE b.post_id=p.id AND b.member_id=?) bookmarked FROM posts p LEFT JOIN members m ON p.author=m.id LEFT JOIN automated_board_accounts a ON a.post_id=p.id WHERE p.id=? AND p.hidden=0",member?.id||"",member?.id||"",member?.id||"",member?.id||"",id);
      check(post,"게시물을 찾을 수 없습니다.",404);
-     const comments=await all("SELECT c.id,c.body,c.created,COALESCE(m.nickname,'탈퇴 회원') nickname,m.subject author_subject,m.id author_id,c.author=? own,(SELECT parent_id FROM comment_replies r WHERE r.comment_id=c.id) parent_id,(SELECT count(*) FROM comment_votes v WHERE v.comment_id=c.id AND v.value=1) likes,(SELECT count(*) FROM comment_votes v WHERE v.comment_id=c.id AND v.value=-1) dislikes,COALESCE((SELECT value FROM comment_votes v WHERE v.comment_id=c.id AND v.member_id=?),0) my_vote FROM comments c LEFT JOIN members m ON c.author=m.id WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created LIMIT 200",member?.id||"",member?.id||"",id);const [cleanPost,...cleanComments]=await publicRows(env,db,[post,...comments]);return json({post:cleanPost,comments:cleanComments});
+     const comments=await all("SELECT c.id,c.body,c.created,COALESCE(m.nickname,a.nickname,'탈퇴 회원') nickname,m.subject author_subject,m.id author_id,c.author=? own,(SELECT parent_id FROM comment_replies r WHERE r.comment_id=c.id) parent_id,(SELECT count(*) FROM comment_votes v WHERE v.comment_id=c.id AND v.value=1) likes,(SELECT count(*) FROM comment_votes v WHERE v.comment_id=c.id AND v.value=-1) dislikes,COALESCE((SELECT value FROM comment_votes v WHERE v.comment_id=c.id AND v.member_id=?),0) my_vote FROM comments c LEFT JOIN members m ON c.author=m.id LEFT JOIN automated_board_comment_runs r ON r.comment_id=c.id LEFT JOIN automated_board_accounts a ON a.id=r.account_id WHERE c.post_id=? AND c.hidden=0 ORDER BY c.created LIMIT 200",member?.id||"",member?.id||"",id);const [cleanPost,...cleanComments]=await publicRows(env,db,[post,...comments]);return json({post:cleanPost,comments:cleanComments});
    }
    if(p==="mine"){const m=active();return json({
      squads:await all("SELECT id,name,payload,created FROM squads WHERE member_id=? ORDER BY created DESC LIMIT 100",m.id),

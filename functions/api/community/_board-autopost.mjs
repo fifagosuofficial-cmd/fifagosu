@@ -47,7 +47,7 @@ function dueSlot(time, last) {
   const schedule = boardSchedule(day);
   if (time < start + NIGHT_START) {
     // Measure from the actual previous publication. A delayed job remains eligible.
-    const delay = last ? (6 + Math.floor(last.slot / STEP) % 4) * STEP : 0;
+    const delay = last ? (6 + (Math.imul(Math.floor(last.slot / STEP), 0x9e3779b1) >>> 30)) * STEP : 0;
     if (time >= schedule[0] && (!last || time >= last.created + delay)) {
       return Math.floor(time / STEP) * STEP;
     }

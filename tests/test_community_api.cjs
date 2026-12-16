@@ -656,9 +656,9 @@ test("board autopost requires the scheduler and exposes the internal author thro
     }
     const [time] = boardSchedule(days[0]);
     const next = time + 7100;
-    const first = await publishBoardPost(env.COMMUNITY_DB, "squad", {time});
+    const first = await publishBoardPost(env.COMMUNITY_DB, "free", {time});
     assert.equal(first.status, "posted");
-    assert.equal((await publishBoardPost(env.COMMUNITY_DB, "squad", {time})).status, "waiting");
+    assert.equal((await publishBoardPost(env.COMMUNITY_DB, "free", {time})).status, "waiting");
     assert.equal((await publishBoardPost(env.COMMUNITY_DB, "pack", {time: next})).status, "posted");
     const authors = sql.prepare("SELECT id, nickname FROM automated_board_accounts ORDER BY created").all();
     assert.equal(authors.length, 2);
@@ -668,7 +668,7 @@ test("board autopost requires the scheduler and exposes the internal author thro
     const post = await callFixture(env, "post?id=" + first.id);
     assert.equal(post.status, 200);
     assert.equal(post.data.post.nickname, authors[0].nickname);
-    const search = await callFixture(env, "posts?category=squad&search=author&q=" + encodeURIComponent(authors[0].nickname));
+    const search = await callFixture(env, "posts?category=free&search=author&q=" + encodeURIComponent(authors[0].nickname));
     assert.equal(search.status, 200);
     assert.equal(search.data.posts[0]?.id, first.id);
     assert.equal(Object.hasOwn(post.data.post, "automatedMembers"), false);

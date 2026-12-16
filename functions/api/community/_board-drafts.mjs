@@ -98,20 +98,54 @@ const alternates = {
   ],
 };
 
+const siteThreads = [
+  {
+    title: "선수 팔려다 차트만 보고 있음",
+    body: "팀 바꿀까 싶어서 한두 장 정리할 생각이었는데 급락 목록부터 뒤져보게 되네. 살 선수 찾으려고 열었는데 내 선수부터 검색함. 하루 그래프만 보면 지금이라도 팔까 싶다가 일주일로 바꾸니까 또 생각 달라지고.\n\n오 주식사이트도 아니고 ㅋㅋㅋ 그래프 보고 있으니까 지금 던지긴 좀 아까워 보임. 일단 오늘은 안 팔고 내일 한 번 더 봐야지. 문제는 이렇게 미룬 카드가 한두 장이 아니라는 거 ㅋ",
+    replies: ["일주일 그래프 같이 보는거 편함. 하루치만 보고 들어갔다가 원래 가격인거 알 때 있음", "급락부터 볼 때 꼭 살 선수보다 내 선수 먼저 검색함 ㅋㅋ"],
+  },
+  {
+    title: "톱 팔 생각이었는데 공부터 좀 줘야겠음",
+    body: "공격이 답답하면 일단 톱 값부터 찾아보는데, 공이 거기까지 가지도 않은 경기면 톱 갈아봤자 똑같을 듯. 골 못넣은 장면만 기억나니까 자꾸 골결부터 탓하게 됨.\n\n전적진단 선수별 탭에서 공미랑 윙 기록까지 같이 보니까 톱한테 뭘 해보라고 한 건지도 애매함 ㅋㅋ 이 돈이면 중원부터 볼까 싶다. 일단 팀 다 갈기 전에 몇 판 더 하고 결정해야겠음.",
+    replies: ["공격수 바꾸기 전에 슈팅 자리까지 갔는지부터 보는 게 좋긴 함", "골 안들어간 장면만 생각나서 맨날 톱부터 보게 됨 ㅎㅎ"],
+  },
+  {
+    title: "강화창 켰다가 거래소만 보고 나옴",
+    body: "본카 가격 보고 이 정도면 한 번 누를만한데 했거든. 재료값도 한 장씩 보면 그럭저럭인데 정작 여러 장 넣는 걸로 계산하니까 머릿속에서 하던 계산이랑 완전 다름.\n\n재료비 펼쳐놓고 옆에 완성카 시세 띄우니까 고민 끝났네. 이 정도면 걍 bp나 모아야지,,, 그러고 밤에 이적시장 다시 켜서 재료 검색 안 할 자신은 없음 ㅋ,ㅋ",
+    replies: ["완성카랑 재료값 같이 생각하면 그냥 사는게 편한 날도 많음", "재료값 다 더해보고도 강화 누르는 게 문제긴 함 ㅋㅋ"],
+  },
+  {
+    title: "팀 봐달라고 쓰다 보면 글만 길어짐",
+    body: "요즘 왜 공격이 막히는지 물어볼라다가 포메 설명하고, 원톱 바꾼 얘기 하고, 중미까지 꺼내니까 글이 벌써 한참 길어짐. 내가 다시 읽어도 그래서 뭘 봐달라는 건지 모르겠더라.\n\n전적 결과 이미지로 뽑아서 올리고 고민되는 자리만 적으면 되겠네. 팀 볼 때는 어차피 화면 한 장 보고 대충 그림 나오는데 괜히 최근 경기를 다 설명할 뻔함 ㅎㅎ",
+    replies: ["텍스트로 한참 설명하는 것보다 결과표 하나 보는게 확실히 편함", "한줄 적고 사진 있으면 어디가 고민인지 보기는 좋겠다"],
+  },
+];
+
 export function draftBoardPost(category, recentTitles) {
-  const variants = drafts[category].flatMap(([title, remark, detail, extra], i) => {
+  if (category === "free" && Math.random() < 0.22) {
+    const fresh = siteThreads.filter(post => !recentTitles.includes(post.title));
+    if (fresh.length) {
+      const {title, body} = fresh[Math.floor(Math.random() * fresh.length)];
+      return {title, body};
+    }
+  }
+
+  const variants = drafts[category].flatMap(([, remark, detail, extra], i) => {
     const [middleTitle, longTitle] = alternates[category][i];
     return [
-      {title, body: remark},
-      {title: middleTitle, body: [remark, detail].join("\n\n")},
-      {title: longTitle, body: [remark, detail, extra].join("\n\n")},
+      {title: middleTitle, body: [remark, detail].join("\n\n"), length: "medium"},
+      {title: longTitle, body: [remark, detail, extra].join("\n\n"), length: "long"},
     ];
   });
   const available = variants.filter(post => !recentTitles.includes(post.title));
-  const options = available.length ? available : variants.sort(
+  const pool = available.length ? available : variants.sort(
     (left, right) => recentTitles.indexOf(right.title) - recentTitles.indexOf(left.title),
-  ).slice(0, 5);
-  return options[Math.floor(Math.random() * options.length)];
+  ).slice(0, 9);
+  const length = Math.random() < 0.36 ? "medium" : "long";
+  const preferred = pool.filter(post => post.length === length);
+  const options = preferred.length ? preferred : pool;
+  const {title, body} = options[Math.floor(Math.random() * options.length)];
+  return {title, body};
 }
 
 const replyTopics = {
@@ -167,6 +201,7 @@ const replyTopics = {
 export function draftBoardComment(category, title, excluded = []) {
   const i = drafts[category]?.findIndex(([base], index) =>
     base === title || alternates[category][index].includes(title));
-  const candidates = (replyTopics[category]?.[i] || []).filter(body => !excluded.includes(body));
+  const siteReplies = category === "free" ? siteThreads.find(post => post.title === title)?.replies : null;
+  const candidates = (siteReplies || replyTopics[category]?.[i] || []).filter(body => !excluded.includes(body));
   return candidates[Math.floor(Math.random() * candidates.length)] || null;
 }

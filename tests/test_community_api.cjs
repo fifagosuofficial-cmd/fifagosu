@@ -603,3 +603,37 @@ test("advertising analysis requires admin and exposes no invented figures before
  const result=await callFixture(env,"admin/adsense?range=analysis",null,"a");
  assert.equal(result.status,200);assert.equal(result.data.status,"not_configured");assert.equal(result.data.days,undefined);assert.equal(result.data.month,undefined);sql.close();
 });
+
+test("official AdSense reports with no activity may omit totals and row counts",async t=>{
+ const {env,sql}=fixture();
+ t.after(()=>sql.close());
+ Object.assign(env,{ADSENSE_ACCOUNT_ID:"pub-1",ADSENSE_CLIENT_ID:"client",ADSENSE_CLIENT_SECRET:"secret",ADSENSE_REFRESH_TOKEN:"refresh"});
+ const endDate={year:2026,month:12,day:16};
+ const request=t.mock.method(globalThis,"fetch",async url=>{
+  if(url==="https://oauth2.googleapis.com/token")return Response.json({access_token:"access"});
+  const reportUrl=new URL(url);
+  assert.equal(reportUrl.hostname,"adsense.googleapis.com");
+  assert.equal(reportUrl.searchParams.get("currencyCode"),"KRW");
+  const daily=reportUrl.searchParams.get("dimensions")==="DATE";
+  const headers=[
+   {name:"PAGE_VIEWS",type:"METRIC_TALLY"},
+   {name:"ESTIMATED_EARNINGS",type:"METRIC_CURRENCY",currencyCode:"KRW"}
+  ];
+  if(daily)headers.unshift({name:"DATE",type:"DIMENSION"});
+  const startDate=daily?{year:2026,month:10,day:16}:endDate;
+  return Response.json({headers,startDate,endDate});
+ });
+ const today=await callFixture(env,"admin/adsense?range=1",null,"a");
+ assert.equal(today.status,200);
+ assert.equal(today.data.status,"ok");
+ assert.equal(today.data.views,0);
+ assert.equal(today.data.earnings,0);
+ assert.equal(today.data.rpm,null);
+ const analysis=await callFixture(env,"admin/adsense?range=analysis",null,"a");
+ assert.equal(analysis.status,200);
+ assert.equal(analysis.data.status,"ok");
+ assert.equal(analysis.data.days.length,62);
+ assert.deepEqual(analysis.data.days.at(-1),{day:"2026-12-16",views:0,earnings:0,rpm:null});
+ assert.equal(analysis.data.month.total,0);
+ assert.equal(request.mock.callCount(),5);
+});

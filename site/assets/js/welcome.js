@@ -7,7 +7,7 @@ welcome.hidden=!valid;if(group.classList.contains("fg-fun-account"))group.hidden
 name.textContent=m.nickname;xp.textContent="("+m.rank.points.toLocaleString("ko-KR")+" 포인트)";img.src="/assets/ranks/cat-"+m.rank.grade+".svg";img.alt=m.rank.grade+"강냥";welcome.title=m.nickname+"님 환영합니다. "+xp.textContent;
 }
 document.addEventListener("fg:member",e=>render(e.detail));
-async function refresh(){try{const r=await fetch("/api/community/me",{credentials:"same-origin",cache:"no-store"});if(!r.ok){render(null);return}const j=await r.json();render(j.member)}catch{render(null)}}
+async function refresh(){try{const r=await fetch("/api/community/me",{credentials:"same-origin",cache:"no-store"});if(!r.ok){render(null);return}const j=await r.json();document.dispatchEvent(new CustomEvent("fg:member",{detail:j.member}))}catch{render(null)}}
 if(!document.querySelector(".fg-community"))refresh();
 window.addEventListener("pageshow",e=>{if(e.persisted)refresh()});
 })();

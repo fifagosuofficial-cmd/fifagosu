@@ -107,7 +107,18 @@ async function adsenseSummary(env,u){
    const date=new Date(Date.UTC(end.year,end.month-1,end.day-range+1));
    r=await report({year:date.getUTCFullYear(),month:date.getUTCMonth()+1,day:date.getUTCDate()},end,analysis);
   }
-  const metric=m=>{const i=r.headers?.findIndex(h=>h.name===m)??-1;if(i<0)throw Error("missing metric");const raw=r.totals?.cells?.[i]?.value??(String(r.totalMatchedRows)==="0"?"0":null);if(raw===null||raw===""||!Number.isFinite(Number(raw)))throw Error("missing value");return Number(raw)};
+  // AdSense can omit rows, totals, and totalMatchedRows when a report has no activity.
+  const cells=r.totals?.cells;
+  const emptyReport=(r.totalMatchedRows==null||String(r.totalMatchedRows)==="0")
+   &&(r.rows==null||(Array.isArray(r.rows)&&r.rows.length===0))
+   &&(cells==null||(Array.isArray(cells)&&cells.length===0));
+  const metric=m=>{
+   const i=r.headers?.findIndex(h=>h.name===m)??-1;
+   if(i<0)throw Error("missing metric");
+   const raw=cells?.[i]?.value??(emptyReport?"0":null);
+   if(raw===null||raw===""||!Number.isFinite(Number(raw)))throw Error("missing value");
+   return Number(raw);
+  };
   const views=metric("PAGE_VIEWS"),earnings=metric("ESTIMATED_EARNINGS"),currency=r.headers?.find(h=>h.name==="ESTIMATED_EARNINGS")?.currencyCode;
   if(currency!=="KRW"||views<0||!Number.isInteger(views))throw Error("invalid report");
   const fmt=d=>d&&[d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-");

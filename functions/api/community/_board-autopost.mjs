@@ -10,6 +10,7 @@ export const automatedBoardDDL = [
   "CREATE TABLE IF NOT EXISTS automated_board_accounts (id TEXT PRIMARY KEY, nickname TEXT NOT NULL COLLATE NOCASE UNIQUE, slot INTEGER NOT NULL UNIQUE, created INTEGER NOT NULL, post_id INTEGER UNIQUE REFERENCES posts(id) ON DELETE SET NULL)",
   "CREATE INDEX IF NOT EXISTS automated_board_created ON automated_board_accounts(created)",
   "CREATE TABLE IF NOT EXISTS automated_board_comment_runs (id TEXT PRIMARY KEY, tick INTEGER NOT NULL UNIQUE, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, ordinal INTEGER NOT NULL, account_id TEXT NOT NULL REFERENCES automated_board_accounts(id) ON DELETE CASCADE, comment_id INTEGER UNIQUE REFERENCES comments(id) ON DELETE SET NULL, UNIQUE (post_id,ordinal), UNIQUE (post_id,account_id))",
+  "CREATE INDEX IF NOT EXISTS automated_board_comment_author ON automated_board_comment_runs(account_id,tick DESC)",
 ];
 
 const given = ["골대", "침투", "빠른", "은카", "야간", "박스앞", "퇴근후", "빈털", "우당탕", "석양", "프리킥", "중거리", "무과금", "연장전", "바깥발", "옆그물", "달리는", "램프", "뒷공간", "소나기", "축구장", "스프린트"];

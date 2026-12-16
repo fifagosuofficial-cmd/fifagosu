@@ -9,15 +9,17 @@ const LATE_LIMIT = 20 * 60;
 export const automatedBoardDDL = [
   "CREATE TABLE IF NOT EXISTS automated_board_accounts (id TEXT PRIMARY KEY, nickname TEXT NOT NULL COLLATE NOCASE UNIQUE, slot INTEGER NOT NULL UNIQUE, created INTEGER NOT NULL, post_id INTEGER UNIQUE REFERENCES posts(id) ON DELETE SET NULL)",
   "CREATE INDEX IF NOT EXISTS automated_board_created ON automated_board_accounts(created)",
+  "CREATE TABLE IF NOT EXISTS automated_board_comment_runs (id TEXT PRIMARY KEY, tick INTEGER NOT NULL UNIQUE, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, ordinal INTEGER NOT NULL, account_id TEXT NOT NULL REFERENCES automated_board_accounts(id) ON DELETE CASCADE, comment_id INTEGER UNIQUE REFERENCES comments(id) ON DELETE SET NULL, UNIQUE (post_id,ordinal), UNIQUE (post_id,account_id))",
+  "CREATE INDEX IF NOT EXISTS automated_board_comment_author ON automated_board_comment_runs(account_id,tick DESC)",
 ];
 
 const given = ["골대", "침투", "빠른", "은카", "야간", "박스앞", "퇴근후", "빈털", "우당탕", "석양", "프리킥", "중거리", "무과금", "연장전", "바깥발", "옆그물", "달리는", "램프", "뒷공간", "소나기", "축구장", "스프린트"];
 const suffix = ["두더지", "수집가", "커피", "왼발", "연습생", "백호", "참새", "버스", "주인", "중미", "토끼", "루키", "마실", "까치", "로버", "대장", "조교", "소금빵", "패스", "고래", "감독", "산책"];
 const pick = list => list[Math.floor(Math.random() * list.length)];
-const nickname = () => {
+export function boardNickname() {
   const base = pick(given) + pick(suffix);
   return Math.random() < 0.25 ? base + Math.floor(Math.random() * 100) : base;
-};
+}
 
 export function boardSchedule(day) {
   // One stable schedule per Korean 08:00-to-08:00 day, even across isolates and retries.
@@ -52,7 +54,7 @@ export async function publishBoardPost(db, category, {time = Math.floor(Date.now
   await db.batch(automatedBoardDDL.map(sql => db.prepare(sql)));
   const prepare = (sql, ...params) => db.prepare(sql).bind(...params);
 
-  const taken = await prepare("SELECT id FROM automated_board_accounts WHERE slot=? OR created>? LIMIT 1", slot, time - 3600).first();
+  const taken = await prepare("SELECT id FROM automated_board_accounts WHERE slot=? OR (slot>0 AND created>?) LIMIT 1", slot, time - 3600).first();
   if (taken) return {status: "waiting"};
 
   const recent = await prepare(
@@ -61,11 +63,11 @@ export async function publishBoardPost(db, category, {time = Math.floor(Date.now
   const post = draftBoardPost(category, recent.results.map(row => row.title));
   for (let attempt = 0; attempt < 12; attempt++) {
     const id = crypto.randomUUID();
-    const name = nickname();
+    const name = boardNickname();
     const results = await db.batch([
       prepare(
         "INSERT OR IGNORE INTO automated_board_accounts(id,nickname,slot,created) SELECT ?,?,?,? " +
-        "WHERE NOT EXISTS(SELECT 1 FROM automated_board_accounts WHERE slot=? OR created>? OR nickname=?) " +
+        "WHERE NOT EXISTS(SELECT 1 FROM automated_board_accounts WHERE slot=? OR (slot>0 AND created>?) OR nickname=?) " +
         "AND NOT EXISTS(SELECT 1 FROM members WHERE nickname=? COLLATE NOCASE)",
         id, name, slot, time, slot, time - 3600, name, name,
       ),
@@ -79,7 +81,7 @@ export async function publishBoardPost(db, category, {time = Math.floor(Date.now
     if (results[0].meta.changes === 1) {
       return {status: "posted", id: results[1].meta.last_row_id, category};
     }
-    const occupied = await prepare("SELECT id FROM automated_board_accounts WHERE slot=? OR created>? LIMIT 1", slot, time - 3600).first();
+    const occupied = await prepare("SELECT id FROM automated_board_accounts WHERE slot=? OR (slot>0 AND created>?) LIMIT 1", slot, time - 3600).first();
     if (occupied) return {status: "waiting"};
   }
   throw new Error("Could not allocate a board author");

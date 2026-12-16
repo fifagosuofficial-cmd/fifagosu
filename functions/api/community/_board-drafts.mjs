@@ -130,10 +130,9 @@ export function draftBoardPost(category, recentTitles) {
     }
   }
 
-  const variants = drafts[category].flatMap(([title, remark, detail, extra], i) => {
+  const variants = drafts[category].flatMap(([, remark, detail, extra], i) => {
     const [middleTitle, longTitle] = alternates[category][i];
     return [
-      {title, body: remark, length: "short"},
       {title: middleTitle, body: [remark, detail].join("\n\n"), length: "medium"},
       {title: longTitle, body: [remark, detail, extra].join("\n\n"), length: "long"},
     ];
@@ -142,8 +141,7 @@ export function draftBoardPost(category, recentTitles) {
   const pool = available.length ? available : variants.sort(
     (left, right) => recentTitles.indexOf(right.title) - recentTitles.indexOf(left.title),
   ).slice(0, 9);
-  const draw = Math.random();
-  const length = draw < 0.04 ? "short" : draw < 0.36 ? "medium" : "long";
+  const length = Math.random() < 0.36 ? "medium" : "long";
   const preferred = pool.filter(post => post.length === length);
   const options = preferred.length ? preferred : pool;
   const {title, body} = options[Math.floor(Math.random() * options.length)];

@@ -670,6 +670,13 @@ test("board autopost requires the scheduler and exposes the internal author thro
     const search = await callFixture(env, "posts?category=squad&search=author&q=" + encodeURIComponent(authors[0].nickname));
     assert.equal(search.status, 200);
     assert.equal(search.data.posts[0]?.id, first.id);
+    assert.equal(Object.hasOwn(post.data.post, "automatedMembers"), false);
+    assert.equal(Object.hasOwn(search.data.posts[0], "automatedMembers"), false);
+    assert.equal((await callFixture(env, "admin/member-search", null, "b")).status, 403);
+    const admin = await callFixture(env, "admin/member-search?q=" + encodeURIComponent(authors[0].nickname), null, "a");
+    assert.equal(admin.status, 200);
+    assert.equal(admin.data.rows.length, 0);
+    assert.deepEqual(admin.data.automatedMembers.map(x => x.post_id), [first.id]);
   } finally {
     sql.close();
   }

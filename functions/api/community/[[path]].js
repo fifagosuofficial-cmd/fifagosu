@@ -296,6 +296,10 @@ export async function onRequest({request,env,waitUntil}){
  const pointHistory=async id=>all("SELECT e.kind,e.amount,e.created,CASE WHEN e.sender=? THEN -e.amount ELSE e.amount END delta,CASE WHEN e.kind='adjust' THEN '운영자' WHEN e.sender=? THEN COALESCE(r.nickname,'탈퇴 회원') ELSE COALESCE(s.nickname,'탈퇴 회원') END nickname FROM point_events e LEFT JOIN members s ON s.id=e.sender LEFT JOIN members r ON r.id=e.recipient WHERE e.sender=? OR e.recipient=? ORDER BY e.created DESC,e.id DESC LIMIT 100",id,id,id,id);
  const pointId=(id,value)=>{check(typeof value==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value),"전송 번호가 올바르지 않습니다.");return value.toLowerCase()};
  const audit=async(action,target,reason)=>run("INSERT INTO audit(actor,action,target,reason,created) VALUES(?,?,?,?,?)",member.id,action,String(target),reason,now());
+ const automatedMembers=term=>all(
+   "SELECT a.nickname,a.created,a.post_id,p.title,p.hidden FROM automated_board_accounts a " +
+   "LEFT JOIN posts p ON p.id=a.post_id WHERE instr(lower(a.nickname),lower(?))>0 OR ?='' " +
+   "ORDER BY a.created DESC LIMIT 100",term,term);
  const assets={db,url:u,nexon:path=>cachedFetch(env,waitUntil,path)};
  try{
  if(p==="ops/board-autopost"){
@@ -334,7 +338,7 @@ export async function onRequest({request,env,waitUntil}){
    if(p==="admin/social"){requireAdmin();await ensureSocial(db);await expireReports();return json({unread:(await first("SELECT count(*) n FROM private_contact WHERE status='new' AND created>?",now()-180*86400)).n,contacts:(await Promise.all(["new","review","done"].map(state=>all("SELECT c.id,c.kind,c.body,c.page,c.created,c.status,c.reply,COALESCE(m.nickname,'비회원') nickname FROM private_contact c LEFT JOIN members m ON m.id=c.member_id WHERE c.created>? AND c.status=? ORDER BY c.id DESC LIMIT 100",now()-180*86400,state)))).flat(),chat:[...await all("SELECT c.id,c.body,c.created,c.hidden,c.nickname,(SELECT count(*) FROM reported_chat_votes r WHERE r.chat_id=c.id) reports FROM reported_chat c ORDER BY created DESC LIMIT 100"),...await all("SELECT c.id,c.body,c.created,c.hidden,m.nickname,(SELECT count(*) FROM live_chat_reports r WHERE r.chat_id=c.id) reports FROM live_chat c JOIN members m ON m.id=c.author WHERE EXISTS(SELECT 1 FROM live_chat_reports r WHERE r.chat_id=c.id) ORDER BY c.created DESC LIMIT 100")].sort((a,b)=>b.created-a.created).slice(0,100)})}
 
    if(p==="points/history"){const m=active();await ensureBoard(db);return json({rows:await pointHistory(m.id),rank:(await authorRanks(db,[m.id])).get(m.id)})}
-   if(p==="admin/member-search"){requireAdmin();await ensureBoard(db);const term=(u.searchParams.get("q")||"").trim().slice(0,80);const rows=await all("SELECT m.id,m.nickname,m.created,m.suspended,"+XP_SQL+" points FROM members m WHERE instr(lower(COALESCE(m.nickname,'')),lower(?))>0 ORDER BY m.created DESC LIMIT 100",term);return json({rows:rows.map(x=>({...x,rank:rankFor(x.points),points:undefined}))})}
+   if(p==="admin/member-search"){requireAdmin();await ensureBoard(db);const term=(u.searchParams.get("q")||"").trim().slice(0,80);const rows=await all("SELECT m.id,m.nickname,m.created,m.suspended,"+XP_SQL+" points FROM members m WHERE instr(lower(COALESCE(m.nickname,'')),lower(?))>0 ORDER BY m.created DESC LIMIT 100",term);return json({rows:rows.map(x=>({...x,rank:rankFor(x.points),points:undefined})),automatedMembers:await automatedMembers(term)})}
    if(p==="admin/member-detail"){requireAdmin();await ensureBoard(db);const id=str(u.searchParams.get("id"),80);const x=await first("SELECT m.id,m.nickname,m.created,m.suspended,"+XP_SQL+" points,(SELECT count(*) FROM posts WHERE author=m.id AND hidden=0) posts,(SELECT count(*) FROM comments WHERE author=m.id AND hidden=0) comments,(SELECT count(*) FROM sessions WHERE member_id=m.id AND expires>?) sessions FROM members m WHERE m.id=?",now(),id);check(x,"회원을 찾을 수 없습니다.",404);return json({member:{...x,rank:rankFor(x.points),points:undefined},rows:await pointHistory(id),audit:await all("SELECT action,reason,created FROM audit WHERE target=? ORDER BY created DESC LIMIT 30",id)})}
    if(p==="game-status")return await arcadeApi({p,m:active(),db,env,u});
    if(p==="favorite"){const id=integer(Number(u.searchParams.get("card_id"))),g=integer(Number(u.searchParams.get("grade")),1,13);return json({saved:!!(member&&await first("SELECT 1 AS saved FROM favorites WHERE member_id=? AND card_id=? AND grade=?",member.id,id,g))})}
@@ -428,6 +432,7 @@ export async function onRequest({request,env,waitUntil}){
      const days=Array.from({length:7},(_,i)=>({day:new Date((kstDay-6+i)*86400000).toISOString().slice(0,10),members:0,posts:0,comments:0}));for(const row of activity){const d=days[row.day-(kstDay-6)];if(d&&["members","posts","comments"].includes(row.kind))d[row.kind]=row.n}
      return json({stats,days,generated:now(),
      members:(await all("SELECT m.id,m.nickname,m.created,m.suspended,"+XP_SQL+" points FROM members m ORDER BY m.created DESC LIMIT 100")).map(x=>({...x,rank:rankFor(x.points),points:undefined})),
+     automatedMembers:await automatedMembers(""),
      reports:await all("SELECT id,post_id,reason,status,created FROM reports ORDER BY status,created DESC LIMIT 100"),
      feedback:await all("SELECT f.id,f.kind,f.body,f.status,f.reply,f.created,m.nickname FROM feedback f JOIN members m ON m.id=f.member_id ORDER BY f.created DESC LIMIT 100"),
      posts:await all("SELECT id,title,category,prefix,hidden,created,views FROM posts ORDER BY created DESC LIMIT 100"),

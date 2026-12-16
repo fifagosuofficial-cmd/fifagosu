@@ -266,7 +266,12 @@ function marketReportView(){if(!reportData)return '<p class="fc-note">'+esc(repo
 async function reportAction(action){const el=$("fcMarketReportStatus"),c=$("fcMarketReportCanvas");if(!el||!reportData?.ready)return;try{if(action==="title"||action==="body"){const target=$(action==="title"?"fcMarketTitle":"fcMarketText");try{await navigator.clipboard.writeText(target.value)}catch{target.focus();target.select();if(!document.execCommand("copy"))throw Error("복사할 내용을 선택했습니다. 직접 복사해 주세요.")}el.textContent="복사했습니다.";return}const blob=await new Promise(resolve=>c.toBlob(resolve,"image/png"));if(!blob)throw Error("이미지를 생성하지 못했습니다.");const file=new File([blob],"피파고수_시세리포트_"+reportData.date+".png",{type:"image/png"});if(action==="share"&&navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:$("fcMarketTitle").value});el.textContent="공유했습니다."}catch(e){if(e.name!=="AbortError")throw e}return}const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);el.textContent=action==="share"?"이미지를 저장한 뒤 공유해 주세요.":"이미지 저장을 요청했습니다."}catch(e){el.textContent=e.message||"처리하지 못했습니다."}}
 function selectAdmin(tab){adminTab=tab;if(tab==="traffic")return loadTraffic();if(tab==="adsense")return loadAdsense();if(["usage","system"].includes(tab))return loadOps();if(tab==="marketReport")return loadMarketReport();if(tab==="feedback")return loadAdminFeedback();if(tab==="kakao")return loadKakao();renderAdmin()}
 
-function memberRows(rows){return entries(rows,x=>entry(x.nickname||"닉네임 미설정",date(x.created)+" · "+(x.suspended?"정지":"정상")+" · "+(x.rank?.name||"")+" · "+count(x.rank?.points)+" 포인트",btn("상세","data-admin","member-detail:"+x.id)+btn("포인트 조정","data-admin","points:"+x.id)+btn("로그인 해제","data-admin","member-sessions:"+x.id)+btn(x.suspended?"해제":"정지","data-admin","member:"+x.id+":"+(x.suspended?0:1))))}
+function memberRows(rows, automated = []){
+ const regular=entries(rows,x=>entry(x.nickname||"닉네임 미설정",date(x.created)+" · "+(x.suspended?"정지":"정상")+" · "+(x.rank?.name||"")+" · "+count(x.rank?.points)+" 포인트",btn("상세","data-admin","member-detail:"+x.id)+btn("포인트 조정","data-admin","points:"+x.id)+btn("로그인 해제","data-admin","member-sessions:"+x.id)+btn(x.suspended?"해제":"정지","data-admin","member:"+x.id+":"+(x.suspended?0:1))));
+ if(!automated.length)return regular;
+ const scheduled=entries(automated,x=>entry(x.nickname,"작성용 예비계정 · "+date(x.created)+(x.hidden?" · 게시글 숨김":""),x.post_id&&!x.hidden?'<a href="/board/?id='+encodeURIComponent(x.post_id)+'">글 보기</a>':""));
+ return '<h3>일반 회원</h3>'+regular+'<h3>작성용 예비계정</h3>'+scheduled;
+}
 async function showMember(id){const d=await get("admin/member-detail?id="+encodeURIComponent(id)),x=d.member;$("fcMemberDetailTitle").textContent=x.nickname||"닉네임 미설정";$("fcMemberDetailBody").innerHTML='<p>'+esc(x.rank.name+" · "+count(x.rank.points)+" 포인트 · "+(x.suspended?"정지":"정상"))+'</p><p>게시글 '+count(x.posts)+' · 댓글 '+count(x.comments)+' · 유효 세션 '+count(x.sessions)+'</p><h3>포인트 내역</h3>'+pointRows(d.rows)+'<h3>관리 이력</h3>'+entries(d.audit,r=>entry(r.action,date(r.created)+" · "+r.reason));$("fcMemberDialog").showModal()}
 let adminPointBusy=false,adminPointRequest=null;
 let workflowHealthData=null,workflowHealthBusy=false,workflowHealthAt=0;
@@ -318,17 +323,17 @@ function renderAdmin(){
  else if(adminTab==="feedback")h+=adminFeedbackView();
  else if(adminTab==="kakao")h+=kakaoView();
  else{
- const rows=adminData[adminTab]||[];h+='<p class="fc-note">최근 최대 100건 · '+rows.length+'건 표시</p><label class="fc-admin-filter">검색<input type="search" id="fcAdminSearch" placeholder="'+(adminTab==="members"?"회원 닉네임 검색":"현재 목록에서 검색")+'">'+(adminTab==="members"?'<button type="button" id="fcMemberSearch">전체 회원 검색</button>':"")+'</label><div id="fcAdminEntries">';
+ const rows=adminData[adminTab]||[];h+='<p class="fc-note">최근 최대 100건 · '+(rows.length+(adminTab==="members"?adminData.automatedMembers?.length||0:0))+'건 표시</p><label class="fc-admin-filter">검색<input type="search" id="fcAdminSearch" placeholder="'+(adminTab==="members"?"회원 닉네임 검색":"현재 목록에서 검색")+'">'+(adminTab==="members"?'<button type="button" id="fcMemberSearch">전체 회원 검색</button>':"")+'</label><div id="fcAdminEntries">';
  if(adminTab==="reports")h+=entries(rows,x=>entry("신고 #"+x.id+" · 글 #"+x.post_id,x.reason+" · "+x.status,'<a href="/board/?id='+x.post_id+'">글 보기</a> '+(x.status==="open"?btn("처리 완료","data-admin","report:"+x.id):"")));
 
- if(adminTab==="members")h+=memberRows(rows);
+ if(adminTab==="members")h+=memberRows(rows,adminData.automatedMembers);
  if(adminTab==="posts")h+=entries(rows,x=>entry(x.title,date(x.created)+" · "+(labels[x.category]||x.category)+" · 조회 "+count(x.views)+" · "+(x.hidden?"숨김":"공개"),'<a href="/board/?id='+x.id+'">보기</a> '+btn(x.hidden?"복구":"숨김","data-admin","post:"+x.id+":"+(x.hidden?0:1))));
  if(adminTab==="comments")h+=entries(rows,x=>entry(x.body,date(x.created)+" · 글 #"+x.post_id+" · "+(x.hidden?"숨김":"공개"),'<a href="/board/?id='+x.post_id+'">글 보기</a> '+btn(x.hidden?"복구":"숨김","data-admin","comment:"+x.id+":"+(x.hidden?0:1))));
  if(adminTab==="audit")h+=entries(rows,x=>entry(x.action+" · "+x.target,date(x.created)+" · "+x.reason));
  h+='</div>'}
  $("fcAdminBody").innerHTML=h;
  if($("fcMarketReportCanvas")){const canvas=$("fcMarketReportCanvas"),data=reportData;FGMarketReport.draw(canvas,data);document.fonts?.ready.then(()=>{if(canvas.isConnected)FGMarketReport.draw(canvas,data)})}
- if($("fcMemberSearch"))$("fcMemberSearch").onclick=act(async()=>{const d=await get("admin/member-search?q="+encodeURIComponent($("fcAdminSearch").value.trim()));if(adminTab==="members")$("fcAdminEntries").innerHTML=memberRows(d.rows)});
+ if($("fcMemberSearch"))$("fcMemberSearch").onclick=act(async()=>{const d=await get("admin/member-search?q="+encodeURIComponent($("fcAdminSearch").value.trim()));if(adminTab==="members")$("fcAdminEntries").innerHTML=memberRows(d.rows,d.automatedMembers)});
  if($("fcAdminSearch"))$("fcAdminSearch").oninput=e=>{const q=e.target.value.trim().toLowerCase();$("fcAdminEntries").querySelectorAll(".fc-entry").forEach(el=>el.hidden=!el.textContent.toLowerCase().includes(q))};
 }
 if(screen==="admin"){

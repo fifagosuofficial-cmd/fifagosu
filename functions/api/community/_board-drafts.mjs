@@ -98,20 +98,56 @@ const alternates = {
   ],
 };
 
+const siteThreads = [
+  {
+    title: "급락 탭은 보기 편하네",
+    body: "이적시장에서 살 선수 한 명 보는 건 금방인데, 아직 누굴 살지 못 정했을 때가 애매함. 후보 하나 검색하고 닫고, 다른 시즌 보고, 그러다 뭐 보던 중이었는지 까먹고 ㅋㅋ\n\n피파고수는 급등이랑 급락을 따로 볼 수 있어서 그럴 때 목록부터 훑기 편하네. 사고 싶은 선수가 나오면 그때 24시간만 보지 말고 일주일 그래프도 같이 보는 편이 나을 듯. 잠깐 빠진 건지 계속 떨어지는 건지 느낌이 다르니까.",
+    replies: ["일주일 그래프 같이 보는거 편함. 하루치만 보고 들어갔다가 원래 가격인거 알 때 있음", "급락부터 볼 때 꼭 살 선수보다 내 선수 먼저 검색함 ㅋㅋ"],
+  },
+  {
+    title: "전적진단 선수별 기록은 이럴 때 보기 좋다",
+    body: "공격이 답답하다고 느끼면 일단 톱부터 바꾸게 되는데, 사실 공이 거기까지 가지도 않은 경기면 톱 갈아봤자 똑같을 것 같음. 골 장면만 떠올리면 그걸 구분하기가 좀 어렵더라.\n\n피파고수 전적진단에서 선수별 기록을 한 번에 볼 수 있는 건 괜찮네. 톱 기록만 보고 끌 게 아니라 공미나 윙 기록도 옆에서 같이 보면 보강할 자리 고를 때 참고하기 좋을 듯. 전부 한꺼번에 갈면 뭐가 문제였는지 더 모르겠고.",
+    replies: ["공격수 바꾸기 전에 슈팅 자리까지 갔는지부터 보는 게 좋긴 함", "골 안들어간 장면만 생각나서 맨날 톱부터 보게 됨 ㅎㅎ"],
+  },
+  {
+    title: "강화 재료비 따로 볼 수 있는 건 편하네",
+    body: "강화할까 고민할 때 본카는 정해져 있으니까 재료 쪽에서 시간이 더 걸림. 한 장 가격이 괜찮아 보여도 여러 장 넣을 생각하면 처음에 머리로 계산한 거랑 좀 달라지고.\n\n피파고수에 재료비 보는 곳 있는 건 마음에 듦. 일단 전체 비용을 보고 나서 완성카 시세랑 비교하면, 상점 왔다갔다 하다가 괜히 누를 일이 좀 줄어들 듯. 계산 끝까지 하고도 누를지는 또 다른 얘기지만 ㅋㅋㅋ",
+    replies: ["완성카랑 재료값 같이 생각하면 그냥 사는게 편한 날도 많음", "재료값 다 더해보고도 강화 누르는 게 문제긴 함 ㅋㅋ"],
+  },
+  {
+    title: "전적 결과 이미지로 뽑는 건 괜찮다",
+    body: "스쿼드 얘기할 때 글로만 적으려니까 설명이 길어짐. 톱 바꿨다는 얘기 하다가 중원 얘기까지 나오고, 그러다 보면 처음에 뭘 물어보려 했는지 애매해짐.\n\n피파고수 전적진단 결과를 이미지로 저장할 수 있는 건 게시판에서 써먹기 좋겠네. 결과 하나 올리고 요즘 어느 자리부터 바꿀지 한 줄만 덧붙이면 보는 쪽도 얘기하기 쉬울 듯. 스쿼드 평가글에 같이 붙여도 되고.",
+    replies: ["텍스트로 한참 설명하는 것보다 결과표 하나 보는게 확실히 편함", "한줄 적고 사진 있으면 어디가 고민인지 보기는 좋겠다"],
+  },
+];
+
 export function draftBoardPost(category, recentTitles) {
+  if (category === "free" && Math.random() < 0.22) {
+    const fresh = siteThreads.filter(post => !recentTitles.includes(post.title));
+    if (fresh.length) {
+      const {title, body} = fresh[Math.floor(Math.random() * fresh.length)];
+      return {title, body};
+    }
+  }
+
   const variants = drafts[category].flatMap(([title, remark, detail, extra], i) => {
     const [middleTitle, longTitle] = alternates[category][i];
     return [
-      {title, body: remark},
-      {title: middleTitle, body: [remark, detail].join("\n\n")},
-      {title: longTitle, body: [remark, detail, extra].join("\n\n")},
+      {title, body: remark, length: "short"},
+      {title: middleTitle, body: [remark, detail].join("\n\n"), length: "medium"},
+      {title: longTitle, body: [remark, detail, extra].join("\n\n"), length: "long"},
     ];
   });
   const available = variants.filter(post => !recentTitles.includes(post.title));
-  const options = available.length ? available : variants.sort(
+  const pool = available.length ? available : variants.sort(
     (left, right) => recentTitles.indexOf(right.title) - recentTitles.indexOf(left.title),
-  ).slice(0, 5);
-  return options[Math.floor(Math.random() * options.length)];
+  ).slice(0, 9);
+  const draw = Math.random();
+  const length = draw < 0.1 ? "short" : draw < 0.48 ? "medium" : "long";
+  const preferred = pool.filter(post => post.length === length);
+  const options = preferred.length ? preferred : pool;
+  const {title, body} = options[Math.floor(Math.random() * options.length)];
+  return {title, body};
 }
 
 const replyTopics = {
@@ -167,6 +203,7 @@ const replyTopics = {
 export function draftBoardComment(category, title, excluded = []) {
   const i = drafts[category]?.findIndex(([base], index) =>
     base === title || alternates[category][index].includes(title));
-  const candidates = (replyTopics[category]?.[i] || []).filter(body => !excluded.includes(body));
+  const siteReplies = category === "free" ? siteThreads.find(post => post.title === title)?.replies : null;
+  const candidates = (siteReplies || replyTopics[category]?.[i] || []).filter(body => !excluded.includes(body));
   return candidates[Math.floor(Math.random() * candidates.length)] || null;
 }

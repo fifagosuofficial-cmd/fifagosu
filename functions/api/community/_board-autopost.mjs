@@ -4,7 +4,7 @@ const STEP = 600;
 const DAY = 86400;
 const START = 7 * 60;
 const KST_DAY_OFFSET = 3600;
-const LATE_LIMIT = 20 * 60;
+const NIGHT_START = 17 * 3600;
 
 export const automatedBoardDDL = [
   "CREATE TABLE IF NOT EXISTS automated_board_accounts (id TEXT PRIMARY KEY, nickname TEXT NOT NULL COLLATE NOCASE UNIQUE, slot INTEGER NOT NULL UNIQUE, created INTEGER NOT NULL, post_id INTEGER UNIQUE REFERENCES posts(id) ON DELETE SET NULL)",
@@ -41,18 +41,30 @@ export function boardSchedule(day) {
   return [...daytime, ...overnight.map(i => base + i * STEP)];
 }
 
-function dueSlot(time) {
+function dueSlot(time, last) {
   const day = Math.floor((time + KST_DAY_OFFSET) / DAY);
-  return [...boardSchedule(day - 1), ...boardSchedule(day)]
-    .findLast(slot => time >= slot && time - slot < LATE_LIMIT);
+  const start = day * DAY - KST_DAY_OFFSET;
+  const schedule = boardSchedule(day);
+  if (time < start + NIGHT_START) {
+    // Measure from the actual previous publication. A delayed job remains eligible.
+    const delay = last ? (6 + (Math.imul(Math.floor(last.slot / STEP), 0x9e3779b1) >>> 30)) * STEP : 0;
+    if (time >= schedule[0] && (!last || time >= last.created + delay)) {
+      return Math.floor(time / STEP) * STEP;
+    }
+    return undefined;
+  }
+  return schedule.findLast(slot => slot >= start + NIGHT_START && time >= slot);
 }
 
 export async function publishBoardPost(db, category, {time = Math.floor(Date.now() / 1000), preview = false} = {}) {
   if (preview) return {status: "preview", category, ...draftBoardPost(category, [])};
-  const slot = dueSlot(time);
-  if (slot === undefined) return {status: "waiting"};
   await db.batch(automatedBoardDDL.map(sql => db.prepare(sql)));
   const prepare = (sql, ...params) => db.prepare(sql).bind(...params);
+  const last = await prepare(
+    "SELECT slot,created FROM automated_board_accounts WHERE slot>0 ORDER BY created DESC LIMIT 1",
+  ).first();
+  const slot = dueSlot(time, last);
+  if (slot === undefined) return {status: "waiting"};
 
   const taken = await prepare("SELECT id FROM automated_board_accounts WHERE slot=? OR (slot>0 AND created>?) LIMIT 1", slot, time - 3600).first();
   if (taken) return {status: "waiting"};

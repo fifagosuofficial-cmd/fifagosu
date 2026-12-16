@@ -27,7 +27,7 @@ test("non-admin member cannot create notice",async()=>{
 test("popular feed applies inclusive 30-vote threshold before pagination",async()=>{
  const {onRequest}=await load();
  let sql="";
- const env={...enabled,COMMUNITY_DB:{prepare(s){if(s.includes("sqlite_master"))return {first:async()=>({n:7})};sql=s;return {bind(){return {all:async()=>({results:[{id:2,likes:30}]})}}}}}};
+ const env={...enabled,COMMUNITY_DB:{prepare(s){if(s.includes("sqlite_master"))return {first:async()=>({n:7})};if(s.startsWith("UPDATE posts SET category="))return {run:async()=>({})};sql=s;return {bind(){return {all:async()=>({results:[{id:2,likes:30}]})}}}}}};
  const r=await onRequest({request:new Request(origin+"/api/community/posts?category=popular"),env});
  assert.equal(r.status,200);
  assert.match(sql,/WHERE .*p\.hidden=0.*\(\(SELECT count\(\*\) FROM votes v WHERE v\.post_id=p\.id\)-\(SELECT count\(\*\) FROM post_dislikes d WHERE d\.post_id=p\.id\)\)>=30.*ORDER BY likes DESC.*LIMIT 30/);
@@ -66,7 +66,7 @@ test("login state queue is cleaned and capped before inserting more OAuth state"
 test("public verification uses the allowlisted subject, never a nickname, and never leaks subject",async()=>{
  const {onRequest}=await load();
  const rows=[{id:1,nickname:"피파고수",author_subject:"ordinary"},{id:2,nickname:"different",author_subject:"owner-sub"}];
- const env={...enabled,COMMUNITY_ADMIN_SUBS:"owner-sub",COMMUNITY_DB:{prepare(sql){if(sql.includes("sqlite_master"))return {first:async()=>({n:7})};return {bind(){return {all:async()=>({results:rows}),first:async()=>rows[1]}}}}}};
+ const env={...enabled,COMMUNITY_ADMIN_SUBS:"owner-sub",COMMUNITY_DB:{prepare(sql){if(sql.includes("sqlite_master"))return {first:async()=>({n:7})};if(sql.startsWith("UPDATE posts SET category="))return {run:async()=>({})};return {bind(){return {all:async()=>({results:rows}),first:async()=>rows[1]}}}}}};
  let r=await onRequest({request:new Request(origin+"/api/community/posts"),env});
  assert.equal(r.status,200);let j=await r.json();
  assert.deepEqual(j.posts.map(x=>x.verified),[false,true]);
@@ -654,10 +654,11 @@ test("board autopost requires the scheduler and exposes the internal author thro
         assert.ok(daytime[i] - daytime[i - 1] >= 3600 && daytime[i] - daytime[i - 1] <= 7200);
       }
     }
-    const [time, next] = boardSchedule(days[0]);
-    const first = await publishBoardPost(env.COMMUNITY_DB, "squad", {time});
+    const [time] = boardSchedule(days[0]);
+    const next = time + 7100;
+    const first = await publishBoardPost(env.COMMUNITY_DB, "free", {time});
     assert.equal(first.status, "posted");
-    assert.equal((await publishBoardPost(env.COMMUNITY_DB, "squad", {time})).status, "waiting");
+    assert.equal((await publishBoardPost(env.COMMUNITY_DB, "free", {time})).status, "waiting");
     assert.equal((await publishBoardPost(env.COMMUNITY_DB, "pack", {time: next})).status, "posted");
     const authors = sql.prepare("SELECT id, nickname FROM automated_board_accounts ORDER BY created").all();
     assert.equal(authors.length, 2);
@@ -667,7 +668,7 @@ test("board autopost requires the scheduler and exposes the internal author thro
     const post = await callFixture(env, "post?id=" + first.id);
     assert.equal(post.status, 200);
     assert.equal(post.data.post.nickname, authors[0].nickname);
-    const search = await callFixture(env, "posts?category=squad&search=author&q=" + encodeURIComponent(authors[0].nickname));
+    const search = await callFixture(env, "posts?category=free&search=author&q=" + encodeURIComponent(authors[0].nickname));
     assert.equal(search.status, 200);
     assert.equal(search.data.posts[0]?.id, first.id);
     assert.equal(Object.hasOwn(post.data.post, "automatedMembers"), false);

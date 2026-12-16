@@ -56,7 +56,7 @@ export async function publishBoardPost(db, category, {time = Math.floor(Date.now
   if (taken) return {status: "waiting"};
 
   const recent = await prepare(
-    "SELECT p.title FROM automated_board_accounts a JOIN posts p ON p.id=a.post_id ORDER BY a.created DESC LIMIT 45",
+    "SELECT p.title FROM automated_board_accounts a JOIN posts p ON p.id=a.post_id ORDER BY a.created DESC LIMIT 90",
   ).all();
   const post = draftBoardPost(category, recent.results.map(row => row.title));
   for (let attempt = 0; attempt < 12; attempt++) {

@@ -48,14 +48,68 @@ const drafts = {
   ],
 };
 
+const alternates = {
+  free: [
+    ["강화창까지 가놓고 bp만 지킴", "본카보다 재료값 볼 때 정신차려짐"],
+    ["방금 마지막판이라 했는데", "공경 이기고 끄는 거 생각보다 어렵다"],
+    ["패스 줄 데 고르다 공 뺏김", "상대보다 내가 먼저 급해지는게 문제"],
+    ["벤치에 공격수만 가득함", "교체 눌렀는데 바꿀 중미가 없음"],
+    ["찜목록 또 이상해짐", "선수 하나 사려다 아예 다른 팀 보는 중"],
+    ["골대맞고 바로 역습가네", "골 넣은 줄 알고 방향키 손뗐는데"],
+    ["벤치 국적까지 보는 중", "스쿼드 깔맞춤에 매물까지 맞춰야 됨"],
+    ["설정 하나 바꾸고 또 돌림", "포메 손보다가 오늘 할 게임 다함"],
+  ],
+  squad: [
+    ["새 톱 넣었더니 내려오는 자리부터 다르네", "원톱 바꿨더니 2선 쓰는 법도 달라짐"],
+    ["측면 한쪽만 올려보는중", "공격할 때 풀백 하나만 올리는 게 편함"],
+    ["센백 짝 맞추는 맛은 있네", "빠른 센백 옆자리엔 큰 애가 편한듯"],
+    ["팀갈은 수수료부터 떠오름", "톱은 두고 양쪽부터 바꿔봐야겠다"],
+    ["윙 방향 바꿔도 내가 접는쪽은 같음", "양발 달아줘도 내가 맨날 안으로만 감"],
+    ["수미는 뺏은 다음이 더 어려움", "수미 바꾸면 제일 먼저 티나는 게 첫패스"],
+    ["급여는 왜 쉬는걸 못보겠지", "급여 딱 맞추려다 선발만 또 바뀔판"],
+    ["중미 다 올라갔다가 뒷공간 훤함", "센백 앞에 한명은 놔둬야 마음편하네"],
+  ],
+  review: [
+    ["등지는 톱은 받아주는 게 편함", "박스까지 공 못 가져갈 때 큰 톱이 편한 이유"],
+    ["빠른데 첫터치가 길면 쓰기빡셈", "윙어 받을 때 공 튀는 거 은근 신경 쓰임"],
+    ["너무 묵직하면 패스각부터 없어짐", "스탯 좋은 거랑 몸 편하게 도는 건 좀 다르네"],
+    ["센백 한 번 털린거만 기억남", "센터백 비교할 때 내 커서부터 봐야될듯"],
+    ["키퍼 찾아보면 의견이 다 다름", "키퍼 한두경기 써보고 사기인지 모르겠음"],
+    ["크로스 올릴때 윙어 차이가 좀 남", "접고 차는 윙이랑 올리는 윙은 따로 있나봄"],
+    ["중미로 반대편 길게 찌르는 맛", "롱패스 편한 중미 은근 갈아타기 어렵네"],
+  ],
+  tips: [
+    ["코너 찰때 먼쪽도 한번 봄", "코너킥에 한명만 따라가다 뒤쪽 비더라"],
+    ["후반에 같은 패스 또 끊김", "전반에 먹히던 루트 막히면 측면부터 돌림"],
+    ["박스앞에서 한번 멈춰보는중", "질주 누르고 공받는 버릇부터 고쳐야됨"],
+    ["톱 교체하기 전에 슈팅횟수 확인", "골결 문제인줄 알았는데 슈팅부터 별로 없음"],
+    ["막판에 중앙패스 한방 욕심이 화근", "한 골 앞일 때 정면으로 찌르는 버릇 있음"],
+    ["카드부터 사면 급여 또 꼬임", "포지션 안 정하고 선수 먼저 사면 생기는일"],
+    ["급하다고 슛부터 누르는 버릇", "지고 있을때일수록 박스 근처에서 더 급해짐"],
+  ],
+  pack: [
+    ["선수팩 열기 전에 이미 스쿼드 짬", "팩 열기 전엔 내가 쓸 선수 나올것같음"],
+    ["팩 이름에서 이미 기대치 올라감", "선수팩은 이름 말고 범위부터 보는 게 나은듯"],
+    ["받고 바로 까는 게 습관임", "모아뒀다 까고싶은데 인벤 빨간점 못참음"],
+    ["잘떴다 했는데 거래불가네", "거래불가 좋은 카드 나와도 어디 쓸지 고민됨"],
+    ["선택팩 까고 시세창 켜놓음", "선택팩은 쓸걸 고를지 팔걸 고를지부터 애매"],
+    ["보상 받았는데 인벤에서 못찾음", "팩 어디있는지부터 찾는날은 유독 오래걸림"],
+    ["팩 열면 매물창도 같이 보게됨", "팩에서 잘 나와도 팔릴지부터 생각남"],
+  ],
+};
+
 export function draftBoardPost(category, recentTitles) {
-  const rows = drafts[category];
-  const available = rows.filter(([title]) => !recentTitles.includes(title));
-  const options = available.length ? available : [...rows].sort(
-    ([left], [right]) => recentTitles.indexOf(right) - recentTitles.indexOf(left),
-  ).slice(0, 2);
-  const [title, remark, detail, extra] = options[Math.floor(Math.random() * options.length)];
-  const length = Math.random();
-  const body = length < 0.33 ? remark : length < 0.68 ? [remark, detail].join("\n\n") : [remark, detail, extra].join("\n\n");
-  return {title, body};
+  const variants = drafts[category].flatMap(([title, remark, detail, extra], i) => {
+    const [middleTitle, longTitle] = alternates[category][i];
+    return [
+      {title, body: remark},
+      {title: middleTitle, body: [remark, detail].join("\n\n")},
+      {title: longTitle, body: [remark, detail, extra].join("\n\n")},
+    ];
+  });
+  const available = variants.filter(post => !recentTitles.includes(post.title));
+  const options = available.length ? available : variants.sort(
+    (left, right) => recentTitles.indexOf(right.title) - recentTitles.indexOf(left.title),
+  ).slice(0, 5);
+  return options[Math.floor(Math.random() * options.length)];
 }

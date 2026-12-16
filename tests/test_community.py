@@ -101,7 +101,8 @@ def test_ad_slots_are_ready_but_do_not_load_network_without_ids(tmp_path):
     home = (out / "index.html").read_text("utf-8")
     assert '"enabled": true' in home
     assert 'name="google-adsense-account" content="ca-pub-2025317658537963"' in home
-    assert "adsbygoogle.js?client=ca-pub-2025317658537963" in home
+    assert BeautifulSoup(home, "html.parser").select_one('[data-ad-auto="1"]')
+    assert "adsbygoogle.js?client=" not in home
     assert (out / "ads.txt").read_text("utf-8") == "google.com, pub-2025317658537963, DIRECT, f08c47fec0942fa0\n"
     assert "adsbygoogle.js?client=" not in (out / "admin/index.html").read_text("utf-8")
     loader = (out / "assets/js/ads.js").read_text("utf-8")

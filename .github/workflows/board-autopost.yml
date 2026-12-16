@@ -33,4 +33,4 @@ jobs:
           target="$URL"
           if [[ "$PREVIEW" == "true" ]]; then target="$URL?preview=1"; fi
           response=$(curl --max-time 25 --retry 2 --retry-delay 2 -fsS -X POST -H "Authorization: Bearer $token" "$target")
-          jq -e 'select(.status == "waiting" or .status == "preview" or .status == "posted")' <<< "$response"
+          jq -e '.status == "waiting" or .status == "preview" or .status == "posted"' <<< "$response" > /dev/null

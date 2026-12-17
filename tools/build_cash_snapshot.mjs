@@ -5,7 +5,11 @@ const origins=[origin,'https://fifagosu.pages.dev'];
 let preferred=null;
 async function requestJSON(base,path){
  const r=await fetch(base+path,{signal:AbortSignal.timeout(25000),headers:{accept:'application/json'}});
- if(!r.ok)throw Error(new URL(base).host+' '+path+' HTTP '+r.status);
+ if(!r.ok){
+  const body=await r.text(),title=(body.match(/<title[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||'',code=(body.match(/(?:error code|error\s+)(?:\s*[:#]\s*|\s+)(\d{3,4})/i)||[])[1]||'';
+  const detail=(r.headers.get('content-type')||'').includes('json')?body.slice(0,180):title.replace(/\s+/g,' ').trim();
+  throw Error(new URL(base).host+' '+path+' HTTP '+r.status+' · ray '+(r.headers.get('cf-ray')||'none')+' · '+detail+' '+code);
+ }
  return r.json();
 }
 async function get(path){

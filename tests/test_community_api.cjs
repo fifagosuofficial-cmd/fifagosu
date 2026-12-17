@@ -756,3 +756,24 @@ test("editorial drafts vary by style and do not repeat recent titles or bodies",
  assert.ok(styles.size>=10);
  assert.equal(draftBoardPost("review",[]),null);
 });
+
+test("automation and action-only events do not inflate board views or visitor counts",async()=>{
+ const {sql,env}=fixture(),{onRequest}=await load();
+ const b={token:"a".repeat(32),page:"board",source:"direct",device:"desktop",kind:1};
+ const hit=async(route,body,headers={})=>{
+  const r=await onRequest({request:new Request(origin+"/api/community/"+route,{method:"POST",headers:{Origin:origin,"Content-Type":"application/json","User-Agent":"Mozilla/5.0","CF-Connecting-IP":"192.0.2.1",...headers},body:JSON.stringify(body)}),env});
+  assert.equal(r.status,200);return r.json();
+ };
+ try{
+  for(const ua of ["ChatGPT-User","Claude-User","Perplexity-User","python-requests/2.32","GitHub-Actions"]){await hit("traffic",b,{"User-Agent":ua});assert.equal((await hit("view",{post_id:1},{"User-Agent":ua})).counted,false)}
+  await hit("traffic",b,{"X-FG-Automation":"1"});
+  assert.equal((await hit("view",{post_id:1},{"X-FG-Automation":"1"})).counted,false);
+  await hit("traffic",{...b,kind:0});
+  let r=await callFixture(env,"admin/traffic?range=1",null,"a");
+  assert.equal(r.data.days.at(-1).visitors,0);assert.equal(r.data.days.at(-1).views,0);
+  assert.equal(sql.prepare("SELECT views FROM posts WHERE id=1").get().views,0);
+  await hit("traffic",b);
+  r=await callFixture(env,"admin/traffic?range=1",null,"a");
+  assert.equal(r.data.days.at(-1).visitors,1);assert.equal(r.data.days.at(-1).views,1);
+ }finally{sql.close()}
+});

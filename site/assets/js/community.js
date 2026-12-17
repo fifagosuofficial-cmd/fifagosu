@@ -89,7 +89,7 @@ function previewBoard(){
  if(["localhost","127.0.0.1","[::1]"].includes(location.hostname))localBoardPreview();
  else $("fcPosts").innerHTML='<tr><td colspan="6" class="fc-empty">회원 서버 연결 전입니다.</td></tr>';
 }
-const recordView=async id=>{if(navigator.webdriver)return null;try{return await post("view",{post_id:id})}catch{return null}};
+const recordView=async id=>{try{const test=new URLSearchParams(location.search).get("fg-test")==="1";if(test)sessionStorage.setItem("fg-test","1");if(test||sessionStorage.getItem("fg-test")==="1"||navigator.webdriver||navigator.globalPrivacyControl||navigator.doNotTrack==="1"||localStorage.getItem("fg-traffic-off")==="1")return null;return await post("view",{post_id:id})}catch{return null}};
 const canAct=()=>!!member?.nickname&&!member.suspended;
 const voteButtons=(x,kind)=>[1,-1].map(v=>'<button type="button" class="fc-vote '+(v===1?'fc-up':'fc-down')+'" data-vote-kind="'+kind+'" data-vote-id="'+x.id+'" data-vote-value="'+v+'" aria-label="'+(v===1?'추천':'비추천')+'" aria-pressed="'+(x.my_vote===v)+'" '+(!canAct()||x.own&&x.my_vote!==v?'disabled':'')+'><span aria-hidden="true">'+(v===1?'👍':'👎')+'</span> '+(kind==='post'?(v===1?'추천 ':'비추천 '):'')+count((v===1?x.likes:x.dislikes)||0)+'</button>').join("");
 function setBoardMode(mode){$("fcBoardList").hidden=mode==="write";$("fcPost").hidden=mode!=="post";$("fcComposer").hidden=mode!=="write";$("fcTabs").hidden=mode==="write";$("fcListTitle").hidden=mode!=="post";syncMobileWrite();root.classList.toggle("fc-reading",mode==="post");if(mode!=="post"){selected=0;const ad=$("fcBoardAd");if(ad)$("fcBoardList").prepend(ad)}document.dispatchEvent(new CustomEvent("fg:ad-layout"))}

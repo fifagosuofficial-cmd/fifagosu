@@ -77,6 +77,7 @@ const trafficPages=new Set(["home","diag","market","trade","squad","cards","sim"
 const trafficSources=new Set(["direct","fmkorea","inven","naver","google","dcinside","youtube","daum","instagram","other"]);
 const trafficDevices=new Set(["desktop","mobile","tablet","other"]);
 const trafficDay=t=>Math.floor((t+32400)/86400);
+const excludeMetrics=(request,admin=false)=>admin||request.headers.get("X-FG-Automation")==="1"||request.headers.get("Sec-GPC")==="1"||request.headers.get("DNT")==="1"||/bot|crawl|spider|headless|preview|curl|wget|ChatGPT-User|Claude-User|Claude-Web|Perplexity-User|OAI-Search|GoogleOther|Bytespider|CCBot|python-requests|aiohttp|playwright|puppeteer|selenium|github-actions|node-fetch|undici|Go-http-client/i.test(request.headers.get("User-Agent")||"")||/prefetch|prerender/i.test((request.headers.get("Purpose")||"")+" "+(request.headers.get("Sec-Purpose")||""))||request.cf?.botManagement?.verifiedBot===true;
 const trafficDDL="CREATE TABLE IF NOT EXISTS traffic_events(day INTEGER NOT NULL, visitor TEXT NOT NULL, minute INTEGER NOT NULL, page TEXT NOT NULL, source TEXT NOT NULL, device TEXT NOT NULL, kind INTEGER NOT NULL CHECK(kind IN (0,1)), PRIMARY KEY(day,visitor,minute,page,kind)) WITHOUT ROWID";
 const trafficV2DDL="CREATE TABLE IF NOT EXISTS traffic_events_v2(day INTEGER NOT NULL,visitor TEXT NOT NULL,event TEXT NOT NULL,session TEXT NOT NULL,minute INTEGER NOT NULL,page TEXT NOT NULL,source TEXT NOT NULL,device TEXT NOT NULL,type TEXT NOT NULL,entry INTEGER NOT NULL,feature TEXT NOT NULL,seconds INTEGER NOT NULL,PRIMARY KEY(day,visitor,event)) WITHOUT ROWID";
 const trafficFeatures=new Set(["diag_official","diag_manager","diag_pstats","diag_ranker","diag_stats","diag_growth","diag_changes","diag_time","diag_shot","diag_form","diag_line","diag_image","diag_download","diag_share","card_search","card_detail","card_price","card_feat","card_club","card_stat","card_pos","card_grade","card_favorite","card_review","new_card","market_card","squad_generate","squad_mode","squad_save","squad_image","squad_share","squad_picker","boost_budget","boost_lookup","boost_mode","boost_step","enhance_sim","enhance_auto","pack_open","cash_calc","board_read","board_search","board_write","board_comment","news_click","mini_penalty","mini_lifting","mini_player","mini_price"]);
@@ -154,7 +155,7 @@ async function trafficSummary(db,u){
  const q=(s,...a)=>db.prepare(s).bind(...a),all=async(s,...a)=>(await q(s,...a).all()).results;
  await q("DELETE FROM traffic_events WHERE day<?",start).run();await q("DELETE FROM traffic_events_v2 WHERE day<?",start).run();
  const combined="(SELECT day,visitor,minute,page,source,device,kind FROM traffic_events UNION ALL SELECT day,visitor,minute,page,source,device,CASE WHEN type='page' THEN 1 ELSE 0 END kind FROM traffic_events_v2)";
- const rows=await all("SELECT day,count(DISTINCT visitor) visitors,sum(kind) views FROM "+combined+" WHERE day>=? AND day<=? GROUP BY day",start,day);
+ const rows=await all("SELECT day,count(DISTINCT CASE WHEN kind=1 THEN visitor END) visitors,sum(kind) views FROM "+combined+" WHERE day>=? AND day<=? GROUP BY day",start,day);
  const extra=await all("SELECT day,SUM(entry) entries,SUM(CASE WHEN type='action' THEN 1 ELSE 0 END) actions FROM traffic_events_v2 WHERE day>=? AND day<=? GROUP BY day",start,day);
  const days=Array.from({length:30},(_,i)=>({day:new Date((start+i)*86400000).toISOString().slice(0,10),visitors:0,views:0,entries:0,actions:0}));
  for(const r of rows){const d=days[r.day-start];if(d){d.visitors=r.visitors;d.views=r.views}}for(const r of extra){const d=days[r.day-start];if(d){d.entries=r.entries;d.actions=r.actions}}
@@ -517,14 +518,14 @@ export async function onRequest({request,env,waitUntil}){
    return json({ok:true});
  }
  if(p==="ops-event"){
-   if(admin||request.headers.get("Sec-GPC")==="1"||request.headers.get("DNT")==="1"||/bot|crawl|spider|headless|preview|curl|wget|ChatGPT-User|Claude-User|Claude-Web|Perplexity-User|OAI-Search|GoogleOther|Bytespider|CCBot/i.test(request.headers.get("User-Agent")||""))return json({ok:true});
+   if(excludeMetrics(request,admin))return json({ok:true});
    check(raw.length<=200&&b&&Object.keys(b).length===3&&opsFeatures.has(b.feature)&&opsOutcomes.has(b.outcome)&&Number.isInteger(b.ms)&&b.ms>=0&&b.ms<=300000,"잘못된 기능 통계 요청입니다.");
    await ensureOps(db);const t=now();await run(opsInsert,Math.floor(t/3600),"feature",b.feature,b.outcome,b.ms,b.ms,t);
    if(Math.random()<0.01)await run("DELETE FROM ops_counts WHERE hour<?",(trafficDay(t)-29)*24-9);
    return json({ok:true});
  }
  if(p==="traffic"){
-   if(admin||request.headers.get("Sec-GPC")==="1"||request.headers.get("DNT")==="1"||/bot|crawl|spider|headless|preview|curl|wget/i.test(request.headers.get("User-Agent")||"")||/prefetch|prerender/i.test((request.headers.get("Purpose")||"")+" "+(request.headers.get("Sec-Purpose")||"")))return json({ok:true});
+   if(excludeMetrics(request,admin))return json({ok:true});
    check(raw.length<=600&&b&&typeof b.token==="string"&&/^[a-f0-9]{32}$/.test(b.token)&&trafficPages.has(b.page)&&trafficSources.has(b.source)&&trafficDevices.has(b.device)&&(b.kind===0||b.kind===1),"잘못된 통계 요청입니다.");
    await ensureTraffic(db);const t=now(),day=trafficDay(t),visitor=await sha(day+":"+b.token);
    if(b.v===2){
@@ -563,7 +564,7 @@ export async function onRequest({request,env,waitUntil}){
  }
  if(p==="view"){
    const id=integer(b.post_id),ua=request.headers.get("User-Agent")||"",ip=request.headers.get("CF-Connecting-IP")||"";
-   if(admin||!ua||request.headers.get("Sec-GPC")==="1"||request.headers.get("DNT")==="1"||/bot|crawl|spider|headless|preview|curl|wget|ChatGPT-User|Claude-User|Claude-Web|Perplexity-User|OAI-Search|GoogleOther|Bytespider|CCBot/i.test(ua)||/prefetch|prerender/i.test((request.headers.get("Purpose")||"")+" "+(request.headers.get("Sec-Purpose")||""))||(!member&&!ip))return json({ok:true,counted:false});
+   if(excludeMetrics(request,admin)||!ua||(!member&&!ip))return json({ok:true,counted:false});
    await ensureBoard(db);
    const day=Math.floor((now()+32400)/86400);
    const visitor=hex(await crypto.subtle.sign("HMAC",await chatKey(),enc.encode("fg-board-view:"+day+":"+(member?"member:"+member.id:"browser:"+ip+":"+ua.slice(0,300)))));

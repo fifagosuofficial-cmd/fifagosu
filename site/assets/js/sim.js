@@ -756,16 +756,19 @@ function cashUnavailable(){
 async function cashRun(refresh=false){
  if(cashBusy)return;if(cashRows&&!refresh){cashRender();return}
  cashBusy=true;window.FGUsage?.("cash_calc");const started=Date.now();
- const saved=readCashCache();if(saved){cashMeta=saved;cashRows=saved.rows;cashRender()}
- else{$('cashSrc').textContent='저장된 결과 조회 중…';$('cashOut').innerHTML=fgLoading('저장된 결과 조회 중')}
- try{
-  const d=await getJSON(PAPI+'/cash-snapshot');if(d.version!==1||!d.rows?.length)throw Error('자료 없음');
-  cashMeta=d;cashRows=d.rows;try{localStorage.setItem(cashCacheKey,JSON.stringify(d))}catch{}cashRender();
-  window.FGMetric?.('cash_calc','ok',Date.now()-started);
- }catch(e){
-  let backup=saved; if(!backup){try{const d=await getJSON('/assets/cash-last-good.json');if(d.version===1&&d.rows?.length)backup=d}catch{}}
-  if(backup){cashMeta={...backup,loadFailed:true};cashRows=backup.rows;cashRender()}else cashUnavailable();window.FGMetric?.('cash_calc',backup?'cached':'error',Date.now()-started)
+ const valid=d=>d?.version===1&&Array.isArray(d.rows)&&d.rows.length&&Number.isFinite(Date.parse(d.generated));
+ function show(d){if(!valid(d))return false;if(cashMeta&&Date.parse(d.generated)<Date.parse(cashMeta.generated))return true;cashMeta=d;cashRows=d.rows;cashRender();return true}
+ const saved=readCashCache();if(saved)show(saved);
+ if(!cashRows){
+  try{const inline=JSON.parse(document.getElementById('cashInitial')?.textContent||'null');show(inline)}catch{}
  }
+ if(!cashRows){$('cashSrc').textContent='저장된 결과 조회 중…';$('cashOut').innerHTML=fgLoading('저장된 결과 조회 중')}
+ const backup=!cashRows?getJSON('/assets/cash-last-good.json').then(d=>show(d)).catch(()=>false):Promise.resolve(true);
+ try{
+  const d=await getJSON(PAPI+'/cash-snapshot');if(!valid(d))throw Error('자료 없음');
+  if(show(d)){try{localStorage.setItem(cashCacheKey,JSON.stringify(cashMeta))}catch{}}
+  window.FGMetric?.('cash_calc','ok',Date.now()-started);
+ }catch(e){await backup;if(cashRows){cashMeta={...cashMeta,loadFailed:true};cashRender()}else cashUnavailable();window.FGMetric?.('cash_calc',cashRows?'cached':'error',Date.now()-started)}
  finally{cashBusy=false}
 }
 function cashRender(){

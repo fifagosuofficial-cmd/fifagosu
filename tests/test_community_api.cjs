@@ -668,6 +668,8 @@ test("board autopost requires the scheduler and exposes the internal author thro
     const post = await callFixture(env, "post?id=" + first.id);
     assert.equal(post.status, 200);
     assert.equal(post.data.post.nickname, authors[0].nickname);
+    assert.equal(post.data.post.automated, true);
+    assert.ok(Array.isArray(post.data.related));
     const search = await callFixture(env, "posts?category=free&search=author&q=" + encodeURIComponent(authors[0].nickname));
     assert.equal(search.status, 200);
     assert.equal(search.data.posts[0]?.id, first.id);
@@ -714,6 +716,7 @@ test("scheduled comments reuse another post author or create a separate writing 
     const comments = await callFixture(env, "post?id=" + second.id);
     assert.equal(comments.status, 200);
     assert.equal(comments.data.comments[0]?.nickname, newAuthor.nickname);
+    assert.equal(comments.data.comments[0]?.automated, true);
     assert.ok(!("account_id" in comments.data.comments[0]));
     assert.ok(!("automatedMembers" in comments.data.comments[0]));
     const admin = await callFixture(env, "admin/member-search?q=" + encodeURIComponent(newAuthor.nickname), null, "a");
@@ -725,4 +728,19 @@ test("scheduled comments reuse another post author or create a separate writing 
     Math.random = originalRandom;
     sql.close();
   }
+});
+
+test("editorial drafts vary by style and do not repeat recent titles or bodies", async()=>{
+ const {boardStyleNames,draftBoardPost,draftBoardComment}=await import("../functions/api/community/_board-drafts.mjs");
+ assert.equal(new Set(boardStyleNames).size,20);
+ const titles=[],bodies=[],styles=new Set();
+ for(let i=0;i<120;i++){
+  const category=["free","tips","pack"][i%3],p=draftBoardPost(category,titles,bodies);
+  assert.ok(p?.title&&p?.body);assert.ok(!titles.includes(p.title));assert.ok(!bodies.includes(p.body));
+  titles.push(p.title);bodies.push(p.body);styles.add(p.style);
+  const c=draftBoardComment(category,p.title,[],p.body);
+  assert.ok(c);const second=draftBoardComment(category,p.title,[c],p.body);assert.ok(second&&second!==c);
+ }
+ assert.ok(styles.size>=10);
+ assert.equal(draftBoardPost("review",[]),null);
 });

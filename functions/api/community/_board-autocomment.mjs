@@ -32,7 +32,7 @@ export async function publishBoardComment(db, {time = Math.floor(Date.now() / 10
   if (await tooSoon()) return {status: "waiting"};
 
   const {results} = await prepare(
-    "SELECT p.id,p.title,p.category,p.created,a.id AS author_id,COUNT(r.id) AS written " +
+    "SELECT p.id,p.title,p.body,p.category,p.created,a.id AS author_id,COUNT(r.id) AS written " +
     "FROM automated_board_accounts a JOIN posts p ON p.id=a.post_id " +
     "LEFT JOIN automated_board_comment_runs r ON r.post_id=p.id " +
     "WHERE p.hidden=0 AND p.created BETWEEN ? AND ? GROUP BY p.id ORDER BY p.created DESC LIMIT 60",
@@ -50,7 +50,7 @@ export async function publishBoardComment(db, {time = Math.floor(Date.now() / 10
     "WHERE r.post_id=? OR r.tick>=? ORDER BY r.tick DESC LIMIT 60",
     post.id, tick - 144,
   ).all();
-  const body = draftBoardComment(post.category, post.title, previous.results.map(row => row.body));
+  const body = draftBoardComment(post.category, post.title, previous.results.map(row => row.body), post.body);
   if (!body) return {status: "waiting"};
 
   const existing = Math.random() < 0.55 ? await prepare(

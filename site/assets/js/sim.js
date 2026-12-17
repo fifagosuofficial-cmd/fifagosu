@@ -448,9 +448,7 @@ function initEnhCinema(){
 
 .fg-enh-inline[data-phase="ng"] .fg-enh-holder{animation:fgInlineRestore 1s ease-out both;filter:grayscale(.35) drop-shadow(0 4px 6px #000)}
 .fg-enh-inline[data-phase="ng"] .fg-enh-wall,.fg-enh-inline[data-phase="ng"] .fg-enh-lights{opacity:.4}
-.fg-enh-firework{position:absolute;left:var(--origin-x);top:var(--origin-y);width:var(--size);height:var(--size);border-radius:50%;background:var(--spark);box-shadow:0 0 5px var(--spark),0 0 10px var(--spark);opacity:0;animation:fgInlineFirework 1.05s cubic-bezier(.12,.65,.35,1) var(--delay) both}
-.fg-enh-firework.trail{width:2px;height:14px;border-radius:2px}
-.fg-enh-firework.confetti{border-radius:1px;width:4px;height:8px;box-shadow:0 0 3px var(--spark)}
+.fg-enh-pyro{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
 .fg-enh-inline[data-phase="charge"]{cursor:pointer}
 .fg-enh-inline[data-phase="charge"] .fg-enh-skip{font-size:10px}
 .fg-enh-fragment-wrap{position:absolute;left:50%;top:50%;width:158px;height:218px;margin:-119px 0 0 -79px;clip-path:var(--piece);animation:fgInlineShatter .7s ease-in both}
@@ -459,7 +457,6 @@ function initEnhCinema(){
 @keyframes fgInlineReveal{0%{transform:scale(.97)}45%{transform:scale(1.035)}100%{transform:scale(1)}}
 @keyframes fgInlineRestore{0%,52%{opacity:0;transform:scale(.96)}100%{opacity:1;transform:scale(1)}}
 @keyframes fgInlineShatter{0%{opacity:1;transform:none}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(.8)}}
-@keyframes fgInlineFirework{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}8%{opacity:1}45%{opacity:1;transform:translate(var(--mx),var(--my)) rotate(var(--rot)) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot)) scale(.35)}}
 .fg-enh-inline.no-motion *{animation:none!important}
 @media(max-width:480px){.fg-enh-inline{height:285px}.fg-enh-wall{width:30%}}
 @media(prefers-reduced-motion:reduce){.fg-enh-inline *{animation:none!important;transition:none!important}.fg-enh-effects,.fg-enh-beam{display:none}}
@@ -472,21 +469,68 @@ function enhCardCopy(){
 function enhWait(stage,ms){
  return new Promise(resolve=>{let timeout;const done=()=>{clearTimeout(timeout);stage.removeEventListener('fg-enh-skip',done);resolve()};stage.addEventListener('fg-enh-skip',done,{once:true});timeout=setTimeout(done,ms)});
 }
+/* Continuous stadium floor fountains, with independently seeded visual particles. */
 function enhFireworks(effects,width,grade){
- const palette=grade>=11?['#fff','#d9b7ff','#79e8ff','#ffcfed']:grade>=8?['#fff','#ffe99b','#ffbd38','#ff8b53']:['#fff','#8effcb','#86d9ff','#ffe7a1','#ffa8df'];
- const radius=Math.max(40,Math.min(103,width*.19));
- // Two synchronized volleys from each side, independent from the enhancement RNG.
- for(let wave=0;wave<2;wave++)for(let side=0;side<2;side++)for(let i=0;i<30;i++){
-  const p=document.createElement('i'),a=i*Math.PI*2/30+(wave*.19),rad=radius*(.65+(i%5)*.11),dx=Math.cos(a)*rad,dy=Math.sin(a)*rad;
-  p.className='fg-enh-firework'+(i%5===0?' trail':i%4===0?' confetti':'');
-  p.style.setProperty('--origin-x',side?(wave?'84%':'78%'):(wave?'16%':'22%'));
-  p.style.setProperty('--origin-y',wave?'30%':'52%');
-  p.style.setProperty('--spark',palette[(i+wave+side)%palette.length]);
-  p.style.setProperty('--size',i%3===0?'4px':'2px');
-  p.style.setProperty('--mx',dx*.72+'px');p.style.setProperty('--my',dy*.72+'px');
-  p.style.setProperty('--dx',dx+'px');p.style.setProperty('--dy',dy+25+'px');
-  p.style.setProperty('--rot',i*31+'deg');p.style.setProperty('--delay',wave*.45+(i%3)*.025+'s');effects.append(p);
+ const canvas=document.createElement('canvas');canvas.className='fg-enh-pyro';canvas.setAttribute('aria-hidden','true');
+ const w=Math.max(1,effects.clientWidth||width),h=Math.max(1,effects.clientHeight||308);
+ const dpr=Math.min(2,window.devicePixelRatio||1);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+ const ctx=canvas.getContext('2d');if(!ctx)return ()=>{};
+ effects.append(canvas);ctx.setTransform(dpr,0,0,dpr,0,0);
+ let seed=0x6f9b4321+grade;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ const sprite=(stops)=>{
+  const c=document.createElement('canvas');c.width=c.height=96;const g=c.getContext('2d');
+  const fade=g.createRadialGradient(48,48,0,48,48,48);stops.forEach(([at,color])=>fade.addColorStop(at,color));
+  g.fillStyle=fade;g.fillRect(0,0,96,96);return c;
+ };
+ const fire=sprite([[0,'rgba(255,255,255,.95)'],[.18,'rgba(215,250,255,.92)'],[.4,'rgba(70,203,255,.7)'],[.67,'rgba(0,115,255,.3)'],[1,'rgba(0,80,255,0)']]);
+ const smoke=sprite([[0,'rgba(110,196,245,.25)'],[.4,'rgba(66,151,219,.2)'],[1,'rgba(40,115,170,0)']]);
+ const scale=h/308,base=h*.86,outer=Math.max(12,w*.105),inner=Math.min(w*.24,Math.max(outer+13,w/2-94));
+ const jets=[{x:outer,kind:'flame'},{x:w-outer,kind:'flame'},{x:inner,kind:'spark'},{x:w-inner,kind:'spark'}];
+ const particles=[];let raf=0,stopped=false,start=null,last=null,carry=0;
+ const emit=(jet)=>{
+  const flame=jet.kind==='flame',life=flame?.40+rand()*.40:.48+rand()*.47;
+  particles.push({kind:jet.kind,x:jet.x+(rand()-.5)*5*scale,y:base,
+   vx:(rand()-.5)*(flame?24:40)*scale,vy:-(flame?300+rand()*150:385+rand()*155)*scale,
+   life,age:0,size:(flame?10+rand()*14:.6+rand()*1.15)*scale,phase:rand()*6.28,white:rand()>.18});
+ };
+ function frame(now){
+  if(stopped)return;if(start===null){start=last=now}
+  const elapsed=(now-start)/1000,dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
+  ctx.clearRect(0,0,w,h);
+  // The floor jets run continuously throughout the success animation.
+  carry+=dt*60;const ticks=Math.floor(carry);carry-=ticks;
+  for(let t=0;t<ticks;t++)for(const jet of jets){
+   const count=jet.kind==='spark'?10:4;
+   for(let i=0;i<count;i++)emit(jet);
+  }
+  ctx.globalCompositeOperation='lighter';
+  for(const jet of jets){
+   const glow=jet.kind==='flame'?14:8;
+   ctx.globalAlpha=.65*(.85+.15*Math.sin(elapsed*31));
+   ctx.drawImage(fire,jet.x-glow*scale,base-glow*scale,glow*2*scale,glow*2*scale);
+  }
+  for(let i=particles.length-1;i>=0;i--){
+   const p=particles[i];p.age+=dt;if(p.age>=p.life){particles.splice(i,1);continue}
+   const t=p.age/p.life,px=p.x,py=p.y;
+   p.x+=p.vx*dt;p.y+=p.vy*dt;
+   if(p.kind==='spark'){
+    p.vy+=390*scale*dt;p.vx*=1+.22*dt;
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-t*.8)*(.7+.3*Math.sin(p.phase+p.age*35)**2);
+    ctx.strokeStyle=p.white?'#f7ffff':'#b8dfff';ctx.lineWidth=p.size;
+    const trail=.025+.018*(1-t);ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(px-p.vx*trail,py-p.vy*trail);ctx.stroke();
+   }else{
+    p.vy+=65*scale*dt;p.x+=Math.sin(p.phase+p.age*18)*dt*13*scale;
+    const size=p.size*(.65+t*1.4);
+    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=(1-t)*.6;ctx.drawImage(smoke,p.x-size*1.5,p.y-size*1.5,size*3,size*3);
+    ctx.globalCompositeOperation='lighter';ctx.globalAlpha=(1-t)*(.43+.24*Math.sin(p.phase+p.age*20)**2);
+    ctx.drawImage(fire,p.x-size,p.y-size,size*2,size*2);
+   }
+  }
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  raf=requestAnimationFrame(frame);
  }
+ raf=requestAnimationFrame(frame);
+ return ()=>{stopped=true;cancelAnimationFrame(raf);canvas.remove()};
 }
 function enhResetStage(){
  const stage=$('fgEnhStage');if(!stage||stage.dataset.phase==='charge')return;
@@ -497,7 +541,7 @@ async function singleEnhCinema(){
  if(!SEL||from>=MAX||from>=to||attemptCost(from)===null){step();return}
  const stage=$('fgEnhStage'),effects=stage.querySelector('.fg-enh-effects'),verdict=stage.querySelector('.fg-enh-verdict'),skip=stage.querySelector('.fg-enh-skip');
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches,old=enhCardCopy();
- let skipped=false;const skipNow=()=>{if(skipped)return;skipped=true;stage.classList.add('no-motion');stage.dispatchEvent(new Event('fg-enh-skip'))};
+ let skipped=false,stopPyro=()=>{};const skipNow=()=>{if(skipped)return;skipped=true;stage.classList.add('no-motion');stage.dispatchEvent(new Event('fg-enh-skip'))};
  const skipKey=e=>{if(e.code!=='Space'&&e.key!==' ')return;e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)skipNow()};
  const one=$('smEOne'),oneLabel=one.textContent;
  lockEnh(true);enhSkipActive=skipNow;one.disabled=false;one.textContent='건너뛰기';stage.dataset.phase='idle';stage.classList.remove('gold','plat','no-motion');effects.replaceChildren();verdict.textContent='강화 진행 중';skip.textContent='건너뛰기 · SPACE';skip.hidden=false;stage.addEventListener('click',skipNow);document.addEventListener('keydown',skipKey,true);
@@ -508,14 +552,14 @@ async function singleEnhCinema(){
   const success=ok>prevOk;
   if(success){
    stage.classList.toggle('gold',cur>=8&&cur<11);stage.classList.toggle('plat',cur>=11);
-   if(!skipped&&!reduced)enhFireworks(effects,stage.clientWidth,cur);
+   if(!skipped&&!reduced)stopPyro=enhFireworks(effects,stage.clientWidth,cur);
   }else if(!skipped&&!reduced){
    const pieces=['polygon(0 0,55% 0,42% 36%,0 49%)','polygon(55% 0,100% 0,100% 43%,42% 36%)','polygon(0 49%,42% 36%,60% 70%,0 100%)','polygon(42% 36%,100% 43%,100% 100%,60% 70%)','polygon(0 100%,60% 70%,100% 100%)'];
    pieces.forEach((piece,i)=>{const w=document.createElement('div');w.className='fg-enh-fragment-wrap';w.style.setProperty('--piece',piece);w.style.setProperty('--dx',[-64,76,-95,96,0][i]+'px');w.style.setProperty('--dy',[-55,-65,62,75,95][i]+'px');w.style.setProperty('--rot',[-30,35,-45,38,12][i]+'deg');const clone=old.cloneNode(true);clone.classList.add('fg-enh-fragment');w.append(clone);effects.append(w)});
   }
   stage.classList.toggle('no-motion',skipped||reduced);stage.dataset.phase=success?'ok':'ng';verdict.textContent=(success?'강화 성공':'강화 실패')+' · '+from+'강 → '+cur+'강';enhTone(success?'ok':'ng');skip.hidden=true;
-  if(!skipped&&!reduced)await enhWait(stage,1750);
- }finally{effects.replaceChildren();skip.hidden=true;stage.removeEventListener('click',skipNow);document.removeEventListener('keydown',skipKey,true);enhSkipActive=null;one.textContent=oneLabel;if(stage.dataset.phase==='charge')stage.dataset.phase='idle';lockEnh(false);matShow()}
+  if(!skipped&&!reduced)await enhWait(stage,success?3500:1750);
+ }finally{stopPyro();effects.replaceChildren();skip.hidden=true;stage.removeEventListener('click',skipNow);document.removeEventListener('keydown',skipKey,true);enhSkipActive=null;one.textContent=oneLabel;if(stage.dataset.phase==='charge')stage.dataset.phase='idle';lockEnh(false);matShow()}
 }
 initEnhCinema();
 

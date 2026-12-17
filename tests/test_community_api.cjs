@@ -27,7 +27,7 @@ test("non-admin member cannot create notice",async()=>{
 test("popular feed applies inclusive 30-vote threshold before pagination",async()=>{
  const {onRequest}=await load();
  let sql="";
- const env={...enabled,COMMUNITY_DB:{prepare(s){if(s.includes("sqlite_master"))return {first:async()=>({n:7})};if(s.startsWith("UPDATE posts SET category="))return {run:async()=>({})};sql=s;return {bind(){return {all:async()=>({results:[{id:2,likes:30}]})}}}}}};
+ const env={...enabled,COMMUNITY_DB:{prepare(s){if(s.includes("sqlite_master"))return {first:async()=>({n:8})};if(s.startsWith("UPDATE posts SET category="))return {run:async()=>({})};sql=s;return {bind(){return {all:async()=>({results:[{id:2,likes:30}]})}}}}}};
  const r=await onRequest({request:new Request(origin+"/api/community/posts?category=popular"),env});
  assert.equal(r.status,200);
  assert.match(sql,/WHERE .*p\.hidden=0.*\(\(SELECT count\(\*\) FROM votes v WHERE v\.post_id=p\.id\)-\(SELECT count\(\*\) FROM post_dislikes d WHERE d\.post_id=p\.id\)\)>=30.*ORDER BY likes DESC.*LIMIT 30/);
@@ -40,13 +40,25 @@ test("popular is a read-only derived category, even for authenticated members",a
  assert.equal(r.status,400);
 });
 
-test("view increment is an aggregate, same-origin request, excluding hidden posts",async()=>{
- const {onRequest}=await load();let sql="",args=[];
- const env={...enabled,COMMUNITY_DB:{prepare(s){sql=s;return {bind(...a){args=a;return {run:async()=>({meta:{changes:1}})}}}}}};
- const r=await onRequest({request:new Request(origin+"/api/community/view",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({post_id:42})}),env});
- assert.equal(r.status,200);
- assert.equal(sql,"UPDATE posts SET views=views+1 WHERE id=? AND hidden=0");
- assert.deepEqual(args,[42]);
+test("views count once per visitor per day, exclude known bots and hidden posts",async()=>{
+ const {sql,env}=fixture(),{onRequest}=await load();
+ const view=async(ua,ip,id=1,who="")=>{
+  const headers={Origin:origin,"Content-Type":"application/json","User-Agent":ua,"CF-Connecting-IP":ip};
+  if(who)headers.Cookie="fg_session="+who.repeat(64);
+  const r=await onRequest({request:new Request(origin+"/api/community/view",{method:"POST",headers,body:JSON.stringify({post_id:id})}),env});
+  assert.equal(r.status,200);return r.json();
+ };
+ try{
+  assert.equal((await view("Mozilla/5.0","192.0.2.1")).counted,true);
+  assert.equal((await view("Mozilla/5.0","192.0.2.1")).counted,false);
+  assert.equal((await view("ChatGPT-User","192.0.2.2")).counted,false);
+  assert.equal((await view("Mozilla/5.0","192.0.2.2")).counted,true);
+  assert.equal((await view("Mozilla/5.0","192.0.2.3",1,"a")).counted,false);
+  assert.equal(sql.prepare("SELECT views FROM posts WHERE id=1").get().views,2);
+  sql.prepare("UPDATE posts SET hidden=1 WHERE id=1").run();
+  assert.equal((await view("Mozilla/5.0","192.0.2.4")).counted,false);
+  assert.equal(sql.prepare("SELECT views FROM posts WHERE id=1").get().views,2);
+ }finally{sql.close()}
 });
 
 test("login state queue is cleaned and capped before inserting more OAuth state",async()=>{
@@ -66,7 +78,7 @@ test("login state queue is cleaned and capped before inserting more OAuth state"
 test("public verification uses the allowlisted subject, never a nickname, and never leaks subject",async()=>{
  const {onRequest}=await load();
  const rows=[{id:1,nickname:"피파고수",author_subject:"ordinary"},{id:2,nickname:"different",author_subject:"owner-sub"}];
- const env={...enabled,COMMUNITY_ADMIN_SUBS:"owner-sub",COMMUNITY_DB:{prepare(sql){if(sql.includes("sqlite_master"))return {first:async()=>({n:7})};if(sql.startsWith("UPDATE posts SET category="))return {run:async()=>({})};return {bind(){return {all:async()=>({results:rows}),first:async()=>rows[1]}}}}}};
+ const env={...enabled,COMMUNITY_ADMIN_SUBS:"owner-sub",COMMUNITY_DB:{prepare(sql){if(sql.includes("sqlite_master"))return {first:async()=>({n:8})};if(sql.startsWith("UPDATE posts SET category="))return {run:async()=>({})};return {bind(){return {all:async()=>({results:rows}),first:async()=>rows[1]}}}}}};
  let r=await onRequest({request:new Request(origin+"/api/community/posts"),env});
  assert.equal(r.status,200);let j=await r.json();
  assert.deepEqual(j.posts.map(x=>x.verified),[false,true]);

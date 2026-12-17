@@ -31,9 +31,9 @@ pack:[
 ["팩 선택 기준","팩별 구성과 거래 조건은 공식 안내에 따라 달라짐","구성 범위와 사용 조건 비교","팩 고를 때 범위를 먼저 확인하시나요?"]]
 };
 const casual=q=>q.replace(/보시나요\?$/,"봄?").replace(/하시나요\?$/,"함?").replace(/인가요\?$/,"임?").replace(/있으신가요\?$/,"있음?");
-const polite=f=>f.replace(/있음$/,"있습니다").replace(/어려움$/,"어렵습니다").replace(/아님$/,"아닙니다").replace(/임$/,"입니다").replace(/됨$/,"됩니다").replace(/줄어듦$/,"줄어듭니다").replace(/달라짐$/,"달라집니다");
+const polite=f=>f.replace(/있음$/,"있습니다").replace(/어려움$/,"어렵습니다").replace(/아님$/,"아닙니다").replace(/임$/,"입니다").replace(/됨$/,"됩니다").replace(/줄어듦$/,"줄어듭니다").replace(/달라짐$/,"달라집니다").replace(/흔들릴 수 있음$/,"흔들릴 수 있습니다").replace(/않음$/,"않습니다").replace(/해야 함$/,"해야 합니다").replace(/필요함$/,"필요합니다");
 const styles=[
-["직설형",(t,f,c,q)=>[t+" 기준부터 봐야됨",f+"\n"+c+"부터"]],
+["직설형",(t,f,c,q)=>[t+" 이거부터 보자",f+"\n"+c+"부터"]],
 ["존댓말",(t,f,c,q)=>[t+" 어떻게 보시나요?",polite(f)+".\n"+c+"도 필요합니다.\n\n"+q]],
 ["음슴체",(t,f,c,q)=>[t+" 체크할 부분",f+"\n"+c+" 권장"]],
 ["모바일형",(t,f,c,q)=>[t+" 볼때 뭐부터 봄",f+"\n\n"+casual(q)]],
@@ -50,7 +50,7 @@ const styles=[
 ["축약형",(t,f,c,q)=>[t+" 체크 ㄱ",c+"\n"+f]],
 ["토론형",(t,f,c,q)=>[t+" 의견 갈릴듯",q+"\n\n"+f+"\n"+c+"\n다른 기준도 있을까요?"]],
 ["정보형",(t,f,c,q)=>[t+" 참고사항",polite(f)+".\n"+c+"를 권장합니다."]],
-["혼용형",(t,f,c,q)=>[t+" 이건 어떠신가요",f+"\n"+c+"도 해보면 좋을듯요"]],
+["혼용형",(t,f,c,q)=>[t+" 이건 어떠신가요",f+"\n"+c+"도 해두는 게 좋을듯요"]],
 ["부호최소형",(t,f,c,q)=>[t+" 먼저 볼거",c+"\n"+f]],
 ["비교형",(t,f,c,q)=>[t+" 비교 기준 정리","비교 전: "+f+"\n확인: "+c+"\n"+q]]
 ];
@@ -64,10 +64,10 @@ export function draftBoardPost(category,recentTitles=[],recentBodies=[]){
 }
 const legacy={"재료비 보고 창닫음":"강화 재료비","골대쪽으로 공가는 순간":"전적진단","공경 한판만이 제일 어려움":"전적진단"};
 const replies=[
-(t,f,c,q)=>c+"부터 보는 게 좋을듯",
+(t,f,c,q)=>c+"부터 하는 게 좋을듯",
 (t,f,c,q)=>f,
-(t,f,c,q)=>"추가로 "+c+"도 괜찮겠네요",
-(t,f,c,q)=>"비교 기준은 "+c+" 쪽",
+(t,f,c,q)=>"추가로 "+c+"도 필요하겠네요",
+(t,f,c,q)=>"그럴 때는 "+c+"부터",
 (t,f,c,q)=>casual(q),
 (t,f,c,q)=>"정리하면 "+f+"\n"+c+" 권장",
 (t,f,c,q)=>c+"도 체크 ㄱ",
@@ -83,7 +83,7 @@ const replies=[
 (t,f,c,q)=>"ㄹㅇ "+f,
 (t,f,c,q)=>"기준을 정해두면 편함\n"+c,
 (t,f,c,q)=>"흠 "+casual(q),
-(t,f,c,q)=>"정확한 판단을 위해 "+c+"도 해보시면 좋겠습니다"
+(t,f,c,q)=>"정확한 판단을 위해 "+c+"도 필요하겠습니다"
 ];
 export function draftBoardComment(category,title,excluded=[],postBody=""){
  const list=topics[category]||[];

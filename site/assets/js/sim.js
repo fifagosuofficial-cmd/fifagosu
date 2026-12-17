@@ -746,6 +746,39 @@ $('smPQ').addEventListener('input',()=>{if(!LIST)return;const q=$('smPQ').value.
 
 /* ================= 현질 효율: 확률표 기댓값 ================= */
 /* 기댓값은 {bp: BP 카드 합, pv: 선수 시세 합(수수료 전), miss: 값을 못 매긴 확률} 로 따로 모아 두고, 수수료는 그릴 때 적용해요. */
+/* Named-player probability rows use the explicit class and exact enhancement price.
+   The official table groups successive player rows under the same rowspan class. */
+const namedCashKey=t=>String(t||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase();
+const namedCashSeasonKey=t=>namedCashKey(t).replace(/[.\-]/g,'').replace(/^(\d+)kleaguebest$/,'$1kb').replace(/heroes$/,'hr');
+let namedCashPool=null,namedCashIndex=null;
+function namedCashSeasonIds(label){
+  const k=namedCashSeasonKey(label);if(!k)return [];
+  return Object.entries(SEASONS).filter(([id,v])=>namedCashSeasonKey(v[0])===k).map(([id])=>+id);
+}
+function namedCashRow(name,previous){
+  const pieces=String(name||'').split(/\s*·\s*/),last=pieces.pop();
+  const match=last.match(/^(.+?)\s*\(\s*(\d+)\s*강\s*\)$/);
+  if(!match)return {season:pieces.length?null:previous,player:null};
+  const season=pieces.length===1?pieces[0].trim():pieces.length?null:previous;
+  const grade=+match[2],ids=season?namedCashSeasonIds(season):[];
+  if(!ids.length||grade<1||grade>13)return {season:null,player:null};
+  if(!POOL)return {season,player:null};
+  if(namedCashPool!==POOL){
+    namedCashPool=POOL;namedCashIndex=new Map();
+    for(const [id,n,ovr,prices] of POOL){
+      if(!Array.isArray(prices))continue;
+      const key=Math.floor(id/1e6)+'|'+namedCashKey(n);
+      if(!namedCashIndex.has(key))namedCashIndex.set(key,[]);
+      namedCashIndex.get(key).push({id,n,ovr,prices});
+    }
+  }
+  const cards=ids.flatMap(id=>namedCashIndex.get(id+'|'+namedCashKey(match[1]))||[]);
+  if(cards.length!==1)return {season,player:null};
+  const card=cards[0],price=card.prices[grade-1];
+  if(!Number.isFinite(price)||price<=0)return {season,player:null};
+  return {season,player:{id:card.id,grade,price}};
+}
+
 const EVC={};
 function rowPlayerVal(rank,packName,rowName){
   const R=packRule(packName,rowName);if(!R||!POOL)return null;
@@ -754,15 +787,17 @@ function rowPlayerVal(rank,packName,rowName){
 function evItem(item,depth=1){
   const key=item.sn+'|'+(POOL?3:0);if(EVC[key])return EVC[key];
   return EVC[key]=(async()=>{
-    const tot=item.rows.reduce((a,r)=>a+r.p,0)||100;const acc={bp:0,pv:0,miss:0};
+    const tot=item.rows.reduce((a,r)=>a+r.p,0)||100;const acc={bp:0,pv:0,miss:0};let namedSeason=null;
     for(const r of item.rows){
       const w=r.p/tot,amt=amtOf(r.amt);
+      const named=namedCashRow(r.n,namedSeason);namedSeason=named.season;
       const sub=depth<4&&findItem(r.n);
       // 상자 속 상자도 개수만큼 곱해요 (예: 행운의 BP 카드 x80)
       if(sub&&sub.sn!==item.sn){try{const e=await evItem(await getItem(sub.sn),depth+1);acc.bp+=w*amt*e.bp;acc.pv+=w*amt*e.pv;acc.miss+=w*e.miss;continue}catch(_){acc.miss+=w;continue}}
       const bp=bpOf(r.n,item.name);if(bp){acc.bp+=w*amt*bp;continue}
       const tm=r.n.match(/TOP\s*([\d,]+)/i);
       if(tm){const v=rowPlayerVal(+tm[1].replace(/,/g,''),item.name,r.n);if(v!=null){acc.pv+=w*amt*v;continue}}
+      if(named.player){acc.pv+=w*amt*named.player.price;continue}
       acc.miss+=w;
     }
     return acc;
@@ -774,7 +809,7 @@ async function cashRun(){
   if(cashBusy)return;cashBusy=true;window.FGUsage?.("cash_calc");const metricStart=Date.now();
   try{
     $('cashSrc').textContent='상점·확률표 불러오는 중…';$('cashOut').innerHTML=fgLoading('현질 효율 계산 중','상점·확률표를 불러오는 중…');
-    await Promise.all([loadShelf(),loadPool()]);
+    await Promise.all([loadShelf(),loadPool(),Promise.race([loadSeasons().catch(()=>null),new Promise(resolve=>setTimeout(resolve,3500))])]);
     const rows=[];let i=0;
     for(const s of SHOP){
       i++;$('cashSrc').textContent=`계산 중… ${i}/${SHOP.length}`;const msg=$('cashOut').querySelector('.fg-load-detail');if(msg)msg.textContent=`상품 기대 BP 계산 중 (${i}/${SHOP.length})`;

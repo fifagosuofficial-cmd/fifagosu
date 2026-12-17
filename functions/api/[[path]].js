@@ -124,45 +124,13 @@ async function matches(url, env, waitUntil) {
  *  출처: https://iteminfo.nexon.com/probability/fco  — 6시간 캐시로 호출 최소화 */
 const PROB = 'https://iteminfo.nexon.com/probability/fco';
 const strip = (h) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
-
-const SOURCE_SCHEMA="CREATE TABLE IF NOT EXISTS cash_source_cache (source_key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at INTEGER NOT NULL)";
-const sourceReady=new WeakMap();
-export async function durableSource(db,key,ttl,load,waitUntil){
- let saved=null;
- if(db){try{
-  if(!sourceReady.has(db))sourceReady.set(db,db.prepare(SOURCE_SCHEMA).run().catch(e=>{sourceReady.delete(db);throw e}));
-  await sourceReady.get(db);
-  saved=await db.prepare("SELECT payload,fetched_at FROM cash_source_cache WHERE source_key=?").bind(key).first();
- }catch(e){console.warn("cash source read",key,String(e));}}
- const response=(body,at,stale)=>json(200,{...body,fetchedAt:new Date(at).toISOString(),sourceStatus:stale?"stale":"fresh"},{'cache-control':stale?'no-store':'public, max-age='+Math.max(0,Math.min(ttl,Math.floor((at+ttl*1000-Date.now())/1000)))});
- const old=()=>{try{return saved&&response(JSON.parse(saved.payload),saved.fetched_at,true)}catch{return null}};
- if(saved&&Date.now()-saved.fetched_at<ttl*1000){try{return response(JSON.parse(saved.payload),saved.fetched_at,false)}catch{}}
- try{
-  const res=await load();
-  if(!res.ok)return old()||res;
-  const body=await res.json();
-  const explicit=Date.parse(body.fetchedAt||'');
-  // Legacy edge entries may be up to 6h old. Do not assign a fresh full TTL to those.
-  const at=Number.isFinite(explicit)?Math.min(explicit,Date.now()):Date.now()-Math.max(0,ttl-300)*1000;
-  if(saved&&at<saved.fetched_at)return old()||json(502,{message:'공식 데이터 갱신 지연'});
-  const valid=key.startsWith('prob:')&&key!=='prob:list'?Array.isArray(body.rows)&&body.rows.length>0&&body.rows.every(r=>Number.isFinite(r.p)&&r.p>=0&&r.p<=100):key.startsWith('parts:')?Array.isArray(body.parts)&&body.parts.length>0:Array.isArray(body.items)&&body.items.length>0;
-  if(!valid)return old()||json(502,{message:'공식 데이터 형식 확인 실패'});
-  if(db&&(!saved||at>saved.fetched_at)){
-   const payload=JSON.stringify(body);if(payload.length<450000){
-    waitUntil((async()=>{try{await db.prepare("INSERT INTO cash_source_cache(source_key,payload,fetched_at) VALUES(?,?,?) ON CONFLICT(source_key) DO UPDATE SET payload=excluded.payload,fetched_at=excluded.fetched_at WHERE excluded.fetched_at>cash_source_cache.fetched_at").bind(key,payload,at).run()}catch(e){console.warn("cash source write",key,String(e))}})());
-   }
-  }
-  return response(body,at,Date.now()-at>=ttl*1000);
- }catch(e){return old()||json(502,{message:'공식 데이터 연결 실패'});}
-}
-
 async function prob(url, waitUntil) {
   const sn = url.searchParams.get('sn');
   if (sn && !/^\d{1,8}$/.test(sn)) return json(400, { message: '잘못된 아이템 번호예요.' });
   const cache = caches.default;
   const key = new Request('https://fifagosu.cache/prob/' + (sn || 'list'));
   const hit = await cache.match(key);
-  if (hit) {const b=await hit.clone().json().catch(()=>null);if(sn||!b?.fetchedAt||Date.now()-Date.parse(b.fetchedAt)<3600000)return hit;}
+  if (hit) return hit;
   const up = await fetch(PROB + (sn ? '?sn=' + sn : ''), { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-prob/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } });
   if (!up.ok) return json(502, { message: `넥슨 확률 페이지 응답 오류(${up.status})예요.` });
   const html = await up.text();
@@ -189,38 +157,25 @@ async function prob(url, waitUntil) {
       if (names.length && /rowspan/.test(names[0].a) && /rating/.test(names[0].a + 'rating')) carry = names[0].t;
       let n = names.map((c) => c.t).filter(Boolean).join(' · ');
       if (carry && !n.startsWith(carry) && names.length === 1 && /TOP|기준가|순위/.test(n)) n = carry + ' · ' + n;
-      rows.push({ n, amt, p: isFinite(pct) ? pct : null });
+      rows.push({ n, amt, p: isFinite(pct) ? pct : 0 });
     }
     if (!rows.length) return json(502, { message: '확률표를 읽지 못했어요.' });
     body = { source: PROB + '?sn=' + sn, sn: +sn, name, period, rows };
   }
-  body.fetchedAt=new Date().toISOString();
-  const res = json(200, body, { 'cache-control': sn?'public, max-age=21600':'public, max-age=3600' });
+  const res = json(200, body, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
 }
 
 /* 웹 상점 판매 목록 (이미지·이름·가격·기간) — /api/shop, 6시간 캐시. 출처: https://shop.fconline.nexon.com/ */
-async function shop(waitUntil, all = false) {
+async function shop(waitUntil) {
   const cache = caches.default;
-  const key = new Request('https://fifagosu.cache/shop/list'+(all?'/all-v1':''));
+  const key = new Request('https://fifagosu.cache/shop/list');
   const hit = await cache.match(key);
   if (hit) return hit;
   // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 기타)으로 따로 내려와요. 탭 2(마일리지)는 제외.
   const hdr = { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9', 'x-requested-with': 'XMLHttpRequest' } };
-  const tabs=all?[1,2,3]:[1,3];
-  const pages = await Promise.all(tabs.map(async t=>{
-    const parts=[],seen=new Set();
-    for(let page=1;page<=(all?5:1);page++){
-      const html=await fetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=${page}&strSType=[]`,hdr).then(r=>r.ok?r.text():null).catch(()=>null);
-      if(html===null)return null;
-      const ids=[...html.matchAll(/strPid=(\d+)/g)].map(m=>m[1]);
-      const fresh=ids.filter(x=>!seen.has(x));if(!fresh.length&&page>1)break;
-      parts.push(html);ids.forEach(x=>seen.add(x));if(!ids.length)break;
-    }
-    return parts.join('\n');
-  }));
-  if(pages.some(p=>p===null))return json(502,{message:'일부 상점 분류 조회 실패'});
+  const pages = await Promise.all([1, 3].map((t) => fetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=1&strSType=[]`, hdr).then((r) => (r.ok ? r.text() : '')).catch(() => '')));
   const html = pages.join('\n');
   if (!html) return json(502, { message: '넥슨 웹 상점 응답 오류예요.' });
   const items = []; const seen = new Set();
@@ -236,7 +191,7 @@ async function shop(waitUntil, all = false) {
     items.push({ pid: +pid, name, img, price, date });
   }
   if (!items.length) return json(502, { message: '상점 목록을 읽지 못했어요.' });
-  const res = json(200, { source: 'https://shop.fconline.nexon.com/', items, scope:all?'all':'regular', fetchedAt:new Date().toISOString() }, { 'cache-control': 'public, max-age=3600' });
+  const res = json(200, { source: 'https://shop.fconline.nexon.com/', items }, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
 }
@@ -258,14 +213,12 @@ async function shopParts(pid, waitUntil) {
     const b = m[1];
     const name = strip((b.match(/class=['"]text['"]>\s*<strong>([\s\S]*?)<\/strong>/) || [])[1] || '');
     if (!name) continue;
-    const countRaw = (b.match(/class=['"]plus['"]>\s*x\s*<strong>([\d,]+)/) || [])[1] || '1';
-    const count = Number(countRaw.replace(/,/g,''));
-    if (!Number.isSafeInteger(count) || count < 1 || count > 1e9) continue;
+    const count = +((b.match(/class=['"]plus['"]>\s*x\s*<strong>(\d+)/) || [])[1] || 1);
     const img = (b.match(/<img src=['"]([^'"]+)['"]/) || [])[1] || '';
-    parts.push({ name, count, img });
+    parts.push({ name, count: Math.max(1, Math.min(100, count)), img });
   }
   if (!parts.length) return json(404, { message: '구성품 정보를 찾지 못했어요.' });
-  const res = json(200, { pid: +pid, source: 'https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, parts, fetchedAt:new Date().toISOString() }, { 'cache-control': 'public, max-age=21600' });
+  const res = json(200, { pid: +pid, source: 'https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, parts }, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
 }
@@ -289,24 +242,8 @@ async function route({ request, env, params, waitUntil }) {
   if (request.method !== 'GET') return json(405, { message: 'GET만 지원해요.' });
   const path = '/' + [].concat(params.path || []).join('/');
   const url = new URL(request.url);
-  if (path === '/cash-snapshot') {
-    const key=new Request('https://fifagosu.cache/cash-snapshot/v1');
-    const hit=await caches.default.match(key);if(hit)return hit;
-    const upstream=await fetch('https://raw.githubusercontent.com/fifagosuofficial-cmd/fifagosu/cash-data/cash.json',{signal:AbortSignal.timeout(8000)});
-    if(!upstream.ok)return json(503,{message:'현질 효율 사전 계산 자료 준비 중'},{'cache-control':'no-store'});
-    const data=await upstream.json();
-    if(data.version!==1||!Array.isArray(data.rows)||!data.rows.length||!Number.isFinite(Date.parse(data.generated)))return json(503,{message:'사전 계산 자료 확인 중'},{'cache-control':'no-store'});
-    const res=json(200,data,{'cache-control':'public, max-age=300'});waitUntil(caches.default.put(key,res.clone()));return res;
-  }
-  if (path === '/prob') {
-    const sn=url.searchParams.get('sn');if(sn&&!/^\d{1,8}$/.test(sn))return json(400,{message:'잘못된 아이템 번호예요.'});
-    return durableSource(env.COMMUNITY_DB,'prob:'+(sn||'list'),sn?21600:3600,()=>prob(url,waitUntil),waitUntil);
-  }
-  if (path === '/shop') {
-    const pid=url.searchParams.get('pid'),all=url.searchParams.get('scope')==='all';
-    if(url.searchParams.has('pid')){if(!pid||!/^\d{1,9}$/.test(pid))return json(400,{message:'상품 번호를 확인해 주세요.'});return durableSource(env.COMMUNITY_DB,'parts:'+pid,21600,()=>shopParts(pid,waitUntil),waitUntil)}
-    return durableSource(env.COMMUNITY_DB,'shop:'+(all?'all':'regular'),3600,()=>shop(waitUntil,all),waitUntil);
-  }
+  if (path === '/prob') return prob(url, waitUntil);
+  if (path === '/shop') return url.searchParams.has('pid') ? shopParts(url.searchParams.get('pid'), waitUntil) : shop(waitUntil);
   if (!env.NEXON_API_KEY) return json(500, { code: 'config', message: 'NEXON_API_KEY 환경 변수가 없어요.' });
   if (path === '/summary') return summary(url, env, waitUntil);
   if (path === '/matches') return matches(url, env, waitUntil);

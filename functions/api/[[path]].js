@@ -127,7 +127,7 @@ const strip = (h) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').repl
 
 const SOURCE_SCHEMA="CREATE TABLE IF NOT EXISTS cash_source_cache (source_key TEXT PRIMARY KEY, payload TEXT NOT NULL, fetched_at INTEGER NOT NULL)";
 const sourceReady=new WeakMap();
-async function durableSource(db,key,ttl,load,waitUntil){
+export async function durableSource(db,key,ttl,load,waitUntil){
  let saved=null;
  if(db){try{
   if(!sourceReady.has(db))sourceReady.set(db,db.prepare(SOURCE_SCHEMA).run().catch(e=>{sourceReady.delete(db);throw e}));
@@ -144,6 +144,7 @@ async function durableSource(db,key,ttl,load,waitUntil){
   const explicit=Date.parse(body.fetchedAt||'');
   // Legacy edge entries may be up to 6h old. Do not assign a fresh full TTL to those.
   const at=Number.isFinite(explicit)?Math.min(explicit,Date.now()):Date.now()-Math.max(0,ttl-300)*1000;
+  if(saved&&at<saved.fetched_at)return old()||json(502,{message:'공식 데이터 갱신 지연'});
   const valid=key.startsWith('prob:')&&key!=='prob:list'?Array.isArray(body.rows)&&body.rows.length>0&&body.rows.every(r=>Number.isFinite(r.p)&&r.p>=0&&r.p<=100):key.startsWith('parts:')?Array.isArray(body.parts)&&body.parts.length>0:Array.isArray(body.items)&&body.items.length>0;
   if(!valid)return old()||json(502,{message:'공식 데이터 형식 확인 실패'});
   if(db&&(!saved||at>saved.fetched_at)){

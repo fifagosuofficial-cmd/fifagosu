@@ -18,7 +18,7 @@ async function requestJSON(base,path){
 async function get(path){
  const cacheable=/^\/api\/(?:prob|shop)(?:\?|$)/.test(path),ttl=/^\/api\/(?:prob$|shop\?scope=all$)/.test(path)?3600000:21600000;
  const previous=cacheable?archive[path]:null;accessed.add(path);
- if(previous&&Date.now()-Date.parse(previous.fetchedAt)<ttl){return previous}
+ if(previous&&Date.now()-Date.parse(previous.fetchedAt)<ttl){if(previous.sourceStatus==='stale')warnings.add(path);return previous}
  const bases=preferred?[preferred,...origins.filter(x=>x!==preferred)]:origins;
  let err;
  for(const base of bases){

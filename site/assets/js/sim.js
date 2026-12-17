@@ -772,7 +772,8 @@ function cashRender(){
   const r={...original};const mp=!r.unit&&String(r.s.price).match(/([\d,]+)\s*MP\b/i);
   if(mp){r.unit='마일리지';r.cost=Number(mp[1].replace(/,/g,''))}
   r.net=r.bp+r.pv*(1-fee);r.per=r.cost?r.net/r.cost*(r.unit==='FC'?1000:1):0;
-  const status=r.skip?.length||!r.cost||!r.unit?'unavailable':r.unit==='FC'&&r.known>0?'ranked':r.unit==='마일리지'&&r.known>0?'mileage':Object.keys(r.tokens||{}).length||!['FC','마일리지'].includes(r.unit)?'exchange':'unavailable';
+  const status=r.status&&['ranked','exchange','mileage','unavailable'].includes(r.status)?r.status:(r.skip?.length||!r.cost||!r.unit?'unavailable':Object.keys(r.tokens||{}).length&&!r.known?'exchange':'unavailable');
+  if(!r.status&&status==='unavailable')r.skip=[...(r.skip||[]),'이전 결과: 전체 구성품 검증 미완료'];
   groups[status].push(r);
  }
  const at=new Date(cashMeta.generated).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});

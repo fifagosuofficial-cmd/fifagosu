@@ -1,4 +1,4 @@
-import {draftBoardPost} from "./_board-drafts.mjs";
+import {draftBoardPost,replacementBoardPost} from "./_board-drafts.mjs";
 
 const STEP = 600;
 const DAY = 86400;
@@ -98,4 +98,28 @@ export async function publishBoardPost(db, category, {time = Math.floor(Date.now
     if (occupied) return {status: "waiting"};
   }
   throw new Error("Could not allocate a board author");
+}
+
+// One bounded, idempotent editorial revision pass per authorized scheduler call.
+// Retain the original text; do not touch member-authored content or any post
+// with comments, votes, bookmarks or reports. Preserve views, IDs and timestamps.
+const EDITORIAL_CUTOFF=1797498021;
+const revisionEligibility="p.author IS NULL AND p.hidden=0 AND p.prefix='normal' AND p.card_id IS NULL AND p.squad IS NULL AND p.created<=? AND EXISTS(SELECT 1 FROM automated_board_accounts a WHERE a.post_id=p.id) AND NOT EXISTS(SELECT 1 FROM comments c WHERE c.post_id=p.id) AND NOT EXISTS(SELECT 1 FROM votes v WHERE v.post_id=p.id) AND NOT EXISTS(SELECT 1 FROM post_dislikes d WHERE d.post_id=p.id) AND NOT EXISTS(SELECT 1 FROM bookmarks b WHERE b.post_id=p.id) AND NOT EXISTS(SELECT 1 FROM reports r WHERE r.post_id=p.id)";
+export async function reviseEditorialPosts(db){
+ const q=(sql,...params)=>db.prepare(sql).bind(...params);
+ await db.prepare("CREATE TABLE IF NOT EXISTS automated_board_revisions(post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,old_title TEXT NOT NULL,old_body TEXT NOT NULL,new_title TEXT,new_body TEXT,created INTEGER NOT NULL)").run();
+ const {results:rows}=await q("SELECT p.id,p.category,p.title,p.body FROM posts p WHERE "+revisionEligibility+" AND NOT EXISTS(SELECT 1 FROM automated_board_revisions r WHERE r.post_id=p.id) ORDER BY p.created DESC LIMIT 40",EDITORIAL_CUTOFF).all();
+ if(!rows.length)return {revised:0,examined:0};
+ const {results:recent}=await q("SELECT title,body FROM posts WHERE hidden=0 ORDER BY created DESC LIMIT 500").all();
+ const titles=recent.map(p=>p.title),bodies=recent.map(p=>p.body);
+ let revised=0;
+ for(const p of rows){
+  const next=replacementBoardPost(p.category,p.title,titles,bodies);
+  const save=q("INSERT OR IGNORE INTO automated_board_revisions(post_id,old_title,old_body,new_title,new_body,created) SELECT p.id,p.title,p.body,?,?,? FROM posts p WHERE p.id=? AND p.title=? AND p.body=? AND "+revisionEligibility,next?.title??null,next?.body??null,Math.floor(Date.now()/1000),p.id,p.title,p.body,EDITORIAL_CUTOFF);
+  if(!next){await save.run();continue}
+  const update=q("UPDATE posts AS p SET title=?,body=? WHERE p.id=? AND p.title=? AND p.body=? AND "+revisionEligibility+" AND EXISTS(SELECT 1 FROM automated_board_revisions r WHERE r.post_id=p.id AND r.new_title=? AND r.new_body=?)",next.title,next.body,p.id,p.title,p.body,EDITORIAL_CUTOFF,next.title,next.body);
+  const changes=await db.batch([save,update]);
+  if(changes[1].meta.changes){titles.unshift(next.title);bodies.unshift(next.body);revised++}
+ }
+ return {revised,examined:rows.length};
 }

@@ -918,3 +918,28 @@ export function draftBoardComment(category,title,excluded=[],postBody=""){
  const seen=new Set(excluded.map(norm));
  return pick(group.notes.filter(n=>!seen.has(norm(n))))||null;
 }
+
+// Only rewrite an earlier editorial post when its subject can be matched reliably.
+// Never replace a post with an unrelated promotional topic.
+const oldSubjects={
+ "재료비 보고 창닫음":"강화 재료비","강화창까지 가놓고 bp만 지킴":"강화 재료비","본카보다 재료값 볼 때 정신차려짐":"강화 재료비",
+ "오늘은 이적시장 구경이 겜보다 재밌네":"시세 그래프","찜목록 또 이상해짐":"시세 그래프","선수 하나 사려다 아예 다른 팀 보는 중":"시세 그래프",
+ "선수 팔려다 차트만 보고 있음":"시세 그래프","톱 팔 생각이었는데 공부터 좀 줘야겠음":"전적진단",
+ "강화창 켰다가 거래소만 보고 나옴":"강화 재료비","팀 봐달라고 쓰다 보면 글만 길어짐":"전적진단",
+ "후반엔 방향 한번 더 바꾸는게 편함":"측면 전환","급할때 질주키부터 떼는게 낫네":"측면 전환",
+ "상대 코너킥때 키부터 보게 됨":"코너킥","코너 찰때 먼쪽도 한번 봄":"코너킥","코너킥에 한명만 따라가다 뒤쪽 비더라":"코너킥",
+ "스쿼드 손보기 전에 전적부터 한번":"슈팅 기록","톱 교체하기 전에 슈팅횟수 확인":"슈팅 기록","골결 문제인줄 알았는데 슈팅부터 별로 없음":"슈팅 기록",
+ "선택팩이 오히려 오래걸림":"선택팩","선택팩 까고 시세창 켜놓음":"선택팩","선택팩은 쓸걸 고를지 팔걸 고를지부터 애매":"선택팩",
+ "팩 이름만 보고 기대치 올리면 안되네":"선수팩 확률","팩 이름에서 이미 기대치 올라감":"선수팩 확률","선수팩은 이름 말고 범위부터 보는 게 나은듯":"선수팩 확률",
+ "거래불가 보기전엔 기대함":"거래불가 카드","잘떴다 했는데 거래불가네":"거래불가 카드","거래불가 좋은 카드 나와도 어디 쓸지 고민됨":"거래불가 카드"
+};
+export function replacementBoardPost(category,title,recentTitles=[],recentBodies=[]){
+ const all=entries(category);
+ if(all.some(p=>p.title===title))return null;
+ const group=(groups[category]||[]).find(g=>title.startsWith(g.key)||oldSubjects[title]===g.key);
+ if(!group)return null;
+ const seen=new Set(recentTitles.map(norm)),bodies=new Set(recentBodies.map(norm));
+ const available=all.filter(p=>p.topic===group.key&&!seen.has(norm(p.title))&&!bodies.has(norm(p.body)));
+ const chosen=pick(available);
+ return chosen?{title:chosen.title,body:chosen.body}:null;
+}

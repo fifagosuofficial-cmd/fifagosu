@@ -786,3 +786,31 @@ test("independent editorial content includes occasional clearly labeled feature 
  assert.ok(bodies.some(b=>b.includes("피파고수 시세 그래프")));
  assert.equal(draftBoardPost("free",titles,bodies),null);
 });
+
+test("editorial revision preserves member posts, interacted posts, views and original text",async()=>{
+ const {sql,env}=fixture();
+ try{
+  await callFixture(env,"posts");
+  const {reviseEditorialPosts}=await import("../functions/api/community/_board-autopost.mjs");
+  const time=Math.floor(Date.parse("2026-12-16T00:00:00Z")/1000);
+  const add=(id,title,withComment=false)=>{
+   const p=sql.prepare("INSERT INTO posts(category,prefix,title,body,created,views) VALUES('free','normal',?,'기존 자동 본문',?,7)").run(title,time);
+   const postId=Number(p.lastInsertRowid);
+   sql.prepare("INSERT INTO automated_board_accounts(id,nickname,slot,created,post_id) VALUES(?,?,?,?,?)").run("edit-"+id,"작성"+id,time+id,time,postId);
+   if(withComment)sql.prepare("INSERT INTO comments(post_id,author,body,created) VALUES(?,'b','회원 댓글',?)").run(postId,time);
+   return postId;
+  };
+  const eligible=add(1,"전적진단 이거부터 보자"),protectedPost=add(2,"시세 그래프 체크할 부분",true);
+  const original=sql.prepare("SELECT * FROM posts WHERE id=?").get(eligible);
+  const result=await reviseEditorialPosts(env.COMMUNITY_DB);
+  assert.equal(result.revised,1);
+  const revised=sql.prepare("SELECT * FROM posts WHERE id=?").get(eligible);
+  assert.notEqual(revised.title,original.title);
+  assert.notEqual(revised.body,original.body);
+  assert.equal(revised.views,7);assert.equal(revised.created,time);
+  assert.equal(sql.prepare("SELECT old_body FROM automated_board_revisions WHERE post_id=?").get(eligible).old_body,original.body);
+  assert.equal(sql.prepare("SELECT title FROM posts WHERE id=?").get(protectedPost).title,"시세 그래프 체크할 부분");
+  assert.equal(sql.prepare("SELECT title FROM posts WHERE id=1").get().title,"old post");
+  assert.equal((await reviseEditorialPosts(env.COMMUNITY_DB)).revised,0);
+ }finally{sql.close()}
+});

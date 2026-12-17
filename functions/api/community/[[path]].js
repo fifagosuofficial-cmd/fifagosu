@@ -1,6 +1,6 @@
 import {KakaoError,connectKakao,deliverKakao,kakaoConsent,kakaoStatus,openKakao,saveKakaoSettings} from "./_kakao-ops.mjs";
 import {validJob} from "./_asset-job.mjs";
-import {automatedBoardDDL,publishBoardPost} from "./_board-autopost.mjs";
+import {automatedBoardDDL,publishBoardPost,reviseEditorialPosts} from "./_board-autopost.mjs";
 import {publishBoardComment} from "./_board-autocomment.mjs";
 import {cachedFetch} from "../[[path]].js";
 import {AssetError,migrate,readAssets,runDaily,writeAssets} from "./_assets.mjs";
@@ -320,9 +320,10 @@ export async function onRequest({request,env,waitUntil}){
    const category=autoCategories[Math.floor(Math.random()*autoCategories.length)];
    if(u.searchParams.get("preview")==="1")return json(await publishBoardPost(db,category,{preview:true}));
    await ensureBoard(db);
+   const revision=await reviseEditorialPosts(db);
    const post=await publishBoardPost(db,category);
    const comment=await publishBoardComment(db);
-   return json({status:post.status,comment:comment.status});
+   return json({status:post.status,comment:comment.status,revision});
  }
  if(p==="ops/kakao/daily"){
    check(request.method==="POST","허용되지 않는 요청입니다.",405);

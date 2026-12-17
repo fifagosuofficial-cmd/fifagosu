@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEvaluator,fixedBP,costOf,currency} from '../site/assets/js/cash-engine.mjs';
+import {createEvaluator,fixedBP,costOf,currency,classifyCash} from '../site/assets/js/cash-engine.mjs';
 const items=[{sn:1,name:'확정 상자'},{sn:2,name:'중첩 상자'},{sn:3,name:'DR Top Price ALL (8강)'}];
 const data={
  1:{name:'확정 상자',rows:[{n:'BP 카드 1억',amt:'1',p:100},{n:'중첩 상자',amt:'2',p:100},{n:'쓸돌 코인',amt:'30',p:100}]},
@@ -19,4 +19,18 @@ test('MP cost is mileage and named player rows inherit explicit season safely',a
  assert.deepEqual(costOf('100,000 MP'),{cost:100000,unit:'마일리지'});
  const q=createEvaluator({items:[{sn:1,name:'선수팩'}],pool:[[881000001,'선수 A',120,[10,20]],[882000001,'선수 A',120,[90,100]]],seasons:[[881,'DR'],[882,'UC']],getItem:async()=>({name:'선수팩',rows:[{n:'DR · 선수 A (1강)',p:50,amt:'1'},{n:'선수 A (2강)',p:50,amt:'1'}]})});
  assert.equal((await q.evaluate(1)).pv,15);
+});
+
+test('shop bonus components override direct probability matching and are not double counted',async()=>{
+ const x=await e.product({pid:1,name:'확정 상자',price:'100 FC'},async()=>[{name:'확정 상자',count:1},{name:'쓸돌 코인',count:16}]);
+ assert.equal(x.bp,160000000);assert.equal(x.tokens['쓸돌 코인'],46);assert.equal(x.status,'ranked');
+});
+test('partial probability or shop details never enter rankings; exchange-only and mileage are separate',async()=>{
+ const partial=await e.product({pid:1,name:'확정 상자',price:'100 FC'},async()=>{throw Error('502')});
+ assert.equal(partial.bp,160000000);assert.equal(partial.ok,false);assert.equal(partial.status,'unavailable');
+ const exchange=await e.product({pid:2,name:'설탕',price:'100 FC'},async()=>[{name:'눈꽃 설탕 1/2개',count:2}]);
+ assert.equal(exchange.tokens['눈꽃 설탕'],1);assert.equal(exchange.status,'exchange');
+ const mileage=await e.product({pid:3,name:'BP',price:'100 MP'},async()=>[{name:'BP 카드 1만',count:1}]);
+ assert.equal(mileage.status,'mileage');
+ assert.equal(classifyCash({unit:'FC',cost:100,known:1,skip:['조회 실패']}),'unavailable');
 });

@@ -24,9 +24,17 @@ export function costOf(price){
  if(!matches?.length)return null;const m=matches.at(-1).match(/([\d,]+)\s*(FC|마일리지|열쇠|코인|크리스탈|MP|MC)/i);
  const cost=num(m[1]);return cost>0?{cost,unit:m[2].toUpperCase()==='MP'?'마일리지':m[2].toUpperCase()}:null;
 }
-const blank=()=>({bp:0,pv:0,tokens:{},skip:[],known:0});
+const blank=()=>({bp:0,pv:0,tokens:{},skip:[],known:0,stale:false});
+export function classifyCash(r){
+ const missing=Array.isArray(r.skip)&&r.skip.length>0;
+ if(missing||!r.cost||!r.unit)return 'unavailable';
+ if(r.unit==='마일리지'&&r.known>0)return 'mileage';
+ if(r.unit==='FC'&&r.known>0)return 'ranked';
+ if(Object.keys(r.tokens||{}).length||!['FC','마일리지'].includes(r.unit))return 'exchange';
+ return 'unavailable';
+}
 function add(a,b,w){
- a.bp+=b.bp*w;a.pv+=b.pv*w;a.known+=b.known*w;
+ a.bp+=b.bp*w;a.pv+=b.pv*w;a.known+=b.known*w;a.stale=Boolean(a.stale||b.stale);
  for(const [k,v] of Object.entries(b.tokens))a.tokens[k]=(a.tokens[k]||0)+v*w;
  for(const n of b.skip)if(!a.skip.includes(n))a.skip.push(n);
 }
@@ -69,16 +77,16 @@ export function createEvaluator({items,getItem,pool,seasons}){
   if(rank){const v=rankValue(from,name,num(rank[1]));if(v!==null){a.pv=v;a.known=1;return a}}
   const directPrice=namedValue(name,season);if(directPrice!==null){a.pv=directPrice;a.known=1;return a}
   const token=currency(name);if(token){a.tokens[token.name]=token.factor;return a}
-  a.skip.push(String(name).slice(0,180));return a;
+  a.skip.push((rank||/\(\d+강\)$/.test(name)?'시세 정보 부족: ':'확률 정보 미확인: ')+String(name).slice(0,180));return a;
  }
  async function evaluate(id,stack=new Set()){
   if(stack.has(id)||stack.size>=20){const a=blank();a.skip.push('중첩 순환/한도 '+id);return a}
   if(memo.has(id))return memo.get(id);
   const next=new Set(stack);next.add(id);const data=await fetchItem(id),a=blank();
   if(!Array.isArray(data.rows)||!data.rows.length)throw Error('확률표 없음 '+id);
-  let sum=0,season=null;
+  a.stale=data.sourceStatus==='stale';let sum=0,season=null;
   for(const row of data.rows){
-   const p=Number(row.p),q=amount(row.amt);if(!Number.isFinite(p)||p<0||p>100||q===null||q<0){a.skip.push('확률/수량 확인 필요');continue}if(!p||!q)continue;sum+=p;
+   const p=Number(row.p),q=amount(row.amt);if(row.p===null||row.p===''||!Number.isFinite(p)||p<0||p>100||q===null||q<0){a.skip.push('확률/수량 확인 필요');continue}if(!p||!q)continue;sum+=p;
    const parts=String(row.n).split(' · ');if(parts.length>1){season=seasonMap.has(seasonKey(parts[0]))?parts[0]:null}
    try{add(a,await leaf(row.n,data.name,next,season),p/100*q)}catch{a.skip.push(String(row.n).slice(0,180)+' 조회 실패')}
   }
@@ -87,15 +95,22 @@ export function createEvaluator({items,getItem,pool,seasons}){
  }
  async function product(s,getParts){
   const a=blank(),price=costOf(s.price);
+  const direct=lookup(s.name)||(/^\[쓸돌\]/.test(s.name)?lookup(s.name.replace(/^\[쓸돌\]\s*/,'')):null);
   try{
-   const bp=fixedBP(s.name),direct=lookup(s.name)||(/^\[쓸돌\]/.test(s.name)?lookup(s.name.replace(/^\[쓸돌\]\s*/,'')):null);
-   if(bp!==null){a.bp=bp;a.known=1}
-   else if(direct)add(a,await evaluate(direct.sn),1);
-   else{const parts=await getParts(s.pid);if(!parts?.length)throw Error('구성품 없음');
-    for(const part of parts){const q=amount(part.count);if(q===null){a.skip.push(part.name+' 수량 확인 필요');continue}try{add(a,await leaf(part.name,'',new Set()),q)}catch{a.skip.push(part.name+' 조회 실패')}}
+   const result=await getParts(s.pid),parts=Array.isArray(result)?result:result?.parts;
+   if(!parts?.length)throw Error('구성품 없음');
+   a.stale=result?.sourceStatus==='stale';
+   for(const part of parts){
+    const q=amount(part.count);if(q===null||q<1){a.skip.push(part.name+' 수량 확인 필요');continue}
+    try{add(a,await leaf(part.name,'',new Set()),q)}catch{a.skip.push(part.name+' 조회 실패')}
    }
-  }catch(e){a.skip.push('상품 확인 실패: '+e.message)}
-  return {s,...(price||{cost:0,unit:''}),...a,skip:a.skip.slice(0,18),ok:!!price&&a.known>0};
+  }catch(e){
+   // The probability item alone cannot establish whether a shop product adds bonus components.
+   a.skip.push('상점 구성품 미확인: '+String(e.message||e).slice(0,120));
+   try{const bp=fixedBP(s.name);if(bp!==null){a.bp=bp;a.known=1}else if(direct)add(a,await evaluate(direct.sn),1)}catch(e){a.skip.push('확률표 조회 실패')}
+  }
+  const r={s,...(price||{cost:0,unit:''}),...a,skip:a.skip.slice(0,18)};
+  r.status=classifyCash(r);r.ok=r.status==='ranked'||r.status==='mileage';return r;
  }
  return {evaluate,product,lookup};
 }

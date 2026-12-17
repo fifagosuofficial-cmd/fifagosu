@@ -25,7 +25,12 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/test_cash_engine.mjs
-      - run: node tools/build_cash_snapshot.mjs "$RUNNER_TEMP/cash.json"
+      - name: Restore last good public source archive
+        run: |
+          if git fetch --depth=1 origin cash-data:refs/remotes/origin/cash-data; then
+            git show origin/cash-data:sources.json > "$RUNNER_TEMP/sources.json" 2>/dev/null || rm -f "$RUNNER_TEMP/sources.json"
+          fi
+      - run: node tools/build_cash_snapshot.mjs "$RUNNER_TEMP/cash.json" "$RUNNER_TEMP/sources.json"
       - name: Publish only successful snapshot on dedicated branch
         run: |
           git config user.name 'fifagosu-bot'
@@ -36,6 +41,7 @@ jobs:
             git switch --orphan cash-data
           fi
           cp "$RUNNER_TEMP/cash.json" cash.json
-          git add cash.json
+          cp "$RUNNER_TEMP/sources.json" sources.json
+          git add cash.json sources.json
           git commit -m 'Refresh cash snapshot'
           git push origin HEAD:cash-data

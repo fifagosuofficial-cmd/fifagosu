@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createEvaluator,fixedBP,costOf,currency} from '../tools/cash_engine.mjs';
+import {createEvaluator,fixedBP,costOf,currency} from '../site/assets/js/cash-engine.mjs';
 const items=[{sn:1,name:'확정 상자'},{sn:2,name:'중첩 상자'},{sn:3,name:'DR Top Price ALL (8강)'}];
 const data={
  1:{name:'확정 상자',rows:[{n:'BP 카드 1억',amt:'1',p:100},{n:'중첩 상자',amt:'2',p:100},{n:'쓸돌 코인',amt:'30',p:100}]},

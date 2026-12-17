@@ -1,5 +1,5 @@
 import fs from 'node:fs/promises';
-import {createEvaluator} from './cash_engine.mjs';
+import {createEvaluator} from '../site/assets/js/cash-engine.mjs';
 import {onRequest} from '../functions/api/[[path]].js';
 const origin='https://fifagosu.com';
 const cache=new Map();

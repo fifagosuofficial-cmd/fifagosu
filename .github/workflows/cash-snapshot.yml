@@ -6,8 +6,9 @@ on:
   push:
     branches: [main, feature/cash-snapshot-20261217]
     paths:
-      - 'tools/cash_engine.mjs'
+      - 'site/assets/js/cash-engine.mjs'
       - 'tools/build_cash_snapshot.mjs'
+      - 'functions/api/[[path]].js'
       - '.github/workflows/cash-snapshot.yml'
 permissions:
   contents: write

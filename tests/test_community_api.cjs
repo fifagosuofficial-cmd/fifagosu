@@ -777,3 +777,12 @@ test("automation and action-only events do not inflate board views or visitor co
   assert.equal(r.data.days.at(-1).visitors,1);assert.equal(r.data.days.at(-1).views,1);
  }finally{sql.close()}
 });
+
+test("independent editorial content includes occasional clearly labeled feature tips without repeated sentence templates",async()=>{
+ const {draftBoardPost}=await import("../functions/api/community/_board-drafts.mjs");
+ const titles=[],bodies=[];
+ for(let i=0;i<40;i++){const p=draftBoardPost("free",titles,bodies);assert.ok(p);titles.push(p.title);bodies.push(p.body)}
+ assert.ok(bodies.some(b=>b.includes("피파고수 전적진단")));
+ assert.ok(bodies.some(b=>b.includes("피파고수 시세 그래프")));
+ assert.equal(draftBoardPost("free",titles,bodies),null);
+});

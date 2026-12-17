@@ -674,8 +674,10 @@ test("automation and action-only events do not inflate board views or visitor co
 test("retired board publishing endpoint rejects requests",async()=>{
  const {sql,env}=fixture();
  try {
+  const count=()=>sql.prepare("SELECT COUNT(*) n FROM posts").get().n;
+  const before=count();
   const response=await callFixture(env,"ops/board-autopost",{},"a");
   assert.ok(response.status>=400 && response.status<500);
-  assert.equal(sql.prepare("SELECT COUNT(*) n FROM posts").get().n,0);
+  assert.equal(count(),before);
  }finally{sql.close()}
 });

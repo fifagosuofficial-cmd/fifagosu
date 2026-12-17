@@ -762,7 +762,10 @@ async function cashRun(refresh=false){
   const d=await getJSON(PAPI+'/cash-snapshot');if(d.version!==1||!d.rows?.length)throw Error('자료 없음');
   cashMeta=d;cashRows=d.rows;try{localStorage.setItem(cashCacheKey,JSON.stringify(d))}catch{}cashRender();
   window.FGMetric?.('cash_calc','ok',Date.now()-started);
- }catch(e){if(saved){cashMeta={...saved,loadFailed:true};cashRender()}else cashUnavailable();window.FGMetric?.('cash_calc',saved?'cached':'error',Date.now()-started)}
+ }catch(e){
+  let backup=saved; if(!backup){try{const d=await getJSON('/assets/cash-last-good.json');if(d.version===1&&d.rows?.length)backup=d}catch{}}
+  if(backup){cashMeta={...backup,loadFailed:true};cashRows=backup.rows;cashRender()}else cashUnavailable();window.FGMetric?.('cash_calc',backup?'cached':'error',Date.now()-started)
+ }
  finally{cashBusy=false}
 }
 function cashRender(){
@@ -777,7 +780,7 @@ function cashRender(){
   groups[status].push(r);
  }
  const at=new Date(cashMeta.generated).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
- const stale=cashMeta.loadFailed||cashMeta.sourceStale||Date.now()-Date.parse(cashMeta.generated)>3*3600000;
+ const stale=cashMeta.loadFailed||cashMeta.sourceStale||cashRows.some(r=>!r.status)||Date.now()-Date.parse(cashMeta.generated)>3*3600000;
  $('cashSrc').textContent='갱신 '+at+' · 시세 '+(cashMeta.marketDate||'기준일 미확인')+' · 수수료 '+(fee*100).toFixed(1)+'%'+(stale?' · 데이터 갱신 지연':'')+' · 이벤트 재화 BP 환산 제외';
  const titles={ranked:'현질 효율 순위',exchange:'교환형 상품',mileage:'마일리지 상품',unavailable:'효율 산정 불가'};
  $('cashOut').innerHTML=Object.entries(groups).filter(([,list])=>list.length).map(([status,list])=>{
@@ -786,10 +789,10 @@ function cashRender(){
   const max=Math.max(1,...list.map(x=>x.per));
   return '<h3 class="sim-note" style="font-size:15px;margin:18px 0 8px">'+H(titles[status])+' · '+list.length+'개</h3>'+list.map((r,i)=>{
    const tokens=Object.entries(r.tokens||{}).map(([n,q])=>n+' 기대 '+Number(q.toFixed(3)).toLocaleString()+'개');
-   const notes=[...(r.skip||[]),...tokens];if(r.stale)notes.push('데이터 갱신 지연');
-   let badge=status==='exchange'?'교환형 보상':status==='unavailable'?((r.skip||[]).some(n=>/시세 정보 부족/.test(n))?'시세 정보 부족':(r.skip||[]).some(n=>/조회 실패|구성품 미확인/.test(n))?'일부 보상 미반영':(r.skip||[]).length?'확률·보상 정보 미확인':'효율 산정 불가'):tokens.length?'BP 환산 제외':'';
+   const notes=[...(r.skip||[]),...tokens];if(r.stale)notes.push('데이터 갱신 지연');const reference=!ranked&&r.known>0&&r.net>0;
+   let badge=status==='exchange'?'교환형 보상':status==='unavailable'?((r.skip||[]).some(n=>/시세 정보 부족/.test(n))?'시세 정보 부족':(r.skip||[]).some(n=>/조회 실패|구성품 미확인/.test(n))?'일부 보상 미반영':(r.skip||[]).some(n=>/전체 구성품 검증 미완료/.test(n))?'전체 구성품 미검증':(r.skip||[]).length?'확률·보상 정보 미확인':'효율 산정 불가'):tokens.length?'BP 환산 제외':'';
    if(r.stale&&ranked)badge+=(badge?' · ':'')+'데이터 갱신 지연';
-   const inner='<span class="cr-rank">'+(ranked?i+1:'-')+'</span>'+(r.s.img?'<img src="'+H(r.s.img)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span></span>')+'<span class="cr-name"><b>'+H(r.s.name)+'</b><small>'+H(r.s.price)+(r.s.date?' · '+H(r.s.date):'')+(badge?' · <span title="'+H(notes.join(' / '))+'">'+H(badge)+'</span>':'')+'</small>'+(tokens.length?'<small>'+H(tokens.join(' · '))+'</small>':'')+'</span><span class="cr-val"><b>'+(ranked?won(r.per):'-')+'</b><small>'+H(status==='ranked'?'1,000 FC당':status==='mileage'?'마일리지당':badge||'효율 산정 불가')+'</small></span><span class="cr-one"><b>'+(ranked?won(r.net):'-')+'</b><small>'+(ranked?'기대 실수령 BP · 차감 전 '+H(won(r.bp+r.pv)):'')+'</small></span><span class="er-meter" aria-hidden="true"><i style="width:'+(ranked?Math.max(3,r.per/max*100):0)+'%"></i></span>';
+   const inner='<span class="cr-rank">'+(ranked?i+1:'-')+'</span>'+(r.s.img?'<img src="'+H(r.s.img)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span></span>')+'<span class="cr-name"><b>'+H(r.s.name)+'</b><small>'+H(r.s.price)+(r.s.date?' · '+H(r.s.date):'')+(badge?' · <span title="'+H(notes.join(' / '))+'">'+H(badge)+'</span>':'')+'</small>'+(tokens.length?'<small>'+H(tokens.join(' · '))+'</small>':'')+'</span><span class="cr-val"><b>'+(ranked?won(r.per):'-')+'</b><small>'+H(status==='ranked'?'1,000 FC당':status==='mileage'?'마일리지당':badge||'효율 산정 불가')+'</small></span><span class="cr-one"><b>'+(ranked||reference?won(r.net):'-')+'</b><small>'+(ranked?'기대 실수령 BP · 차감 전 '+H(won(r.bp+r.pv)):reference?'확인된 보상만 · 참고 BP':'')+'</small></span><span class="er-meter" aria-hidden="true"><i style="width:'+(ranked?Math.max(3,r.per/max*100):0)+'%"></i></span>';
    return r.s.pid&&r.unit==='FC'&&ranked?'<button type="button" class="cash-row" data-pid="'+H(r.s.pid)+'">'+inner+'</button>':'<div class="cash-row'+(ranked?'':' off')+'">'+inner+'</div>';
   }).join('');
  }).join('')+(stale?'<button type="button" class="ghost" id="cashRefresh">저장 결과 다시 확인</button>':'');

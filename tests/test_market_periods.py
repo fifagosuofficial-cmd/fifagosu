@@ -140,3 +140,24 @@ def test_fg_index_market_sample_matches_daily_home_counts(tmp_path):
     result = build_index(tmp_path,hist,dates,listed,{"2":"2026-11-25"},1)
     assert result["points"][-1]["value"] == 1000
     assert result["points"][-1]["sample"] == 2
+
+def test_daily_gap_uses_latest_real_snapshot_and_reports_actual_days(tmp_path):
+    dates = ["2026-12-15", "2026-12-16", "2026-12-18"]
+    put(tmp_path, "market/all_card_history_dates.json", {"basis": "full-list-snapshots", "dates": dates, "counts": [1, 1, 1]})
+    put(tmp_path, "list/1.json", {"100000001": {"name": "A", "games": 100, "price": [20000000]}})
+    put(tmp_path, "market/all_card_history/1.json", {"100000001": {"1": list(zip(dates, [10000000, 12500000, 20000000]))}})
+    market = {"date": dates[-1], "indexMinimum": 1, "byGrade": {"1": {"popular": []}}}
+    result = build.market_period_views(tmp_path, market)
+    daily = result["periods"]["1"]
+    assert daily["ready"] and daily["dateFallback"] and daily["actualDays"] == 2
+    assert daily["prev"] == "2026-12-16" and daily["risers"][0]["c"] == 60
+    assert result["_rankPayloads"]["1"]["actualDays"] == 2
+    assert result["periods"]["3"]["ready"] and not result["periods"]["3"]["dateFallback"]
+    assert not result["periods"]["7"]["ready"]
+    # On the next complete day, the usual previous-day interval returns automatically.
+    dates.append("2026-12-19")
+    put(tmp_path, "market/all_card_history_dates.json", {"basis": "full-list-snapshots", "dates": dates})
+    put(tmp_path, "market/all_card_history/1.json", {"100000001": {"1": list(zip(dates, [10000000, 12500000, 20000000, 22000000]))}})
+    daily = build.market_period_views(tmp_path, market)["periods"]["1"]
+    assert daily["ready"] and not daily["dateFallback"] and daily["actualDays"] == 1
+    assert daily["prev"] == "2026-12-18" and daily["risers"][0]["c"] == 10

@@ -344,7 +344,7 @@ def market_breadth(up, down, sample, minimum=30):
 
 
 def market_period_views(data_dir, market):
-    """Read full-scan history once; compare exact calendar-day endpoints, never substitute dates."""
+    """Compare exact endpoints; daily view may use the latest earlier full scan with an explicit actual interval."""
     if not market or not market.get("byGrade"):
         return market
     meta = _load(data_dir / "market" / "all_card_history_dates.json") or {}
@@ -370,8 +370,12 @@ def market_period_views(data_dir, market):
             new_dates[int(card_id)] = today_new["date"]
     periods, payloads = {}, {}
     for days in (1, 3, 7):
-        start = (end_day - dt.timedelta(days=days)).isoformat()
-        ready = end in dates and start in dates
+        requested_start = (end_day - dt.timedelta(days=days)).isoformat()
+        start = requested_start
+        if days == 1 and start not in dates:
+            start = max((d for d in dates if d < end), default=requested_start)
+        actual_days = (end_day - dt.date.fromisoformat(start)).days
+        ready = end in dates and start in dates and start < end
         buckets, period_items, index, index_sample = {}, [], None, 0
         for grade in grades:
             changes, candidates = [], []
@@ -444,7 +448,8 @@ def market_period_views(data_dir, market):
                               "risers": integrated["risers"],
                               "fallers": integrated["fallers"],
                               "popular": buckets.get("1", {}).get("popular", []),
-                              "prev": start, "date": end,
+                              "prev": start, "date": end, "actualDays": actual_days,
+                              "dateFallback": ready and start != requested_start,
                               "ready": ready, "sample": index_sample,
                               "historyDays": len([d for d in dates if start<=d<=end]),
                               "required": days+1, "defaultSort": default_sort,
@@ -455,6 +460,7 @@ def market_period_views(data_dir, market):
                               "down": down}
         payloads[str(days)] = {
             "ready": ready, "date": end, "prev": start,
+            "actualDays": actual_days, "dateFallback": ready and start != requested_start,
             "historyDays": periods[str(days)]["historyDays"], "required": days + 1,
             "totalCards": periods[str(days)]["totalCards"], "index": index,
             "defaultSort": default_sort, "fallback": periods[str(days)]["fallback"],

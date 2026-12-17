@@ -74,6 +74,7 @@
   <section class="market-dashboard" data-market-dashboard data-home="true" data-limit="10" aria-label="이적시장 시세 동향">
   {% for d in [1] %}{% set P = market.periods[d|string] %}{% set ix = P.index %}
   <div class="mk-period-panel" data-mdp="{{ d }}" data-default-sort="{{ P.defaultSort }}" data-fallback="{{ 'true' if P.fallback else 'false' }}"{% if not loop.first %} hidden{% endif %}>
+  {% if P.dateFallback %}<p class="mk-sort-notice" style="margin:0 0 10px;font-size:12px">전일 시세 미수집 · {{ P.prev[5:]|replace("-", ".") }} → {{ P.date[5:]|replace("-", ".") }} ({{ P.actualDays }}일 변동 기준)</p>{% endif %}
   <section class="mk-strip mk-strip-counts" aria-label="시장 요약">
     <div class="mk-tile">
       <span class="mk-k">상승 카드·강화 수</span>

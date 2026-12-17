@@ -8,7 +8,7 @@ on:
     paths:
       - 'site/assets/js/cash-engine.mjs'
       - 'tools/build_cash_snapshot.mjs'
-      - 'functions/api/[[path]].js'
+      - 'functions/api/**'
       - '.github/workflows/cash-snapshot.yml'
 permissions:
   contents: write

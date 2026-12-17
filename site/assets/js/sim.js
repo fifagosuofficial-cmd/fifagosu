@@ -744,66 +744,34 @@ function renderTable(it){
 $('smPQ').addEventListener('input',()=>{if(!LIST)return;const q=$('smPQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   $('smPQres').innerHTML=q.length?LIST.filter(x=>q.every(w=>x.name.toLowerCase().includes(w))).slice(0,30).map(x=>`<button type="button" class="sim-pack mini" data-sn="${x.sn}"><b>${H(x.name)}</b></button>`).join(''):''});
 
-/* ================= 현질 효율: 확률표 기댓값 ================= */
-/* 기댓값은 {bp: BP 카드 합, pv: 선수 시세 합(수수료 전), miss: 값을 못 매긴 확률} 로 따로 모아 두고, 수수료는 그릴 때 적용해요. */
-const EVC={};
-function rowPlayerVal(rank,packName,rowName){
-  const R=packRule(packName,rowName);if(!R||!POOL)return null;
-  const L=poolPairs(R);if(!L.length)return null;return L[Math.min(L.length-1,rank-1)][0];
-}
-function evItem(item,depth=1){
-  const key=item.sn+'|'+(POOL?3:0);if(EVC[key])return EVC[key];
-  return EVC[key]=(async()=>{
-    const tot=item.rows.reduce((a,r)=>a+r.p,0)||100;const acc={bp:0,pv:0,miss:0};
-    for(const r of item.rows){
-      const w=r.p/tot,amt=amtOf(r.amt);
-      const sub=depth<4&&findItem(r.n);
-      // 상자 속 상자도 개수만큼 곱해요 (예: 행운의 BP 카드 x80)
-      if(sub&&sub.sn!==item.sn){try{const e=await evItem(await getItem(sub.sn),depth+1);acc.bp+=w*amt*e.bp;acc.pv+=w*amt*e.pv;acc.miss+=w*e.miss;continue}catch(_){acc.miss+=w;continue}}
-      const bp=bpOf(r.n,item.name);if(bp){acc.bp+=w*amt*bp;continue}
-      const tm=r.n.match(/TOP\s*([\d,]+)/i);
-      if(tm){const v=rowPlayerVal(+tm[1].replace(/,/g,''),item.name,r.n);if(v!=null){acc.pv+=w*amt*v;continue}}
-      acc.miss+=w;
-    }
-    return acc;
-  })();
-}
-let cashRows=null,cashBusy=false;
+/* ================= 현질 효율: 공용 사전 계산 결과 ================= */
+let cashRows=null,cashBusy=false,cashMeta=null;
 async function cashRun(){
-  if(cashRows){cashRender();return}
-  if(cashBusy)return;cashBusy=true;window.FGUsage?.("cash_calc");const metricStart=Date.now();
-  try{
-    $('cashSrc').textContent='상점·확률표 불러오는 중…';$('cashOut').innerHTML=fgLoading('현질 효율 계산 중','상점·확률표를 불러오는 중…');
-    await Promise.all([loadShelf(),loadPool()]);
-    const rows=[];let i=0;
-    for(const s of SHOP){
-      i++;$('cashSrc').textContent=`계산 중… ${i}/${SHOP.length}`;const msg=$('cashOut').querySelector('.fg-load-detail');if(msg)msg.textContent=`상품 기대 BP 계산 중 (${i}/${SHOP.length})`;
-      const fc=fcOf(s.price);const row={s,fc,bp:0,pv:0,miss:0,skip:[],ok:false};
-      try{
-        const it=findItem(s.name);
-        if(it){const e=await evItem(await getItem(it.sn));Object.assign(row,{bp:e.bp,pv:e.pv,miss:e.miss,ok:true})}
-        else{const parts=await getParts(s.pid);
-          for(const p of parts){if(!p.it){row.skip.push(p.name);continue}const e=await evItem(await getItem(p.it.sn));row.bp+=p.count*e.bp;row.pv+=p.count*e.pv;row.miss=Math.max(row.miss,e.miss);row.ok=true}}
-      }catch(e){row.err=e.message}
-      rows.push(row);
-    }
-    cashRows=rows;cashRender();window.FGMetric?.('cash_calc',rows.some(r=>r.ok)?'ok':'empty',Date.now()-metricStart);
-  }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-metricStart);$('cashSrc').textContent='불러오지 못했어요: '+e.message;$('cashOut').innerHTML='<p class="sim-note">현질 효율 조회 실패 · 다시 시도해 주세요.</p>'}
-  cashBusy=false;
+ if(cashRows){cashRender();return}
+ if(cashBusy)return;cashBusy=true;window.FGUsage?.("cash_calc");const started=Date.now();
+ try{
+  $('cashSrc').textContent='저장된 기대 BP 불러오는 중…';$('cashOut').innerHTML=fgLoading('저장된 결과 조회 중');
+  let d;try{d=await getJSON(PAPI+'/cash-snapshot');if(d.version!==1||!d.rows?.length)throw Error('자료 준비 중');try{localStorage.setItem('fg-cash-snapshot-v1',JSON.stringify(d))}catch{}}catch(e){try{d=JSON.parse(localStorage.getItem('fg-cash-snapshot-v1')||'null')}catch{}if(!d?.rows?.length)throw e}
+  cashMeta=d;cashRows=d.rows;cashRender();window.FGMetric?.('cash_calc','ok',Date.now()-started);
+ }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-started);$('cashSrc').textContent='사전 계산 자료 준비 중';$('cashOut').innerHTML='<p class="sim-note">저장된 상품 분석 결과가 아직 없습니다. 접속할 때마다 새로 계산하지 않습니다.</p><button type="button" class="ghost" id="cashRetry">다시 확인</button>';$('cashRetry').onclick=cashRun}finally{cashBusy=false}
 }
 function cashRender(){
-  if(!cashRows)return;
-  const fee=feeRate(),rs=cashRows.map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.fc?r.net/r.fc*1000:0}));
-  rs.sort((a,b)=>(b.ok-a.ok)||(b.per-a.per));
-  const max=Math.max(1,...rs.map(r=>r.per));
-  $('cashSrc').textContent=`웹 상점 ${rs.length}개 상품 · 수수료 ${(fee*100).toFixed(1).replace(/\.0$/,'')}% 적용${POOL?'':' · 선수 시세 풀 준비 중이라 선수 가치는 0으로 계산했어요'}`;
-  $('cashOut').innerHTML=rs.map((r,i)=>`<button type="button" class="cash-row${r.ok?'':' off'}" data-pid="${r.s.pid}">
-    <span class="cr-rank">${r.ok?i+1:'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0.005?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.err?' · '+H(r.err):''}</small></span>
-    <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>1,000 FC당</small></span>
-    <span class="cr-one"><b>${r.ok?won(r.net):'-'}</b><small>1회 기대 BP</small></span>
-    <span class="er-meter" aria-hidden="true"><i style="width:${r.ok?Math.max(3,r.per/max*100):0}%"></i></span>
-  </button>`).join('');
+ if(!cashRows)return;
+ const fee=feeRate(),rs=cashRows.map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.cost?r.net/r.cost*(r.unit==='FC'?1000:1):0}));
+ const at=new Date(cashMeta.generated).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
+ const stale=Date.now()-Date.parse(cashMeta.generated)>3*3600000;
+ $('cashSrc').textContent='사전 계산 '+at+' · 시세 '+(cashMeta.marketDate||'기준일 미확인')+' · 수수료 '+(fee*100).toFixed(1)+'%'+(stale?' · 갱신 지연':'')+(cashMeta.shopScope!=='all'?' · 일부 상점 분류 미조회':'')+' · 미확정 보상 BP 제외';
+ const groups=new Map();for(const r of rs){const u=r.unit||'가격 미확인';if(!groups.has(u))groups.set(u,[]);groups.get(u).push(r)}
+ const ordered=[...groups].sort(([a],[b])=>Number(b==='FC')-Number(a==='FC'));
+ $('cashOut').innerHTML=ordered.map(([unit,list])=>{
+  list.sort((a,b)=>(Number(b.ok)-Number(a.ok))||b.per-a.per);const max=Math.max(1,...list.map(x=>x.per));
+  const label=unit==='FC'?'FC 상품':unit==='열쇠'?'열쇠 교환 공시 (실제 판매 여부 별도 확인)':unit+' 상품';
+  return '<h3 class="sim-note" style="font-size:15px;margin:18px 0 8px">'+H(label)+'</h3>'+list.map((r,i)=>{
+   const notes=[...r.skip||[],...Object.entries(r.tokens||{}).map(([n,q])=>n+' 기대 '+Number(q.toFixed(2)).toLocaleString()+'개 (BP 미환산)')];const partial=notes.length>0;
+   const inner='<span class="cr-rank">'+(r.ok?i+1:'-')+'</span>'+(r.s.img?'<img src="'+H(r.s.img)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span></span>')+'<span class="cr-name"><b>'+H(r.s.name)+'</b><small>'+H(r.s.price)+(partial?' · 부분 계산: '+H(notes.join(' / ')):'')+'</small></span><span class="cr-val"><b>'+(r.ok?won(r.per):'-')+'</b><small>'+H(unit==='FC'?'1,000 FC당':unit+'당')+'</small></span><span class="cr-one"><b>'+(r.ok?won(r.net):'-')+'</b><small>1회 확인된 기대 BP</small></span><span class="er-meter" aria-hidden="true"><i style="width:'+(r.ok?Math.max(3,r.per/max*100):0)+'%"></i></span>';
+   return r.s.pid&&unit==='FC'?'<button type="button" class="cash-row'+(r.ok?'':' off')+'" data-pid="'+H(r.s.pid)+'">'+inner+'</button>':'<div class="cash-row'+(r.ok?'':' off')+'">'+inner+'</div>';
+  }).join('');
+ }).join('');
 }
 onFee.push(cashRender);
 $('cashOut').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b||b.classList.contains('off'))return;if(liveSim()){const q=new URLSearchParams({product:b.dataset.pid});location.assign('/sim/pack/?'+q);return}setTab('pack');loadShelf().then(()=>{const t=[...document.querySelectorAll('#smPShelf .sim-pack[data-pid]')].find(x=>x.dataset.pid===b.dataset.pid);if(t)t.click()})});

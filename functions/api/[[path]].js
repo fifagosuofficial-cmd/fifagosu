@@ -168,14 +168,16 @@ async function prob(url, waitUntil) {
 }
 
 /* 웹 상점 판매 목록 (이미지·이름·가격·기간) — /api/shop, 6시간 캐시. 출처: https://shop.fconline.nexon.com/ */
-async function shop(waitUntil) {
+async function shop(waitUntil, all = false) {
   const cache = caches.default;
-  const key = new Request('https://fifagosu.cache/shop/list');
+  const key = new Request('https://fifagosu.cache/shop/list'+(all?'/all-v1':''));
   const hit = await cache.match(key);
   if (hit) return hit;
   // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 기타)으로 따로 내려와요. 탭 2(마일리지)는 제외.
   const hdr = { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9', 'x-requested-with': 'XMLHttpRequest' } };
-  const pages = await Promise.all([1, 3].map((t) => fetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=1&strSType=[]`, hdr).then((r) => (r.ok ? r.text() : '')).catch(() => '')));
+  const tabs=all?[1,2,3]:[1,3];
+  const pages = await Promise.all(tabs.map((t) => fetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=1&strSType=[]`, hdr).then((r) => (r.ok ? r.text() : null)).catch(() => null)));
+  if(all&&pages.some(p=>p===null))return json(502,{message:'일부 상점 분류 조회 실패'});
   const html = pages.join('\n');
   if (!html) return json(502, { message: '넥슨 웹 상점 응답 오류예요.' });
   const items = []; const seen = new Set();
@@ -191,7 +193,7 @@ async function shop(waitUntil) {
     items.push({ pid: +pid, name, img, price, date });
   }
   if (!items.length) return json(502, { message: '상점 목록을 읽지 못했어요.' });
-  const res = json(200, { source: 'https://shop.fconline.nexon.com/', items }, { 'cache-control': 'public, max-age=21600' });
+  const res = json(200, { source: 'https://shop.fconline.nexon.com/', items, scope:all?'all':'regular' }, { 'cache-control': all?'public, max-age=1800':'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
 }
@@ -242,8 +244,17 @@ async function route({ request, env, params, waitUntil }) {
   if (request.method !== 'GET') return json(405, { message: 'GET만 지원해요.' });
   const path = '/' + [].concat(params.path || []).join('/');
   const url = new URL(request.url);
+  if (path === '/cash-snapshot') {
+    const key=new Request('https://fifagosu.cache/cash-snapshot/v1');
+    const hit=await caches.default.match(key);if(hit)return hit;
+    const upstream=await fetch('https://raw.githubusercontent.com/fifagosuofficial-cmd/fifagosu/cash-data/cash.json',{signal:AbortSignal.timeout(8000)});
+    if(!upstream.ok)return json(503,{message:'현질 효율 사전 계산 자료 준비 중'},{'cache-control':'no-store'});
+    const data=await upstream.json();
+    if(data.version!==1||!Array.isArray(data.rows)||!data.rows.length||!Number.isFinite(Date.parse(data.generated)))return json(503,{message:'사전 계산 자료 확인 중'},{'cache-control':'no-store'});
+    const res=json(200,data,{'cache-control':'public, max-age=300'});waitUntil(caches.default.put(key,res.clone()));return res;
+  }
   if (path === '/prob') return prob(url, waitUntil);
-  if (path === '/shop') return url.searchParams.has('pid') ? shopParts(url.searchParams.get('pid'), waitUntil) : shop(waitUntil);
+  if (path === '/shop') return url.searchParams.has('pid') ? shopParts(url.searchParams.get('pid'), waitUntil) : shop(waitUntil,url.searchParams.get('scope')==='all');
   if (!env.NEXON_API_KEY) return json(500, { code: 'config', message: 'NEXON_API_KEY 환경 변수가 없어요.' });
   if (path === '/summary') return summary(url, env, waitUntil);
   if (path === '/matches') return matches(url, env, waitUntil);

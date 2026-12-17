@@ -1,0 +1,40 @@
+name: cash-snapshot
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/cash_engine.mjs'
+      - 'tools/build_cash_snapshot.mjs'
+      - '.github/workflows/cash-snapshot.yml'
+permissions:
+  contents: write
+concurrency:
+  group: cash-snapshot
+  cancel-in-progress: false
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/test_cash_engine.mjs
+      - run: node tools/build_cash_snapshot.mjs "$RUNNER_TEMP/cash.json"
+      - name: Publish only successful snapshot on dedicated branch
+        run: |
+          git config user.name 'fifagosu-bot'
+          git config user.email 'fifagosu-bot@users.noreply.github.com'
+          if git fetch origin cash-data:refs/remotes/origin/cash-data; then
+            git switch -C cash-data origin/cash-data
+          else
+            git switch --orphan cash-data
+          fi
+          cp "$RUNNER_TEMP/cash.json" cash.json
+          git add cash.json
+          git commit -m 'Refresh cash snapshot'
+          git push origin HEAD:cash-data

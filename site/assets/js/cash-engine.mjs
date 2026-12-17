@@ -20,9 +20,9 @@ export function currency(name){
  return null;
 }
 export function costOf(price){
- const matches=String(price||'').match(/([\d,]+)\s*(FC|마일리지|열쇠|코인|크리스탈|MC)/gi);
- if(!matches?.length)return null;const m=matches.at(-1).match(/([\d,]+)\s*(FC|마일리지|열쇠|코인|크리스탈|MC)/i);
- const cost=num(m[1]);return cost>0?{cost,unit:m[2].toUpperCase()}:null;
+ const matches=String(price||'').match(/([\d,]+)\s*(FC|마일리지|열쇠|코인|크리스탈|MP|MC)/gi);
+ if(!matches?.length)return null;const m=matches.at(-1).match(/([\d,]+)\s*(FC|마일리지|열쇠|코인|크리스탈|MP|MC)/i);
+ const cost=num(m[1]);return cost>0?{cost,unit:m[2].toUpperCase()==='MP'?'마일리지':m[2].toUpperCase()}:null;
 }
 const blank=()=>({bp:0,pv:0,tokens:{},skip:[],known:0});
 function add(a,b,w){
@@ -35,7 +35,14 @@ export function createEvaluator({items,getItem,pool,seasons}){
  const lookup=n=>{const list=names.get(norm(n));return list?.length===1?list[0]:null};
  const seasonMap=new Map(),seasonKey=x=>norm(x).replace(/[.\-]/g,'').replace(/heroes$/,'hr').replace(/kleague$/,'kl');
  for(const [id,name] of seasons){const k=seasonKey(name);if(!seasonMap.has(k))seasonMap.set(k,[]);seasonMap.get(k).push(+id)}
- const pairs=new Map();
+ const pairs=new Map(),named=new Map();
+ for(const [id,name,,prices] of pool){const key=Math.floor(id/1e6)+'|'+norm(name);if(!named.has(key))named.set(key,[]);named.get(key).push(prices)}
+ function namedValue(row,season){
+  const m=String(row).match(/^(?:.*? · )?(.+?)\s*\((\d+)강\)$/);if(!m||!season)return null;
+  const ids=seasonMap.get(seasonKey(season))||[];const cards=ids.flatMap(id=>named.get(id+'|'+norm(m[1]))||[]);
+  const price=cards.length===1?cards[0]?.[+m[2]-1]:null;return Number.isFinite(price)&&price>0?price:null;
+ }
+
  function rankValue(pack,row,rank){
   const name=String(pack).replace(/^(?:[★♥]\s*|\[[^\]]+\]\s*)+/,'');
   const rule=name.match(/^(.*?)\s*Top Price\s*(?:[\d,]+|ALL)/i);if(!rule)return null;
@@ -54,12 +61,13 @@ export function createEvaluator({items,getItem,pool,seasons}){
  }
  const memo=new Map(),raw=new Map();
  function fetchItem(id){if(!raw.has(id))raw.set(id,Promise.resolve().then(()=>getItem(id)).catch(e=>{raw.delete(id);throw e}));return raw.get(id)}
- async function leaf(name,from,stack){
+ async function leaf(name,from,stack,season=null){
   const a=blank(),bp=fixedBP(name,from);if(bp!==null&&Number.isFinite(bp)){a.bp=bp;a.known=1;return a}
   const item=lookup(name);if(item&&!stack.has(item.sn))return evaluate(item.sn,stack);
   if(item&&stack.has(item.sn)){a.skip.push('중첩 순환 '+item.sn);return a}
   const rank=String(name).match(/(?:기준가\s*)?TOP\s*([\d,]+)\s*$/i);
   if(rank){const v=rankValue(from,name,num(rank[1]));if(v!==null){a.pv=v;a.known=1;return a}}
+  const directPrice=namedValue(name,season);if(directPrice!==null){a.pv=directPrice;a.known=1;return a}
   const token=currency(name);if(token){a.tokens[token.name]=token.factor;return a}
   a.skip.push(String(name).slice(0,180));return a;
  }
@@ -68,10 +76,11 @@ export function createEvaluator({items,getItem,pool,seasons}){
   if(memo.has(id))return memo.get(id);
   const next=new Set(stack);next.add(id);const data=await fetchItem(id),a=blank();
   if(!Array.isArray(data.rows)||!data.rows.length)throw Error('확률표 없음 '+id);
-  let sum=0;
+  let sum=0,season=null;
   for(const row of data.rows){
    const p=Number(row.p),q=amount(row.amt);if(!Number.isFinite(p)||p<0||p>100||q===null||q<0){a.skip.push('확률/수량 확인 필요');continue}if(!p||!q)continue;sum+=p;
-   try{add(a,await leaf(row.n,data.name,next),p/100*q)}catch{a.skip.push(String(row.n).slice(0,180)+' 조회 실패')}
+   const parts=String(row.n).split(' · ');if(parts.length>1){season=seasonMap.has(seasonKey(parts[0]))?parts[0]:null}
+   try{add(a,await leaf(row.n,data.name,next,season),p/100*q)}catch{a.skip.push(String(row.n).slice(0,180)+' 조회 실패')}
   }
   if(sum<99.9)a.skip.push('확률표 합계 '+sum.toFixed(2)+'%');
   if(!a.skip.some(n=>/순환|조회 실패/.test(n)))memo.set(id,a);return a;

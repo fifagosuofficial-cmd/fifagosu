@@ -790,7 +790,7 @@ async function cashManualRun(){
 }
 function cashRender(){
  if(!cashRows)return;
- const fee=feeRate(),rs=cashRows.map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.cost?r.net/r.cost*(r.unit==='FC'?1000:1):0}));
+ const fee=feeRate(),rs=cashRows.map(r=>{const mp=!r.unit&&String(r.s.price).match(/([\d,]+)\s*MP\b/i);return {...r,...(mp?{unit:'마일리지',cost:Number(mp[1].replace(/,/g,'')),ok:r.known>0}:{}),net:r.bp+r.pv*(1-fee)}}).map(r=>({...r,per:r.cost?r.net/r.cost*(r.unit==='FC'?1000:1):0}));
  const at=new Date(cashMeta.generated).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
  const stale=Date.now()-Date.parse(cashMeta.generated)>3*3600000;
  $('cashSrc').textContent=(cashMeta.local?'임시 계산 ':'사전 계산 ')+at+' · 시세 '+(cashMeta.marketDate||'기준일 미확인')+' · 수수료 '+(fee*100).toFixed(1)+'%'+(stale?' · 갱신 지연':'')+(cashMeta.shopScope!=='all'?' · 일부 상점 분류 미조회':'')+' · 미확정 보상 BP 제외';

@@ -10,8 +10,8 @@ def test_mobile_navigation_is_balanced_and_trade_is_promoted():
     css = (ROOT / "site/assets/css/main.css").read_text("utf-8")
     for html in (base, index):
         nav = html[html.index('<nav class="menu"'):]
-        # 2026-12 one-row header: 소식▾ · 시세▾ · AI 스쿼드 · 메타 연구소 · 전적 진단 · 게시판 · 킥킥
-        assert nav.index(">소식<") < nav.index(">시세<") < nav.index("선수 거래소") < nav.index(">AI 스쿼드<") < nav.index("전적 진단") < nav.index(">게시판<")
+        # 2026-12 one-row header: 소식▾ · 시세▾ · 강화·팩▾ · AI 스쿼드 · 메타 연구소 · 전적 진단 · 게시판 · 킥킥
+        assert nav.index(">소식<") < nav.index(">시세<") < nav.index("선수 거래소") < nav.index(">강화·팩<") < nav.index(">AI 스쿼드<") < nav.index("전적 진단") < nav.index(">게시판<")
     assert ".fg-nav-shell nav.menu{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))" in css
     assert ".nav-sim-label::after" in css
 
@@ -139,7 +139,7 @@ def test_mobile_nav_keeps_primary_links_without_extra_callout_row():
     for name in ("base.html", "index.html"):
         html = (ROOT / "site/templates" / name).read_text("utf-8")
         menu = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', html, re.S).group(1)
-        assert len(re.findall(r'<a\s', menu)) == 13  # 5 top-level links + 8 inside the 시세/소식 dropdowns
+        assert len(re.findall(r'<a\s', menu)) == 16  # 5 top-level links + 11 inside the 소식/시세/강화·팩 dropdowns
         assert "내 약점 찾기!" in menu and 'class="nav-fun"' in menu
     assert "gap:2px;margin-top:2px;padding:0 0 4px!important" in css
     assert "min-height:30px;height:30px;box-sizing:border-box" in css
@@ -385,3 +385,17 @@ def test_approved_compact_mobile_home_preserves_desktop_data_and_links():
     assert 'data-fgix-reset' in html and 'data-fgix-period' in html
     assert 'grid-template-areas: "news index account"' in css
     assert 'home-ticker' not in html and 'data-fixtures' in html
+
+
+def test_enhancement_pack_is_separate_from_market_navigation():
+    for name in ("base.html", "index.html"):
+        html = (ROOT / "site/templates" / name).read_text("utf-8")
+        nav = html.split('<nav class="menu"', 1)[1].split("</nav>", 1)[0]
+        market = nav.split(">시세<", 1)[1].split("</div></div>", 1)[0]
+        enhancement = nav.split(">강화·팩<", 1)[1].split("</div></div>", 1)[0]
+        for url in ("/market/", "/trade/", "/cards"):
+            assert f'href="{url}"' in market
+        for url in ("/sim/", "/sim/enhance/", "/sim/pack/", "/sim/cash/"):
+            assert f'href="{url}"' in enhancement
+            assert f'href="{url}"' not in market
+        assert enhancement.count('aria-current="page"') == 4

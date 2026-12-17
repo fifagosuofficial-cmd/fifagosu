@@ -13,11 +13,16 @@
       <a href="/patch/"{% if active is defined and active=='patch' %} aria-current="page"{% endif %}><b>패치노트</b><small>업데이트·밸런스 변경 내역</small></a>
       <a href="/events/"{% if active is defined and active=='events' %} aria-current="page"{% endif %}><b>이벤트 캘린더</b><small>진행 중 이벤트와 마감일</small></a>
     </div></div>
-    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view in ('market','trade','cards','sim') or (active is defined and active=='sim') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">시세<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
+    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view in ('market','trade','cards') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">시세<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
       <a href="/market/" data-view="market"{% if view=='market' %} aria-current="page"{% endif %}><b>시세 동향</b><small>오늘 오른 카드·내린 카드 한눈에</small></a>
       <a href="/trade/" data-view="trade"{% if view=='trade' %} aria-current="page"{% endif %}><b>선수 거래소</b><small>강화별 최근 거래가 검색</small></a>
       <a href="/cards" data-view="cards"{% if view=='cards' %} aria-current="page"{% endif %}><b>카드 검색</b><small>시즌·포지션·능력치로 전체 카드 찾기</small></a>
-      <a href="/sim/" data-view="sim"{% if view=='sim' or (active is defined and active=='sim') %} aria-current="page"{% endif %}><b>강화·현질 효율</b><small>강화 성공 확률·기대 비용 계산</small></a>
+    </div></div>
+    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view=='sim' or (active is defined and active=='sim') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">강화·팩<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
+      <a href="/sim/"{% if (view=='sim' or (active is defined and active=='sim')) and (sim_tab|default('win') in ('win','top')) %} aria-current="page"{% endif %}><b>강화 효율</b><small>한방 강화·회수율 비교</small></a>
+      <a href="/sim/enhance/"{% if (view=='sim' or (active is defined and active=='sim')) and (sim_tab|default('win')=='enh') %} aria-current="page"{% endif %}><b>강화 시뮬레이터</b><small>실제 게임처럼 강화 체험</small></a>
+      <a href="/sim/pack/"{% if (view=='sim' or (active is defined and active=='sim')) and (sim_tab|default('win')=='pack') %} aria-current="page"{% endif %}><b>팩 오픈</b><small>상점 팩 열어 보기</small></a>
+      <a href="/sim/cash/"{% if (view=='sim' or (active is defined and active=='sim')) and (sim_tab|default('win')=='cash') %} aria-current="page"{% endif %}><b>현질 효율</b><small>FC당 기대 BP 비교</small></a>
     </div></div>
     <a href="/squad/"{% if view=='squad' %} aria-current="page"{% endif %}>AI 스쿼드</a>
     <a href="/meta-lab/"{% if active is defined and active=='meta-lab' %} aria-current="page"{% endif %}>메타 연구소</a>
@@ -213,7 +218,7 @@
 
 <!-- ================= 강화/현질 효율 (강화 효율 · 강화 · 팩 오픈 · 현질 효율) ================= -->
 <main id="v-sim" class="wrap newsp simp"{% if view!='sim' %} hidden{% endif %}>
-  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ sim_title|default("강화·현질 효율") }}</h1><p class="fg-page-title-note sim-disclaim">시뮬레이션 결과는 확률과 시세를 바탕으로 한 추정치입니다.</p></div></header>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ sim_title|default("강화 효율") }}</h1><p class="fg-page-title-note sim-disclaim">시뮬레이션 결과는 확률과 시세를 바탕으로 한 추정치입니다.</p></div></header>
 
   <!-- 판매 조건: 모든 탭이 같이 써요 -->
   <div class="sim-fee-bar" role="group" aria-label="판매 조건">
@@ -228,7 +233,7 @@
   {% set sim_panel = 'eff' if sim_selected in ('win', 'top') else sim_selected %}
   <nav class="sim-tabs" aria-label="효율 계산 종류">
     <a href="/sim/" data-sim="eff" aria-selected="{{ 'true' if sim_panel=='eff' else 'false' }}"{% if sim_panel=='eff' %} aria-current="page"{% endif %}><b>강화 효율</b><small>어떤 카드가 남을까</small></a>
-    <a href="/sim/enhance/" data-sim="enh" aria-selected="{{ 'true' if sim_panel=='enh' else 'false' }}"{% if sim_panel=='enh' %} aria-current="page"{% endif %}><b>강화 시뮬</b><small>직접 눌러 보기</small></a>
+    <a href="/sim/enhance/" data-sim="enh" aria-selected="{{ 'true' if sim_panel=='enh' else 'false' }}"{% if sim_panel=='enh' %} aria-current="page"{% endif %}><b>강화 시뮬레이터</b><small>직접 눌러 보기</small></a>
     <a href="/sim/pack/" data-sim="pack" aria-selected="{{ 'true' if sim_panel=='pack' else 'false' }}"{% if sim_panel=='pack' %} aria-current="page"{% endif %}><b>팩 오픈</b><small>상점 팩 열어 보기</small></a>
     <a href="/sim/cash/" data-sim="cash" aria-selected="{{ 'true' if sim_panel=='cash' else 'false' }}"{% if sim_panel=='cash' %} aria-current="page"{% endif %}><b>현질 효율</b><small>1,000 FC당 BP</small></a>
   </nav>

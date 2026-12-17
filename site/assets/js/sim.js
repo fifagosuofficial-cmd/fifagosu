@@ -747,17 +747,34 @@ $('smPQ').addEventListener('input',()=>{if(!LIST)return;const q=$('smPQ').value.
 /* ================= 현질 효율: 공용 사전 계산 결과 ================= */
 let cashRows=null,cashBusy=false,cashMeta=null,poolDate=null;
 const cashEngineURL=new URL('cash-engine.mjs',document.currentScript?.src||location.href).href;
-async function cashRun(){
- if(cashRows){cashRender();return}
- if(cashBusy)return;cashBusy=true;window.FGUsage?.("cash_calc");const started=Date.now();
+const cashCacheKey='fg-cash-snapshot-v1',cashAttemptKey='fg-cash-fallback-at-v1';
+function readCashCache(){try{const d=JSON.parse(localStorage.getItem(cashCacheKey)||'null');return d?.version===1&&d.rows?.length?d:null}catch{return null}}
+function cashUnavailable(){
+ $('cashSrc').textContent='사전 계산 자료 준비 중';
+ $('cashOut').innerHTML='<p class="sim-note">공식 확률표 연결이 지연되고 있습니다. 저장된 공용 결과가 준비되면 바로 표시됩니다.</p><button type="button" class="ghost" id="cashRetry">저장 결과 다시 확인</button> <button type="button" class="ghost" id="cashManual">임시 계산</button>';
+ $('cashRetry').onclick=()=>cashRun(true);$('cashManual').onclick=cashManualRun;
+}
+async function cashRun(refresh=false){
+ if(cashBusy)return;if(cashRows&&!refresh){cashRender();return}
+ cashBusy=true;window.FGUsage?.("cash_calc");const started=Date.now();
+ const saved=readCashCache();
+ if(saved){cashMeta=saved;cashRows=saved.rows;cashRender()}
+ else{$('cashSrc').textContent='저장된 기대 BP 불러오는 중…';$('cashOut').innerHTML=fgLoading('저장된 결과 조회 중')}
+ let fallback=false;
  try{
-  $('cashSrc').textContent='저장된 기대 BP 불러오는 중…';$('cashOut').innerHTML=fgLoading('저장된 결과 조회 중');
-  let d;try{d=await getJSON(PAPI+'/cash-snapshot');if(d.version!==1||!d.rows?.length)throw Error('자료 준비 중');try{localStorage.setItem('fg-cash-snapshot-v1',JSON.stringify(d))}catch{}}catch(e){try{d=JSON.parse(localStorage.getItem('fg-cash-snapshot-v1')||'null')}catch{}if(!d?.rows?.length)throw e}
-  cashMeta=d;cashRows=d.rows;cashRender();window.FGMetric?.('cash_calc','ok',Date.now()-started);
- }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-started);$('cashSrc').textContent='사전 계산 자료 준비 중';$('cashOut').innerHTML='<p class="sim-note">공용 사전 계산 자료가 아직 준비되지 않았습니다. 저장된 결과만 기본 조회하며, 필요할 때만 임시 계산할 수 있어요.</p><button type="button" class="ghost" id="cashRetry">저장 결과 다시 확인</button> <button type="button" class="ghost" id="cashManual">임시 계산</button>';$('cashRetry').onclick=cashRun;$('cashManual').onclick=cashManualRun}finally{cashBusy=false}
+  const d=await getJSON(PAPI+'/cash-snapshot');if(d.version!==1||!d.rows?.length)throw Error('자료 준비 중');
+  cashMeta=d;cashRows=d.rows;try{localStorage.setItem(cashCacheKey,JSON.stringify(d))}catch{}cashRender();
+  window.FGMetric?.('cash_calc','ok',Date.now()-started);
+ }catch(e){
+  if(!saved){cashUnavailable();try{fallback=Date.now()-Number(localStorage.getItem(cashAttemptKey)||0)>1800000}catch{fallback=false}}
+  window.FGMetric?.('cash_calc',saved?'cached':'error',Date.now()-started);
+ }finally{cashBusy=false}
+ // Transitional only: preserve the old first-visit experience while the shared snapshot is unavailable.
+ // A successful local result is persisted; never recalculate automatically on subsequent visits.
+ if(fallback)await cashManualRun();
 }
 async function cashManualRun(){
- if(cashBusy)return;cashBusy=true;
+ if(cashBusy)return;cashBusy=true;try{localStorage.setItem(cashAttemptKey,String(Date.now()))}catch{}
  $('cashSrc').textContent='임시 계산 · 공용 스냅샷 미준비';$('cashOut').innerHTML=fgLoading('임시 계산 중','공식 확률·시세 조회');
  try{
   const [{createEvaluator}]=await Promise.all([import(cashEngineURL),loadShelf(),loadPool()]);
@@ -769,7 +786,7 @@ async function cashManualRun(){
   if(!rows.some(r=>r.ok))throw Error('계산 가능한 상품 없음');
   cashMeta={version:1,generated:new Date().toISOString(),marketDate:poolDate,shopScope:'regular',rows,local:true};cashRows=rows;
   try{localStorage.setItem('fg-cash-snapshot-v1',JSON.stringify(cashMeta))}catch{}cashRender();
- }catch(e){$('cashSrc').textContent='임시 계산 실패';$('cashOut').innerHTML='<p class="sim-note">공식 상품 또는 확률표를 불러올 수 없습니다.</p><button type="button" class="ghost" id="cashRetry">저장 결과 다시 확인</button>';$('cashRetry').onclick=cashRun}finally{cashBusy=false}
+ }catch(e){if(cashRows)cashRender();else cashUnavailable()}finally{cashBusy=false}
 }
 function cashRender(){
  if(!cashRows)return;
@@ -787,7 +804,8 @@ function cashRender(){
    const inner='<span class="cr-rank">'+(r.ok?i+1:'-')+'</span>'+(r.s.img?'<img src="'+H(r.s.img)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span></span>')+'<span class="cr-name"><b>'+H(r.s.name)+'</b><small>'+H(r.s.price)+(r.ok?' · 수수료 전 '+H(won(r.bp+r.pv))+' BP':'')+(partial?' · 부분 계산: '+H(notes.join(' / ')):'')+'</small></span><span class="cr-val"><b>'+(r.ok?won(r.per):'-')+'</b><small>'+H(unit==='FC'?'1,000 FC당':unit+'당')+'</small></span><span class="cr-one"><b>'+(r.ok?won(r.net):'-')+'</b><small>1회 확인된 실수령 BP</small></span><span class="er-meter" aria-hidden="true"><i style="width:'+(r.ok?Math.max(3,r.per/max*100):0)+'%"></i></span>';
    return r.s.pid&&unit==='FC'?'<button type="button" class="cash-row'+(r.ok?'':' off')+'" data-pid="'+H(r.s.pid)+'">'+inner+'</button>':'<div class="cash-row'+(r.ok?'':' off')+'">'+inner+'</div>';
   }).join('');
- }).join('');
+ }).join('')+(cashMeta.local||stale?'<button type="button" class="ghost" id="cashRefresh">저장 결과 다시 확인</button>':'');
+ const refresh=$('cashRefresh');if(refresh)refresh.onclick=()=>cashRun(true);
 }
 onFee.push(cashRender);
 $('cashOut').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b||b.classList.contains('off'))return;if(liveSim()){const q=new URLSearchParams({product:b.dataset.pid});location.assign('/sim/pack/?'+q);return}setTab('pack');loadShelf().then(()=>{const t=[...document.querySelectorAll('#smPShelf .sim-pack[data-pid]')].find(x=>x.dataset.pid===b.dataset.pid);if(t)t.click()})});

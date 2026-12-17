@@ -225,9 +225,11 @@ async function shopParts(pid, waitUntil) {
     const b = m[1];
     const name = strip((b.match(/class=['"]text['"]>\s*<strong>([\s\S]*?)<\/strong>/) || [])[1] || '');
     if (!name) continue;
-    const count = +((b.match(/class=['"]plus['"]>\s*x\s*<strong>(\d+)/) || [])[1] || 1);
+    const countRaw = (b.match(/class=['"]plus['"]>\s*x\s*<strong>([\d,]+)/) || [])[1] || '1';
+    const count = Number(countRaw.replace(/,/g,''));
+    if (!Number.isSafeInteger(count) || count < 1 || count > 1e9) continue;
     const img = (b.match(/<img src=['"]([^'"]+)['"]/) || [])[1] || '';
-    parts.push({ name, count: Math.max(1, Math.min(100, count)), img });
+    parts.push({ name, count, img });
   }
   if (!parts.length) return json(404, { message: '구성품 정보를 찾지 못했어요.' });
   const res = json(200, { pid: +pid, source: 'https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, parts }, { 'cache-control': 'public, max-age=21600' });

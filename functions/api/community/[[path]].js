@@ -1,7 +1,11 @@
 import {KakaoError,connectKakao,deliverKakao,kakaoConsent,kakaoStatus,openKakao,saveKakaoSettings} from "./_kakao-ops.mjs";
 import {validJob} from "./_asset-job.mjs";
-import {automatedBoardDDL,publishBoardPost,reviseEditorialPosts} from "./_board-autopost.mjs";
-import {publishBoardComment} from "./_board-autocomment.mjs";
+const automatedBoardDDL = [
+  "CREATE TABLE IF NOT EXISTS automated_board_accounts (id TEXT PRIMARY KEY, nickname TEXT NOT NULL COLLATE NOCASE UNIQUE, slot INTEGER NOT NULL UNIQUE, created INTEGER NOT NULL, post_id INTEGER UNIQUE REFERENCES posts(id) ON DELETE SET NULL)",
+  "CREATE INDEX IF NOT EXISTS automated_board_created ON automated_board_accounts(created)",
+  "CREATE TABLE IF NOT EXISTS automated_board_comment_runs (id TEXT PRIMARY KEY, tick INTEGER NOT NULL UNIQUE, post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, ordinal INTEGER NOT NULL, account_id TEXT NOT NULL REFERENCES automated_board_accounts(id) ON DELETE CASCADE, comment_id INTEGER UNIQUE REFERENCES comments(id) ON DELETE SET NULL, UNIQUE (post_id,ordinal), UNIQUE (post_id,account_id))",
+  "CREATE INDEX IF NOT EXISTS automated_board_comment_author ON automated_board_comment_runs(account_id,tick DESC)",
+];
 import {cachedFetch} from "../[[path]].js";
 import {AssetError,migrate,readAssets,runDaily,writeAssets} from "./_assets.mjs";
 // Community API. Disabled unless operator explicitly configures reviewed policies and bindings.
@@ -309,22 +313,6 @@ export async function onRequest({request,env,waitUntil}){
    "ORDER BY a.created DESC LIMIT 100",term,term);
  const assets={db,url:u,nexon:path=>cachedFetch(env,waitUntil,path)};
  try{
- if(p==="ops/board-autopost"){
-   check(request.method==="POST","허용되지 않는 요청입니다.",405);
-   check(await validJob(request.headers.get("Authorization"),{
-     workflowRef:"fifagosuofficial-cmd/fifagosu/.github/workflows/board-autopost.yml@refs/heads/main",
-     endpoint:"https://fifagosu.com/api/community/ops/board-autopost"
-   }),"접근이 제한됩니다.",403);
-   // Reserve player reviews and squad reviews for posts with an actual card or lineup.
-   const autoCategories=["free","tips","pack"];
-   const category=autoCategories[Math.floor(Math.random()*autoCategories.length)];
-   if(u.searchParams.get("preview")==="1")return json(await publishBoardPost(db,category,{preview:true}));
-   await ensureBoard(db);
-   const revision=await reviseEditorialPosts(db);
-   const post=await publishBoardPost(db,category);
-   const comment=await publishBoardComment(db);
-   return json({status:post.status,comment:comment.status,revision});
- }
  if(p==="ops/kakao/daily"){
    check(request.method==="POST","허용되지 않는 요청입니다.",405);
    check(await validJob(request.headers.get("Authorization"),{

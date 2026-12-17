@@ -650,113 +650,6 @@ test("official AdSense reports with no activity may omit totals and row counts",
  assert.equal(request.mock.callCount(),5);
 });
 
-test("board autopost requires the scheduler and exposes the internal author through posts", async () => {
-  const {sql, env} = fixture();
-  const {boardSchedule, publishBoardPost} = await import("../functions/api/community/_board-autopost.mjs");
-  try {
-    assert.equal((await callFixture(env, "ops/board-autopost", {}, "a")).status, 403);
-    const days = Array.from({length: 366}, (_, i) => 20800 + i);
-    for (const day of days) {
-      const base = day * 86400 - 3600;
-      const slots = boardSchedule(day);
-      const daytime = slots.filter(slot => slot < base + 17 * 3600);
-      const night = slots.length - daytime.length;
-      assert.ok(night === 1 || night === 2);
-      for (let i = 1; i < daytime.length; i++) {
-        assert.ok(daytime[i] - daytime[i - 1] >= 3600 && daytime[i] - daytime[i - 1] <= 7200);
-      }
-    }
-    const [time] = boardSchedule(days[0]);
-    const next = time + 7100;
-    const first = await publishBoardPost(env.COMMUNITY_DB, "free", {time});
-    assert.equal(first.status, "posted");
-    assert.equal((await publishBoardPost(env.COMMUNITY_DB, "free", {time})).status, "waiting");
-    assert.equal((await publishBoardPost(env.COMMUNITY_DB, "pack", {time: next})).status, "posted");
-    const authors = sql.prepare("SELECT id, nickname FROM automated_board_accounts ORDER BY created").all();
-    assert.equal(authors.length, 2);
-    assert.notEqual(authors[0].id, authors[1].id);
-    assert.notEqual(authors[0].nickname, authors[1].nickname);
-    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM members").get().n, 2);
-    const post = await callFixture(env, "post?id=" + first.id);
-    assert.equal(post.status, 200);
-    assert.equal(post.data.post.nickname, authors[0].nickname);
-    assert.equal(post.data.post.automated, true);
-    assert.ok(Array.isArray(post.data.related));
-    const search = await callFixture(env, "posts?category=free&search=author&q=" + encodeURIComponent(authors[0].nickname));
-    assert.equal(search.status, 200);
-    assert.equal(search.data.posts[0]?.id, first.id);
-    assert.equal(Object.hasOwn(post.data.post, "automatedMembers"), false);
-    assert.equal(Object.hasOwn(search.data.posts[0], "automatedMembers"), false);
-    assert.equal((await callFixture(env, "admin/member-search", null, "b")).status, 403);
-    const admin = await callFixture(env, "admin/member-search?q=" + encodeURIComponent(authors[0].nickname), null, "a");
-    assert.equal(admin.status, 200);
-    assert.equal(admin.data.rows.length, 0);
-    assert.deepEqual(admin.data.automatedMembers.map(x => x.post_id), [first.id]);
-  } finally {
-    sql.close();
-  }
-});
-
-test("scheduled comments reuse another post author or create a separate writing account", async () => {
-  const {sql, env} = fixture();
-  const {boardCommentTimes, publishBoardComment} = await import("../functions/api/community/_board-autocomment.mjs");
-  const originalRandom = Math.random;
-  const created = 1797408000;
-  const newPost = (title, time, label) => {
-    const id = Array.from({length: 100}, (_, i) => label + i).find(id => boardCommentTimes(id, time).length === 1);
-    assert.ok(id);
-    const result = sql.prepare("INSERT INTO posts(category,prefix,title,body,created) VALUES('free','normal',?,'테스트',?)").run(title, time);
-    sql.prepare("INSERT INTO automated_board_accounts(id,nickname,slot,created,post_id) VALUES(?,?,?,?,?)").run(id, label, time, time, result.lastInsertRowid);
-    return {id: Number(result.lastInsertRowid), author: id, due: boardCommentTimes(id, time)[0]};
-  };
-  try {
-    assert.equal((await callFixture(env, "posts")).status, 200);
-    const source = newPost("공경 한판만이 제일 어려움", created - 86400, "source");
-    const first = newPost("재료비 보고 창닫음", created, "target");
-    Math.random = () => 0.1;
-    assert.equal((await publishBoardComment(env.COMMUNITY_DB, {time: first.due})).status, "commented");
-    assert.equal((await publishBoardComment(env.COMMUNITY_DB, {time: first.due})).status, "waiting");
-    const stored = sql.prepare("SELECT account_id FROM automated_board_comment_runs WHERE post_id=?").get(first.id);
-    assert.equal(stored.account_id, source.author);
-
-    const second = newPost("골대쪽으로 공가는 순간", created + 86400, "second");
-    Math.random = () => 0.8;
-    assert.equal((await publishBoardComment(env.COMMUNITY_DB, {time: second.due})).status, "commented");
-    const newAuthor = sql.prepare("SELECT a.nickname,a.post_id,a.slot FROM automated_board_comment_runs r JOIN automated_board_accounts a ON a.id=r.account_id WHERE r.post_id=?").get(second.id);
-    assert.equal(newAuthor.post_id, null);
-    assert.ok(newAuthor.slot < 0);
-    const comments = await callFixture(env, "post?id=" + second.id);
-    assert.equal(comments.status, 200);
-    assert.equal(comments.data.comments[0]?.nickname, newAuthor.nickname);
-    assert.equal(comments.data.comments[0]?.automated, true);
-    assert.ok(!("account_id" in comments.data.comments[0]));
-    assert.ok(!("automatedMembers" in comments.data.comments[0]));
-    const admin = await callFixture(env, "admin/member-search?q=" + encodeURIComponent(newAuthor.nickname), null, "a");
-    assert.equal(admin.data.automatedMembers[0]?.comment_count, 1);
-    assert.equal(admin.data.automatedMembers[0]?.comment_post_id, second.id);
-    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM members").get().n, 2);
-    assert.equal(sql.prepare("SELECT COUNT(*) AS n FROM comments WHERE post_id=1").get().n, 1);
-  } finally {
-    Math.random = originalRandom;
-    sql.close();
-  }
-});
-
-test("editorial drafts vary by style and do not repeat recent titles or bodies", async()=>{
- const {boardStyleNames,draftBoardPost,draftBoardComment}=await import("../functions/api/community/_board-drafts.mjs");
- assert.equal(new Set(boardStyleNames).size,20);
- const titles=[],bodies=[],styles=new Set();
- for(let i=0;i<120;i++){
-  const category=["free","tips","pack"][i%3],p=draftBoardPost(category,titles,bodies);
-  assert.ok(p?.title&&p?.body);assert.ok(!titles.includes(p.title));assert.ok(!bodies.includes(p.body));
-  titles.push(p.title);bodies.push(p.body);styles.add(p.style);
-  const c=draftBoardComment(category,p.title,[],p.body);
-  assert.ok(c);const second=draftBoardComment(category,p.title,[c],p.body);assert.ok(second&&second!==c);
- }
- assert.ok(styles.size>=10);
- assert.equal(draftBoardPost("review",[]),null);
-});
-
 test("automation and action-only events do not inflate board views or visitor counts",async()=>{
  const {sql,env}=fixture(),{onRequest}=await load();
  const b={token:"a".repeat(32),page:"board",source:"direct",device:"desktop",kind:1};
@@ -778,39 +671,11 @@ test("automation and action-only events do not inflate board views or visitor co
  }finally{sql.close()}
 });
 
-test("independent editorial content includes occasional clearly labeled feature tips without repeated sentence templates",async()=>{
- const {draftBoardPost}=await import("../functions/api/community/_board-drafts.mjs");
- const titles=[],bodies=[];
- for(let i=0;i<40;i++){const p=draftBoardPost("free",titles,bodies);assert.ok(p);titles.push(p.title);bodies.push(p.body)}
- assert.ok(bodies.some(b=>b.includes("피파고수 전적진단")));
- assert.ok(bodies.some(b=>b.includes("피파고수 시세 그래프")));
- assert.equal(draftBoardPost("free",titles,bodies),null);
-});
-
-test("editorial revision preserves member posts, interacted posts, views and original text",async()=>{
+test("retired board publishing endpoint rejects requests",async()=>{
  const {sql,env}=fixture();
- try{
-  await callFixture(env,"posts");
-  const {reviseEditorialPosts}=await import("../functions/api/community/_board-autopost.mjs");
-  const time=Math.floor(Date.parse("2026-12-16T00:00:00Z")/1000);
-  const add=(id,title,withComment=false)=>{
-   const p=sql.prepare("INSERT INTO posts(category,prefix,title,body,created,views) VALUES('free','normal',?,'기존 자동 본문',?,7)").run(title,time);
-   const postId=Number(p.lastInsertRowid);
-   sql.prepare("INSERT INTO automated_board_accounts(id,nickname,slot,created,post_id) VALUES(?,?,?,?,?)").run("edit-"+id,"작성"+id,time+id,time,postId);
-   if(withComment)sql.prepare("INSERT INTO comments(post_id,author,body,created) VALUES(?,'b','회원 댓글',?)").run(postId,time);
-   return postId;
-  };
-  const eligible=add(1,"전적진단 이거부터 보자"),protectedPost=add(2,"시세 그래프 체크할 부분",true);
-  const original=sql.prepare("SELECT * FROM posts WHERE id=?").get(eligible);
-  const result=await reviseEditorialPosts(env.COMMUNITY_DB);
-  assert.equal(result.revised,1);
-  const revised=sql.prepare("SELECT * FROM posts WHERE id=?").get(eligible);
-  assert.notEqual(revised.title,original.title);
-  assert.notEqual(revised.body,original.body);
-  assert.equal(revised.views,7);assert.equal(revised.created,time);
-  assert.equal(sql.prepare("SELECT old_body FROM automated_board_revisions WHERE post_id=?").get(eligible).old_body,original.body);
-  assert.equal(sql.prepare("SELECT title FROM posts WHERE id=?").get(protectedPost).title,"시세 그래프 체크할 부분");
-  assert.equal(sql.prepare("SELECT title FROM posts WHERE id=1").get().title,"old post");
-  assert.equal((await reviseEditorialPosts(env.COMMUNITY_DB)).revised,0);
+ try {
+  const response=await callFixture(env,"ops/board-autopost",{},"a");
+  assert.ok(response.status>=400 && response.status<500);
+  assert.equal(sql.prepare("SELECT COUNT(*) n FROM posts").get().n,0);
  }finally{sql.close()}
 });

@@ -18,8 +18,12 @@
   }
 })();
 
-/* 모바일 홈 자동 슬라이드(아래 점으로 위치 표시): 1장 = 시세 그래프 + 선수 급등락 + FC온라인 공지, 2장 = NEWS + FIXTURES.
-   같은 방향으로 계속 넘겨도 끊김 없이 반복돼요. 10초마다 자동으로 넘어가고, 만지면 10초를 다시 세요.
+/* 홈 슬라이드는 사용자가 조작하면 현재 페이지를 떠날 때까지 자동 전환하지 않아요. */
+(()=>{
+let manuallyPaused=false;
+
+/* 모바일 홈 자동 슬라이드(상단 점으로 위치 표시): 1장 = 시세 그래프 + 선수 급등락 + FC온라인 공지, 2장 = NEWS + FIXTURES.
+   같은 방향으로 계속 넘겨도 끊김 없이 반복돼요. 10초마다 자동으로 넘어가고, 직접 조작하면 자동 전환을 중지해요.
    넓은 화면으로 바뀌면 원래 자리로 돌려놓아요. */
 (()=>{
   const home=document.querySelector('#v-home'),pl=home&&home.querySelector('.home-pl');
@@ -28,13 +32,14 @@
     .map(([k,sel,s])=>({k,el:home.querySelector(sel),s}));
   if(parts.some(p=>!p.el))return;
   const mq=matchMedia('(max-width:760px)'),still=matchMedia('(prefers-reduced-motion: reduce)'),DELAY=10000,MS=450;
-  let car=null,view=null,track=null,slides=[],dots=[],idx=0,timer=0,stopped=false,ro=null,busy=false;
+  let car=null,view=null,track=null,slides=[],dots=[],idx=0,timer=0,ro=null,busy=false;
   const N=()=>slides.length;
   const fit=el=>{if(view)view.style.height=(el||track.firstElementChild).offsetHeight+'px';};
   const mark=()=>{
     dots.forEach((b,j)=>b.setAttribute('aria-current',j===idx?'true':'false'));
     slides.forEach((s,j)=>{s.inert=j!==idx;s.setAttribute('aria-hidden',String(j!==idx));});
-    if(!stopped){car.classList.remove('is-auto');void car.offsetWidth;car.classList.add('is-auto');}
+    car.classList.remove('is-auto');
+    if(!manuallyPaused&&!still.matches){void car.offsetWidth;car.classList.add('is-auto');}
   };
   const jump=x=>{track.style.transition='none';track.style.transform='translateX('+x+'%)';void track.offsetWidth;track.style.transition='';};
   /* 트랙은 항상 [지금 슬라이드, ...] 순서로 두고, 넘길 때마다 순서를 돌려서 끝없이 이어지게 해요. */
@@ -58,10 +63,10 @@
     mark();
   };
   const goTo=i=>{if(i===idx)return;step(((i-idx+N())%N())<=N()/2?1:-1);};
-  /* 사용자가 만지면 타이머를 처음부터 다시 세요: 마지막으로 만진 뒤 10초가 지나면 다시 자동으로 넘어가요. */
-  const stop=()=>{if(stopped||!car)return;clearInterval(timer);timer=setInterval(tick,DELAY);car.classList.remove('is-auto');void car.offsetWidth;car.classList.add('is-auto');};
+  /* 수동 전환이나 카드 조작 후에는 자동 전환을 다시 시작하지 않아요. */
+  const stop=()=>{manuallyPaused=true;clearInterval(timer);timer=0;if(car)car.classList.remove('is-auto');};
   const tick=()=>{
-    if(document.hidden||car.matches(':focus-within'))return;
+    if(manuallyPaused||still.matches||!car||document.hidden||car.matches(':focus-within'))return;
     const r=car.getBoundingClientRect();
     if(r.top<-80||r.top>innerHeight)return;
     step(1);
@@ -84,15 +89,15 @@
       if(Math.abs(dx)>50&&Math.abs(dx)>Math.abs(dy)*1.3){stop();step(dx<0?1:-1);}},{passive:true});
     slides.forEach(s=>s.addEventListener('click',stop));
     ro=new ResizeObserver(()=>{if(!busy)fit();});slides.forEach(s=>ro.observe(s));
-    stopped=still.matches;idx=0;jump(0);fit();mark();
-    if(!stopped)timer=setInterval(tick,DELAY);
+    idx=0;jump(0);fit();mark();
+    if(!manuallyPaused&&!still.matches)timer=setInterval(tick,DELAY);
   }
   function unbuild(){
     if(!car)return;
     clearInterval(timer);ro&&ro.disconnect();
     parts.forEach(p=>{p.mark.replaceWith(p.el);});
     slides.forEach(s=>{s.inert=false;});
-    car.remove();car=null;stopped=false;busy=false;
+    car.remove();car=null;busy=false;
   }
   const sync=()=>mq.matches?build():unbuild();
   sync();
@@ -100,7 +105,7 @@
 })();
 
 /* PC 홈 자동 슬라이드(761px 이상): 1장 = 시세 그래프·NEWS·FIXTURES, 2장 = TRANSFER MARKET, 3장 = 새 카드·커뮤니티·이벤트.
-   7초마다 다음 장으로 넘어가고 끝에서 다시 1장으로 이어져요. 화살표·점을 누르거나 안을 만지면 7초를 다시 세요.
+   7초마다 다음 장으로 넘어가고 끝에서 다시 1장으로 이어져요. 화살표·점을 누르거나 안을 만지면 자동 전환을 중지해요.
    3장은 내용이 적어서 다른 장 높이에 가깝게 늘려요. 좁은 화면으로 바뀌면 원래 자리로 돌려놓아요. */
 (()=>{
   const home=document.querySelector('#v-home');if(!home)return;
@@ -114,7 +119,8 @@
   const mark=()=>{
     dots.forEach((b,j)=>b.setAttribute('aria-current',j===idx?'true':'false'));
     slides.forEach((s,j)=>{s.inert=j!==idx;s.setAttribute('aria-hidden',String(j!==idx));});
-    car.classList.remove('is-auto');void car.offsetWidth;car.classList.add('is-auto');
+    car.classList.remove('is-auto');
+    if(!manuallyPaused&&!still.matches){void car.offsetWidth;car.classList.add('is-auto');}
   };
   const jump=x=>{track.style.transition='none';track.style.transform='translateX('+x+'%)';void track.offsetWidth;track.style.transition='';};
   const step=dir=>{
@@ -128,8 +134,8 @@
     }
     mark();
   };
-  const restart=()=>{if(!car||still.matches)return;clearInterval(timer);timer=setInterval(tick,DELAY);mark();};
-  const tick=()=>{if(document.hidden||car.matches(':focus-within'))return;const r=car.getBoundingClientRect();if(r.bottom<120||r.top>innerHeight)return;step(1);};
+  const stop=()=>{manuallyPaused=true;clearInterval(timer);timer=0;if(car)car.classList.remove('is-auto');};
+  const tick=()=>{if(manuallyPaused||still.matches||!car||document.hidden||car.matches(':focus-within'))return;const r=car.getBoundingClientRect();if(r.bottom<120||r.top>innerHeight)return;step(1);};
   const goTo=i=>{if(i===idx)return;const f=(i-idx+N())%N();step(f<=N()/2?1:-1);if(f>1&&f<=N()/2)setTimeout(()=>step(1),MS+20);};
   function build(){
     if(car)return;
@@ -142,12 +148,12 @@
     view=car.querySelector('.d-car-view');track=car.querySelector('.d-car-track');
     slides=[...car.querySelectorAll('.d-slide')];dots=[...car.querySelectorAll('.d-car-dots button')];
     marks[0].before(car);secs.forEach((s,i)=>slides[i].append(s));
-    dots.forEach((b,i)=>b.addEventListener('click',()=>{goTo(i);restart();}));
-    car.querySelectorAll('.d-car-arrow').forEach(b=>b.addEventListener('click',()=>{step(+b.dataset.d);restart();}));
-    slides.forEach(s=>s.addEventListener('click',restart));
+    dots.forEach((b,i)=>b.addEventListener('click',()=>{stop();goTo(i);}));
+    car.querySelectorAll('.d-car-arrow').forEach(b=>b.addEventListener('click',()=>{stop();step(+b.dataset.d);}));
+    slides.forEach(s=>s.addEventListener('click',stop));
     ro=new ResizeObserver(()=>{even();if(!busy)fit();});slides.forEach(s=>ro.observe(s));
     idx=0;jump(0);even();fit();mark();
-    if(!still.matches)timer=setInterval(tick,DELAY);else car.classList.remove('is-auto');
+    if(!manuallyPaused&&!still.matches)timer=setInterval(tick,DELAY);
   }
   function unbuild(){
     if(!car)return;clearInterval(timer);ro&&ro.disconnect();
@@ -156,4 +162,5 @@
   }
   const sync=()=>mq.matches?build():unbuild();
   sync();mq.addEventListener&&mq.addEventListener('change',sync);
+})();
 })();

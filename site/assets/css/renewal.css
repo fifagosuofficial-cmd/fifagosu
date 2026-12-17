@@ -2310,8 +2310,9 @@ html { scrollbar-gutter: stable; }
 }
 /* mobile slider: position dots sit above the slides so the carousel reads as a slider at a glance */
 @media (max-width: 760px) {
-  html body[data-view="home"] #v-home .home-pl > section.m-car { display: flex !important; flex-direction: column; }
-  html body[data-view="home"] #v-home .m-car > .m-car-dots { order: -1; margin: 0 0 8px; }
+  html body[data-view="home"] #v-home .home-pl > section.m-car { display: flex !important; flex-direction: column; gap: 0 !important; }
+  html body[data-view="home"] #v-home .m-car > .m-car-dots { order: -1; margin: 0 0 2px; padding: 0; }
+  html body[data-view="home"] #v-home .m-car > .m-car-dots button { width: 40px; height: 20px; }
 }
 /* mobile: player mini-face back in the TOP 10 / TOP 100 tables */
 @media (max-width: 760px) {

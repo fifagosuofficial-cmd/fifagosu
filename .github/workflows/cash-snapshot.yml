@@ -4,7 +4,7 @@ on:
     - cron: '17,47 * * * *'
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/cash-snapshot-20261217]
     paths:
       - 'tools/cash_engine.mjs'
       - 'tools/build_cash_snapshot.mjs'

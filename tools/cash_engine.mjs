@@ -57,6 +57,7 @@ export function createEvaluator({items,getItem,pool,seasons}){
  async function leaf(name,from,stack){
   const a=blank(),bp=fixedBP(name,from);if(bp!==null&&Number.isFinite(bp)){a.bp=bp;a.known=1;return a}
   const item=lookup(name);if(item&&!stack.has(item.sn))return evaluate(item.sn,stack);
+  if(item&&stack.has(item.sn)){a.skip.push('중첩 순환 '+item.sn);return a}
   const rank=String(name).match(/(?:기준가\s*)?TOP\s*([\d,]+)\s*$/i);
   if(rank){const v=rankValue(from,name,num(rank[1]));if(v!==null){a.pv=v;a.known=1;return a}}
   const token=currency(name);if(token){a.tokens[token.name]=token.factor;return a}
@@ -78,7 +79,7 @@ export function createEvaluator({items,getItem,pool,seasons}){
  async function product(s,getParts){
   const a=blank(),price=costOf(s.price);
   try{
-   const bp=fixedBP(s.name),direct=lookup(s.name);
+   const bp=fixedBP(s.name),direct=lookup(s.name)||(/^\[쓸돌\]/.test(s.name)?lookup(s.name.replace(/^\[쓸돌\]\s*/,'')):null);
    if(bp!==null){a.bp=bp;a.known=1}
    else if(direct)add(a,await evaluate(direct.sn),1);
    else{const parts=await getParts(s.pid);if(!parts?.length)throw Error('구성품 없음');

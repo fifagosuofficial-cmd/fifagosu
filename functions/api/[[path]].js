@@ -176,7 +176,17 @@ async function shop(waitUntil, all = false) {
   // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 기타)으로 따로 내려와요. 탭 2(마일리지)는 제외.
   const hdr = { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9', 'x-requested-with': 'XMLHttpRequest' } };
   const tabs=all?[1,2,3]:[1,3];
-  const pages = await Promise.all(tabs.map((t) => fetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=1&strSType=[]`, hdr).then((r) => (r.ok ? r.text() : null)).catch(() => null)));
+  const pages = await Promise.all(tabs.map(async t=>{
+    const parts=[],seen=new Set();
+    for(let page=1;page<=(all?5:1);page++){
+      const html=await fetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=${page}&strSType=[]`,hdr).then(r=>r.ok?r.text():null).catch(()=>null);
+      if(html===null){if(page===1)return null;break}
+      const ids=[...html.matchAll(/strPid=(\d+)/g)].map(m=>m[1]);
+      const fresh=ids.filter(x=>!seen.has(x));if(!fresh.length&&page>1)break;
+      parts.push(html);ids.forEach(x=>seen.add(x));if(!ids.length)break;
+    }
+    return parts.join('\n');
+  }));
   if(all&&pages.some(p=>p===null))return json(502,{message:'일부 상점 분류 조회 실패'});
   const html = pages.join('\n');
   if (!html) return json(502, { message: '넥슨 웹 상점 응답 오류예요.' });

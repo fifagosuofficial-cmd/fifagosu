@@ -26,7 +26,7 @@ if(['0','10','20','30','40','50'].includes(simPrefs.coupon))$('smfCoupon').value
 let effPlanRevision=0;
 let POOL=null,poolP=null;
 function timedFetch(url,ms=12000,options={}){const c=new AbortController(),timer=setTimeout(()=>c.abort(),ms);return fetch(url,{...options,signal:c.signal}).then(async r=>({ok:r.ok,status:r.status,body:await r.json().catch(()=>null)})).finally(()=>clearTimeout(timer))}
-function loadPool(){if(!poolP)poolP=timedFetch(DATA_BASE+'/market/pool.json',20000).then(r=>r.ok?r.body:null).then(j=>{POOL=j&&j.items&&j.items.length?j.items:null;return POOL}).catch(()=>null);return poolP}
+function loadPool(){if(!poolP)poolP=timedFetch(DATA_BASE+'/market/pool.json',20000).then(r=>r.ok?r.body:null).then(j=>{POOL=j&&j.items&&j.items.length?j.items:null;if(j?.date)poolDate=j.date;return POOL}).catch(()=>null);return poolP}
 /* ================= 탭 ================= */
 const tabs=document.querySelector('.sim-tabs');
 const PANELS={eff:'simEff',enh:'simEnh',pack:'simPack',cash:'simCash'};
@@ -744,66 +744,59 @@ function renderTable(it){
 $('smPQ').addEventListener('input',()=>{if(!LIST)return;const q=$('smPQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   $('smPQres').innerHTML=q.length?LIST.filter(x=>q.every(w=>x.name.toLowerCase().includes(w))).slice(0,30).map(x=>`<button type="button" class="sim-pack mini" data-sn="${x.sn}"><b>${H(x.name)}</b></button>`).join(''):''});
 
-/* ================= 현질 효율: 확률표 기댓값 ================= */
-/* 기댓값은 {bp: BP 카드 합, pv: 선수 시세 합(수수료 전), miss: 값을 못 매긴 확률} 로 따로 모아 두고, 수수료는 그릴 때 적용해요. */
-const EVC={};
-function rowPlayerVal(rank,packName,rowName){
-  const R=packRule(packName,rowName);if(!R||!POOL)return null;
-  const L=poolPairs(R);if(!L.length)return null;return L[Math.min(L.length-1,rank-1)][0];
+/* ================= 현질 효율: 공용 사전 계산 결과 ================= */
+let cashRows=null,cashBusy=false,cashMeta=null,poolDate=null;
+const cashCacheKey='fg-cash-snapshot-v2';
+function readCashCache(){try{const d=JSON.parse(localStorage.getItem(cashCacheKey)||'null');return d?.version===1&&d.rows?.length?d:null}catch{return null}}
+function cashUnavailable(){
+ $('cashSrc').textContent='데이터 갱신 지연';
+ $('cashOut').innerHTML='<p class="sim-note">저장된 현질 효율 결과를 불러오지 못했습니다.</p><button type="button" class="ghost" id="cashRetry">다시 확인</button>';
+ $('cashRetry').onclick=()=>cashRun(true);
 }
-function evItem(item,depth=1){
-  const key=item.sn+'|'+(POOL?3:0);if(EVC[key])return EVC[key];
-  return EVC[key]=(async()=>{
-    const tot=item.rows.reduce((a,r)=>a+r.p,0)||100;const acc={bp:0,pv:0,miss:0};
-    for(const r of item.rows){
-      const w=r.p/tot,amt=amtOf(r.amt);
-      const sub=depth<4&&findItem(r.n);
-      // 상자 속 상자도 개수만큼 곱해요 (예: 행운의 BP 카드 x80)
-      if(sub&&sub.sn!==item.sn){try{const e=await evItem(await getItem(sub.sn),depth+1);acc.bp+=w*amt*e.bp;acc.pv+=w*amt*e.pv;acc.miss+=w*e.miss;continue}catch(_){acc.miss+=w;continue}}
-      const bp=bpOf(r.n,item.name);if(bp){acc.bp+=w*amt*bp;continue}
-      const tm=r.n.match(/TOP\s*([\d,]+)/i);
-      if(tm){const v=rowPlayerVal(+tm[1].replace(/,/g,''),item.name,r.n);if(v!=null){acc.pv+=w*amt*v;continue}}
-      acc.miss+=w;
-    }
-    return acc;
-  })();
-}
-let cashRows=null,cashBusy=false;
-async function cashRun(){
-  if(cashRows){cashRender();return}
-  if(cashBusy)return;cashBusy=true;window.FGUsage?.("cash_calc");const metricStart=Date.now();
-  try{
-    $('cashSrc').textContent='상점·확률표 불러오는 중…';$('cashOut').innerHTML=fgLoading('현질 효율 계산 중','상점·확률표를 불러오는 중…');
-    await Promise.all([loadShelf(),loadPool()]);
-    const rows=[];let i=0;
-    for(const s of SHOP){
-      i++;$('cashSrc').textContent=`계산 중… ${i}/${SHOP.length}`;const msg=$('cashOut').querySelector('.fg-load-detail');if(msg)msg.textContent=`상품 기대 BP 계산 중 (${i}/${SHOP.length})`;
-      const fc=fcOf(s.price);const row={s,fc,bp:0,pv:0,miss:0,skip:[],ok:false};
-      try{
-        const it=findItem(s.name);
-        if(it){const e=await evItem(await getItem(it.sn));Object.assign(row,{bp:e.bp,pv:e.pv,miss:e.miss,ok:true})}
-        else{const parts=await getParts(s.pid);
-          for(const p of parts){if(!p.it){row.skip.push(p.name);continue}const e=await evItem(await getItem(p.it.sn));row.bp+=p.count*e.bp;row.pv+=p.count*e.pv;row.miss=Math.max(row.miss,e.miss);row.ok=true}}
-      }catch(e){row.err=e.message}
-      rows.push(row);
-    }
-    cashRows=rows;cashRender();window.FGMetric?.('cash_calc',rows.some(r=>r.ok)?'ok':'empty',Date.now()-metricStart);
-  }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-metricStart);$('cashSrc').textContent='불러오지 못했어요: '+e.message;$('cashOut').innerHTML='<p class="sim-note">현질 효율 조회 실패 · 다시 시도해 주세요.</p>'}
-  cashBusy=false;
+async function cashRun(refresh=false){
+ if(cashBusy)return;if(cashRows&&!refresh){cashRender();return}
+ cashBusy=true;window.FGUsage?.("cash_calc");const started=Date.now();
+ const saved=readCashCache();if(saved){cashMeta=saved;cashRows=saved.rows;cashRender()}
+ else{$('cashSrc').textContent='저장된 결과 조회 중…';$('cashOut').innerHTML=fgLoading('저장된 결과 조회 중')}
+ try{
+  const d=await getJSON(PAPI+'/cash-snapshot');if(d.version!==1||!d.rows?.length)throw Error('자료 없음');
+  cashMeta=d;cashRows=d.rows;try{localStorage.setItem(cashCacheKey,JSON.stringify(d))}catch{}cashRender();
+  window.FGMetric?.('cash_calc','ok',Date.now()-started);
+ }catch(e){
+  let backup=saved; if(!backup){try{const d=await getJSON('/assets/cash-last-good.json');if(d.version===1&&d.rows?.length)backup=d}catch{}}
+  if(backup){cashMeta={...backup,loadFailed:true};cashRows=backup.rows;cashRender()}else cashUnavailable();window.FGMetric?.('cash_calc',backup?'cached':'error',Date.now()-started)
+ }
+ finally{cashBusy=false}
 }
 function cashRender(){
-  if(!cashRows)return;
-  const fee=feeRate(),rs=cashRows.map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.fc?r.net/r.fc*1000:0}));
-  rs.sort((a,b)=>(b.ok-a.ok)||(b.per-a.per));
-  const max=Math.max(1,...rs.map(r=>r.per));
-  $('cashSrc').textContent=`웹 상점 ${rs.length}개 상품 · 수수료 ${(fee*100).toFixed(1).replace(/\.0$/,'')}% 적용${POOL?'':' · 선수 시세 풀 준비 중이라 선수 가치는 0으로 계산했어요'}`;
-  $('cashOut').innerHTML=rs.map((r,i)=>`<button type="button" class="cash-row${r.ok?'':' off'}" data-pid="${r.s.pid}">
-    <span class="cr-rank">${r.ok?i+1:'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0.005?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.err?' · '+H(r.err):''}</small></span>
-    <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>1,000 FC당</small></span>
-    <span class="cr-one"><b>${r.ok?won(r.net):'-'}</b><small>1회 기대 BP</small></span>
-    <span class="er-meter" aria-hidden="true"><i style="width:${r.ok?Math.max(3,r.per/max*100):0}%"></i></span>
-  </button>`).join('');
+ if(!cashRows)return;
+ const fee=feeRate(),groups={ranked:[],exchange:[],mileage:[],unavailable:[]};
+ for(const original of cashRows){
+  const r={...original};const mp=!r.unit&&String(r.s.price).match(/([\d,]+)\s*MP\b/i);
+  if(mp){r.unit='마일리지';r.cost=Number(mp[1].replace(/,/g,''))}
+  r.net=r.bp+r.pv*(1-fee);r.per=r.cost?r.net/r.cost*(r.unit==='FC'?1000:1):0;
+  const status=r.status&&['ranked','exchange','mileage','unavailable'].includes(r.status)?r.status:(r.skip?.length||!r.cost||!r.unit?'unavailable':Object.keys(r.tokens||{}).length&&!r.known?'exchange':'unavailable');
+  if(!r.status&&status==='unavailable')r.skip=[...(r.skip||[]),'이전 결과: 전체 구성품 검증 미완료'];
+  groups[status].push(r);
+ }
+ const at=new Date(cashMeta.generated).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',hour12:false});
+ const stale=cashMeta.loadFailed||cashMeta.sourceStale||cashRows.some(r=>!r.status)||Date.now()-Date.parse(cashMeta.generated)>3*3600000;
+ $('cashSrc').textContent='갱신 '+at+' · 시세 '+(cashMeta.marketDate||'기준일 미확인')+' · 수수료 '+(fee*100).toFixed(1)+'%'+(stale?' · 데이터 갱신 지연':'')+' · 이벤트 재화 BP 환산 제외';
+ const titles={ranked:'현질 효율 순위',exchange:'교환형 상품',mileage:'마일리지 상품',unavailable:'효율 산정 불가'};
+ $('cashOut').innerHTML=Object.entries(groups).filter(([,list])=>list.length).map(([status,list])=>{
+  const ranked=status==='ranked'||status==='mileage';
+  if(ranked)list.sort((a,b)=>b.per-a.per);
+  const max=Math.max(1,...list.map(x=>x.per));
+  return '<h3 class="sim-note" style="font-size:15px;margin:18px 0 8px">'+H(titles[status])+' · '+list.length+'개</h3>'+list.map((r,i)=>{
+   const tokens=Object.entries(r.tokens||{}).map(([n,q])=>n+' 기대 '+Number(q.toFixed(3)).toLocaleString()+'개');
+   const notes=[...(r.skip||[]),...tokens];if(r.stale)notes.push('데이터 갱신 지연');const reference=!ranked&&r.known>0&&r.net>0;
+   let badge=status==='exchange'?'교환형 보상':status==='unavailable'?((r.skip||[]).some(n=>/시세 정보 부족/.test(n))?'시세 정보 부족':(r.skip||[]).some(n=>/조회 실패|구성품 미확인/.test(n))?'일부 보상 미반영':(r.skip||[]).some(n=>/전체 구성품 검증 미완료/.test(n))?'전체 구성품 미검증':(r.skip||[]).length?'확률·보상 정보 미확인':'효율 산정 불가'):tokens.length?'BP 환산 제외':'';
+   if(r.stale&&ranked)badge+=(badge?' · ':'')+'데이터 갱신 지연';
+   const inner='<span class="cr-rank">'+(ranked?i+1:'-')+'</span>'+(r.s.img?'<img src="'+H(r.s.img)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">':'<span></span>')+'<span class="cr-name"><b>'+H(r.s.name)+'</b><small>'+H(r.s.price)+(r.s.date?' · '+H(r.s.date):'')+(badge?' · <span title="'+H(notes.join(' / '))+'">'+H(badge)+'</span>':'')+'</small>'+(tokens.length?'<small>'+H(tokens.join(' · '))+'</small>':'')+'</span><span class="cr-val"><b>'+(ranked?won(r.per):'-')+'</b><small>'+H(status==='ranked'?'1,000 FC당':status==='mileage'?'마일리지당':badge||'효율 산정 불가')+'</small></span><span class="cr-one"><b>'+(ranked||reference?won(r.net):'-')+'</b><small>'+(ranked?'기대 실수령 BP · 차감 전 '+H(won(r.bp+r.pv)):reference?'확인된 보상만 · 참고 BP':'')+'</small></span><span class="er-meter" aria-hidden="true"><i style="width:'+(ranked?Math.max(3,r.per/max*100):0)+'%"></i></span>';
+   return r.s.pid&&r.unit==='FC'&&ranked?'<button type="button" class="cash-row" data-pid="'+H(r.s.pid)+'">'+inner+'</button>':'<div class="cash-row'+(ranked?'':' off')+'">'+inner+'</div>';
+  }).join('');
+ }).join('')+(stale?'<button type="button" class="ghost" id="cashRefresh">저장 결과 다시 확인</button>':'');
+ const refresh=$('cashRefresh');if(refresh)refresh.onclick=()=>cashRun(true);
 }
 onFee.push(cashRender);
 $('cashOut').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b||b.classList.contains('off'))return;if(liveSim()){const q=new URLSearchParams({product:b.dataset.pid});location.assign('/sim/pack/?'+q);return}setTab('pack');loadShelf().then(()=>{const t=[...document.querySelectorAll('#smPShelf .sim-pack[data-pid]')].find(x=>x.dataset.pid===b.dataset.pid);if(t)t.click()})});

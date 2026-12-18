@@ -1,7 +1,9 @@
 name: Validate real probability build
 on:
-  # Manual audit only: it reads the public shop/probability endpoints and never deploys.
+  # Read-only real-data validation; never deploys or uses production secrets.
   workflow_dispatch:
+  pull_request:
+    paths: ['tools/build_cash_initial.cjs', 'tests/test_cash_initial.cjs', '.github/workflows/probability-build-check.yml']
 permissions:
   contents: read
 jobs:
@@ -25,4 +27,4 @@ jobs:
       - name: Calculate from actual public data using validated HTTP transport
         run: |
           node tools/build_cash_initial.cjs data "$RUNNER_TEMP/cash.json"
-          node -e 'const s=require(process.argv[1]);console.log("ACTUAL CASH",s.cash.mode,s.cash.count,s.cash.total,"PACK",s.pack.mode,s.pack.total);if(s.cash.mode!=="live"||s.cash.count<1||s.pack.mode!=="live")process.exitCode=1' "$RUNNER_TEMP/cash.json"
+          node -e 'const s=require(process.argv[1]);console.log("ACTUAL CASH",s.cash.mode,s.cash.count,s.cash.total,"COMPLETE",s.cash.complete,"PARTIAL",s.cash.partial,"UNAVAILABLE",s.cash.unavailable,"PACK",s.pack.mode,s.pack.total);if(s.cash.mode!=="live"||s.cash.count!==s.cash.total||s.cash.complete!==s.cash.total||s.pack.mode!=="live")process.exitCode=1' "$RUNNER_TEMP/cash.json"

@@ -49,9 +49,10 @@ async function calculateRows(pool,seasons,shop,list,request,now,date,archived=fa
  c.rows=rows;c.archived=archived;vm.runInContext('cashRows=rows;cashRender(archived)',c);
  const count=rows.filter(r=>r.ok).length;
  const complete=archived?0:rows.filter(r=>r.ok&&r.miss<=1e-9&&!r.skip.length&&!r.err).length;
- const coverage=rows.map(r=>({pid:r.s.pid,name:r.s.name,price:r.s.price,fc:r.fc,status:!r.ok?'unavailable':!archived&&r.miss<=1e-9&&!r.skip.length&&!r.err?'complete':'partial',maxComponentUnknownProbability:Math.min(1,Math.max(0,r.miss)),excluded:r.skip,error:r.err||null}));
+ const coverage=rows.map(r=>({pid:r.s.pid,name:r.s.name,price:r.s.price,fc:r.fc,status:!r.fc?'non-fc':!r.ok?'unavailable':!archived&&r.miss<=1e-9&&!r.skip.length&&!r.err?'complete':'partial',valueKnown:r.valueKnown,expectedBp:r.valueKnown?r.bp+r.pv*.6:null,maxComponentUnknownProbability:Math.min(1,Math.max(0,r.miss)),excluded:r.skip,error:r.err||null}));
+ const nonFc=rows.filter(r=>!r.fc).length, nonFcValued=rows.filter(r=>!r.fc&&r.valueKnown).length;
  const label=archived?`${date} 판매 당시 확인한 넥슨 확률표 기준 · BP 보상만 계산 · 전체 상품 순위 미집계`:`상점 확인 ${stamp(now)} · ${date} 수집 시세 · ${nodes.cashSrc.textContent} · 계산 가능 ${count}/${shop.length}건`;
- return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,complete,partial:count-complete,unavailable:shop.length-count,coverage,total:shop.length,mode:archived?'reference':'live'};
+ return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,complete,partial:count-complete,unavailable:shop.length-count-nonFc,nonFc,nonFcValued,coverage,total:shop.length,mode:archived?'reference':'live'};
 }
 // Use the same standard HTTP client as the successful public coverage audit.
 // Only the site's own public read-only endpoints are contacted.
@@ -166,7 +167,7 @@ async function main(){
  const previous=fs.existsSync(out)?JSON.parse(fs.readFileSync(out,'utf8')):{};
  if(previous.date&&previous.date!==snap.date)throw Error('Mismatched market snapshot');
  fs.writeFileSync(out,JSON.stringify({...snap,...previous,pack:snap.pack,cash:snap.cash}));
- console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'complete',snap.cash.complete,'partial',snap.cash.partial,'unavailable',snap.cash.unavailable,'cash mode',snap.cash.mode,'pack mode',snap.pack.mode,'remaining request budget',remaining());
+ console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'complete',snap.cash.complete,'partial',snap.cash.partial,'unavailable',snap.cash.unavailable,'non-FC',snap.cash.nonFc,'non-FC valued',snap.cash.nonFcValued,'cash mode',snap.cash.mode,'pack mode',snap.pack.mode,'remaining request budget',remaining());
  for(const row of snap.cash.coverage)console.log('CASH PRODUCT',JSON.stringify(row));
 }
 module.exports={generate,makeRequest,validResponse,freshResponse};

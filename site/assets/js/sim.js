@@ -867,11 +867,13 @@ function cashRender(){
   if(!cashRows){if(!cashInitialMatches())clearCashInitial();return}
   delete $('cashOut').dataset.initialLabel;
   const fee=feeRate(),rs=cashRows.map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.fc?r.net/r.fc*1000:0}));
-  rs.sort((a,b)=>(b.ok-a.ok)||(b.per-a.per));
+  const complete = r => r.ok && r.miss <= 1e-9 && !r.skip.length && !r.err;
+  rs.sort((a,b)=>(complete(b)-complete(a))||(b.ok-a.ok)||(b.per-a.per));
+  let rank = 0;
   const max=Math.max(1,...rs.map(r=>r.per));
-  $('cashSrc').textContent=`웹 상점 ${rs.length}개 상품 · 수수료 ${(fee*100).toFixed(1).replace(/\.0$/,'')}% 적용${POOL?'':' · 선수 시세 풀 준비 중이라 선수 가치는 0으로 계산했어요'}`;
-  $('cashOut').innerHTML=rs.map((r,i)=>`<button type="button" class="cash-row${r.ok?'':' off'}" data-pid="${r.s.pid}">
-    <span class="cr-rank">${r.ok?i+1:'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+  $('cashSrc').textContent=`웹 상점 ${rs.length}개 상품 · 수수료 ${(fee*100).toFixed(1).replace(/\.0$/,'')}% 적용${POOL?'':' · 선수 시세가 없어 일부 보상은 가치를 확인할 수 없어요'}`;
+  $('cashOut').innerHTML=rs.map(r=>`<button type="button" class="cash-row${r.ok?(complete(r)?'':' partial'):' off'}" data-pid="${r.s.pid}">
+    <span class="cr-rank">${complete(r)?++rank:'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
     <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&(r.miss>0||r.skip.length||r.err)?' · 부분 추정':''}${r.err?' · '+H(r.err):''}</small></span>
     <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>1,000 FC당</small></span>
     <span class="cr-one"><b>${r.ok?won(r.net):'-'}</b><small>1회 기대 BP</small></span>

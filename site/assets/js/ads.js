@@ -15,7 +15,12 @@ const fun=activeView()==="fun";
 const rail=el=>el.classList.contains("fg-ad-rail");
 const slotID=el=>String(ids[el.dataset.adSlot]||(el.dataset.adSlot.startsWith("sim-")?ids["sim-1"]:"")||(el.dataset.adSlot==="fun-left"?ids["side-left"]:el.dataset.adSlot==="fun-right"?ids["side-right"]:"")||(rail(el)?"":ids.center)||"");
 const allowed=()=>{const path=location.pathname,view=activeView();
- if(fun&&layout.dataset.adScreen==="error")return false;
+ if(layout.dataset.adScreen==="error")return false;
+ if(view==="sim"){
+  const panel=document.querySelector("[data-sim][aria-selected='true']")?.dataset.sim;
+  if(panel==="cash"&&!document.querySelector("#cashOut .cash-row:not(.off)"))return false;
+  if(panel==="pack"&&!document.querySelector("#smPShelf .sim-pack:not(:disabled)"))return false;
+ }
  if(view==="board"&&(cfg.allow_community!==true||new URLSearchParams(location.search).has("write")||new URLSearchParams(location.search).has("edit")||new URLSearchParams(location.search).has("compose")))return false;
  if((path.startsWith("/press")||path.startsWith("/news/")&&path!=="/news/")&&cfg.allow_syndicated_news!==true)return false;
  return true};
@@ -34,5 +39,12 @@ function update(){
  for(const el of slots){const show=visible(el);if(preview){el.hidden=!show;el.classList.toggle("is-preview",show);continue}if(!enabled||!adsAllowed||!allowed()||!show||!valid(slotID(el))){el.hidden=true;continue}if(mounted.has(el)){el.hidden=!el.classList.contains("is-live");continue}void mount(el)}}
 document.addEventListener("fg:member",event=>{adsAllowed=event.detail?.admin!==true;update()});
 update();window.addEventListener("resize",update,{passive:true});document.addEventListener("fg:view",update);document.addEventListener("fg:ad-layout",update);
+if(activeView()==="sim"){
+ const simUpdates=new MutationObserver(update);
+ for(const id of ["cashOut","smPShelf"]){
+  const panel=document.getElementById(id);
+  if(panel)simUpdates.observe(panel,{childList:true,subtree:true});
+ }
+}
 if(typeof ResizeObserver!=="undefined")new ResizeObserver(update).observe(layout);
 })();

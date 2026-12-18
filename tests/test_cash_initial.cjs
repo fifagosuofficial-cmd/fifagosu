@@ -6,7 +6,7 @@ test('real calculation path retains unknown values and refuses fully unvalued pr
  const list=[{sn:1,name:'BP팩'},{sn:2,name:'미확인'}];
  const response=async u=>u.endsWith('=1')?{sn:1,name:'BP팩',rows:[{n:'BP · 1000000',amt:'1',p:50},{n:'모르는 보상',amt:'1',p:50}]}:{sn:2,name:'미확인',rows:[{n:'미확인 보상',amt:'1',p:100}]};
  const x=await generate(pool,seasons,shop,list,response,1800000000,'2026-12-18');
- assert.equal(x.cash.count,1);assert.equal(x.cash.total,2);assert.match(x.cash.html,/50만/);assert.match(x.cash.html,/부분 추정/);assert.match(x.cash.html,/cash-row off/);assert.doesNotMatch(x.pack.html,/javascript:/);assert.match(x.pack.html,/disabled/);
+ assert.equal(x.cash.count,1);assert.equal(x.cash.total,2);assert.match(x.cash.html,/50만/);assert.match(x.cash.html,/부분 추정/);assert.match(x.cash.html,/cash-row partial[^]*?cr-rank">-/);assert.match(x.cash.html,/cash-row off/);assert.doesNotMatch(x.pack.html,/javascript:/);assert.match(x.pack.html,/disabled/);
 });
 
 test('build retries gateway failures and preserves the upstream error when they persist', async () => {

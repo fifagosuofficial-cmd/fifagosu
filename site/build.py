@@ -971,8 +971,7 @@ def main(argv=None):
         "Allow: /api/shop$\nAllow: /api/shop?\n"
         "Disallow: /user/\nDisallow: /preview/\nDisallow: /mypage/\nDisallow: /admin/\n\n"
         f"Sitemap: {site_url}/sitemap.xml\n", encoding="utf-8")
-    today = dt.datetime.now(KST).strftime("%Y-%m-%d")
-    urls = "".join(f"<url><loc>{u}</loc><lastmod>{today}</lastmod></url>" for u in sitemap)
+    urls = "".join(f"<url><loc>{u}</loc></url>" for u in sitemap)
     (out / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n',
         encoding="utf-8")

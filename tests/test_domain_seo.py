@@ -22,6 +22,7 @@ def test_domain_metadata_and_sitemap(tmp_path):
         assert doc.select_one('meta[property="og:image"]')["content"].startswith(DOMAIN + "/")
     sitemap = ET.parse(out / "sitemap.xml")
     urls = [x.text for x in sitemap.findall(".//{*}loc")]
+    assert not sitemap.findall(".//{*}lastmod")
     assert urls and all(x.startswith(DOMAIN + "/") for x in urls)
     assert DOMAIN + "/diag" in urls
     assert "Sitemap: " + DOMAIN + "/sitemap.xml" in (out / "robots.txt").read_text("utf-8")

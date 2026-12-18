@@ -79,3 +79,11 @@ test('successful responses are validated before saving; upstream 403 does not ca
  await assert.rejects(r.request('/api/prob?sn=10'),/403/);
  assert.equal(calls,2);
 });
+
+test('edge-generated gateway errors keep their Ray ID and body in the build log', async () => {
+ const edge = makeRequest('https://fifagosu.com', {
+  fetcher: async () => new Response('error code: 502', {status:502, headers:{'content-type':'text/plain; charset=UTF-8', 'server':'cloudflare', 'cf-ray':'abc123-IAD'}}),
+  pause: async () => {},
+ });
+ await assert.rejects(edge.request('/api/prob?sn=9'), err => /HTTP 502 non-JSON\/undetailed response; text\/plain; charset=UTF-8; server cloudflare; ray abc123-IAD; body "error code: 502"/.test(err.message));
+});

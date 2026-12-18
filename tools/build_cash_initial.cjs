@@ -49,8 +49,9 @@ async function calculateRows(pool,seasons,shop,list,request,now,date,archived=fa
  c.rows=rows;c.archived=archived;vm.runInContext('cashRows=rows;cashRender(archived)',c);
  const count=rows.filter(r=>r.ok).length;
  const complete=archived?0:rows.filter(r=>r.ok&&r.miss<=1e-9&&!r.skip.length&&!r.err).length;
- const coverage=rows.map(r=>({pid:r.s.pid,name:r.s.name,price:r.s.price,fc:r.fc,status:!r.fc?'non-fc':!r.ok?'unavailable':!archived&&r.miss<=1e-9&&!r.skip.length&&!r.err?'complete':'partial',valueKnown:r.valueKnown,expectedBp:r.valueKnown?r.bp+r.pv*.6:null,maxComponentUnknownProbability:Math.min(1,Math.max(0,r.miss)),excluded:r.skip,error:r.err||null}));
- const nonFc=rows.filter(r=>!r.fc).length, nonFcValued=rows.filter(r=>!r.fc&&r.valueKnown).length;
+ const mileage=r=>!r.fc&&/^\s*[\d,]+\s*MP\s*$/i.test(String(r.s.price||''));
+ const coverage=rows.map(r=>({pid:r.s.pid,name:r.s.name,price:r.s.price,fc:r.fc,status:mileage(r)?'non-fc':!r.ok?'unavailable':!archived&&r.miss<=1e-9&&!r.skip.length&&!r.err?'complete':'partial',valueKnown:r.valueKnown,expectedBp:r.valueKnown?r.bp+r.pv*.6:null,maxComponentUnknownProbability:Math.min(1,Math.max(0,r.miss)),excluded:r.skip,error:r.err||null}));
+ const nonFc=rows.filter(mileage).length, nonFcValued=rows.filter(r=>mileage(r)&&r.valueKnown).length;
  const label=archived?`${date} 판매 당시 확인한 넥슨 확률표 기준 · BP 보상만 계산 · 전체 상품 순위 미집계`:`상점 확인 ${stamp(now)} · ${date} 수집 시세 · ${nodes.cashSrc.textContent} · 계산 가능 ${count}/${shop.length}건`;
  return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,complete,partial:count-complete,unavailable:shop.length-count-nonFc,nonFc,nonFcValued,coverage,total:shop.length,mode:archived?'reference':'live'};
 }

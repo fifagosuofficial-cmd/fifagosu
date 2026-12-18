@@ -38,7 +38,9 @@ async function generate(pool,seasons,shop,items,request,now,date){
 async function calculateRows(pool,seasons,shop,list,request,now,date,archived=false){
  const SEASONS=Object.fromEntries(seasons.map(s=>[s.seasonId,[String(s.className||'').split(' (')[0]]]));
  const nodes={cashSrc:{},cashOut:{dataset:{}}};
- const c=vm.createContext({POOL:pool,SEASONS,sname:id=>SEASONS[id]?.[0]||'시즌 '+id,H,LIST:list,SHOP:shop,feeRate:()=>.4,$:id=>nodes[id],request});
+ // Visitors see a short reason; the technical failure (status, Ray ID, body) stays in the build log only.
+ const publicRequest=archived?request:async url=>{try{return await request(url)}catch(e){console.warn('CASH INPUT UNAVAILABLE',e.message);throw Error(url.startsWith('/api/shop')?'넥슨 상점 구성품을 확인하지 못했어요':'넥슨 확률표를 확인하지 못했어요')}};
+ const c=vm.createContext({POOL:pool,SEASONS,sname:id=>SEASONS[id]?.[0]||'시즌 '+id,H,LIST:list,SHOP:shop,feeRate:()=>.4,$:id=>nodes[id],request:publicRequest});
  for(const [a,b] of [['const won=','const SUCC='],['const nn=','async function getJSON'],['const fcOf=','let shelfP='],['const POOLC=','function playerFor('],['const amtOf=','function resolve('],['const namedCashKey=','let cashRows=null'],['function cashRender(reference=false){','onFee.push(cashRender)']])vm.runInContext(part(a,b),c);
  vm.runInContext('const findItem=name=>LIST.find(x=>nn(x.name)===nn(name));const memo=new Map();const cached=u=>{if(!memo.has(u))memo.set(u,request(u));return memo.get(u)};const getItem=async sn=>{const x=await cached("/api/prob?sn="+sn);if(!Array.isArray(x.rows)||!x.rows.length||x.sn!==sn)throw Error("확률표 확인 실패");return x};const getParts=async pid=>{const x=await cached("/api/shop?pid="+pid);if(!Array.isArray(x.parts)||!x.parts.length)throw Error("구성품 확인 실패");return x.parts.map(p=>({...p,it:findItem(p.name)}))};let cashRows=null;',c);
  // Only publish ranked amounts with known rewards. Incomplete valuations explicitly retain the original missing-value labels.

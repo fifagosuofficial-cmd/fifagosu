@@ -123,6 +123,24 @@ test('store keeps newer verified data and never serves expired entries', () => {
   assert.equal(store.usable('/api/shop', { checkedAt: NOW, items: [{ pid: 1, name: 'a' }] }, NOW + 13 * 3600), false);
 });
 
+test('combining stores keeps the newer entry from either side and the later cooldown', () => {
+  const t = at => ({ sn: 5, checkedAt: at, name: 'x', rows: [{ n: 'BP · 10000', amt: '1', p: 100 }] });
+  const a = { entries: { '/api/prob?sn=5': t(NOW), '/api/prob?sn=6': { ...t(NOW), sn: 6 } }, cooldownUntil: 5, runs: [{ at: 1 }] };
+  const b = { entries: { '/api/prob?sn=5': t(NOW - 100), '/api/prob?sn=7': { ...t(NOW), sn: 7 } }, cooldownUntil: 9, runs: [{ at: 2 }] };
+  const c = store.combine(a, b);
+  assert.deepEqual(Object.keys(c.entries).sort(), ['/api/prob?sn=5', '/api/prob?sn=6', '/api/prob?sn=7']);
+  assert.equal(c.entries['/api/prob?sn=5'].checkedAt, NOW);
+  assert.equal(c.cooldownUntil, 9);
+});
+
+test('collector resolves repeated names to the first listed item, like the site', () => {
+  const plan = store.plan({
+    '/api/shop': { checkedAt: NOW, items: [{ pid: 1, name: 'BP 카드 10억' }] },
+    '/api/prob': { checkedAt: NOW, items: [{ sn: 30, name: 'BP 카드 10억' }, { sn: 20, name: 'BP 카드 10억' }] },
+  });
+  assert.deepEqual([...plan.missing], ['/api/prob?sn=30']);
+});
+
 test('collector fills missing nested tables first, stops on 429 and persists the cooldown', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'prob-')), file = path.join(dir, 'store.json');
   const NOW = Math.floor(Date.now() / 1000), clock = NOW;

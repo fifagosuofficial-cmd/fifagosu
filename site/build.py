@@ -20,6 +20,7 @@ import re
 import shutil
 import sys
 from pathlib import Path
+from html import escape
 from urllib.parse import urlsplit
 from xml.etree import ElementTree
 
@@ -792,7 +793,29 @@ function renderAds(opt={}){
                  f'<link rel="stylesheet" href="/assets/css/gosunyang.css?v={ver}">\n'
                  f'<script defer src="/assets/js/gosunyang.js?v={ver}"></script>\n</head>')
     replace_once("</body>", (SITE / "templates" / "_social.html").read_text("utf-8") + "\n</body>")
+    html = prerender_fun_hub(html)
     path.write_text(html, encoding="utf-8")
+
+
+def prerender_fun_hub(html):
+    """Put the real test list into the initial HTML; route() replaces it with the same hub on load."""
+    marker = '<main id="app" aria-live="polite"></main>'
+    if html.count(marker) != 1:
+        raise ValueError("KickKick app container missing or duplicated")
+    order = re.search(r"const HUB_ORDER=\[([^\]]+)\]", html)
+    if not order:
+        raise ValueError("KickKick hub order missing")
+    tiles = []
+    for app_id in re.findall(r"'([a-z]+)'", order.group(1)):
+        m = re.search(r"id:'" + app_id + r"',title:'([^']+)',desc:'([^']+)'", html)
+        if m:
+            tiles.append(f'<a class="tile" href="#/{app_id}"><b>{escape(m.group(1))}</b><span>{escape(m.group(2))}</span></a>')
+    if len(tiles) < 4:
+        raise ValueError("KickKick hub tests could not be read for the initial HTML")
+    hub = ('<main id="app" aria-live="polite"><section class="hub-hero"><h1>내가<br>축구선수라면?</h1>'
+           f'<p>1분이면 끝나는 축구 심심풀이 {len(tiles)}종. 결과는 인스타 스토리 이미지와 친구에게 보낼 결과 링크로 나와요.</p></section>'
+           '<div class="grid" style="margin-top:16px">' + "".join(tiles) + '</div></main>')
+    return html.replace(marker, hub, 1)
 
 
 def main(argv=None):

@@ -58,17 +58,17 @@ async function buildFetch(url,{signal}={}){
  const script=`import sys,json,urllib.request,urllib.error
 req=urllib.request.Request(sys.argv[1],headers={"User-Agent":"FIFAGOSU-build-validation/1.0","Cache-Control":"no-cache"})
 try:
- r=urllib.request.urlopen(req,timeout=9)
+ r=urllib.request.urlopen(req,timeout=18)
 except urllib.error.HTTPError as e:
  r=e
 with r:
  body=r.read(16*1024*1024+1)
  if len(body)>16*1024*1024: raise ValueError("response too large")
- print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"body":body.decode("utf-8","replace")}))
+ print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"ray":r.headers.get("CF-Ray",""),"server":r.headers.get("Server",""),"body":body.decode("utf-8","replace")}))
 `;
- const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:10000,maxBuffer:24*1024*1024,encoding:'utf8'});
+ const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:20000,maxBuffer:24*1024*1024,encoding:'utf8'});
  const result=JSON.parse(stdout);
- return new Response(result.body,{status:result.status,headers:{'content-type':result.type}});
+ return new Response(result.body,{status:result.status,headers:{'content-type':result.type,'cf-ray':result.ray||'','server':result.server||''}});
 }
 function validResponse(url, body){
  if(!body||typeof body!=='object')return false;
@@ -95,7 +95,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    budget--;
    let r;
    try {
-    r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(10000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
+    r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(20000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
    } catch (error) {
     if (attempt === 1) throw Error(url + ' ' + (error.name || 'fetch error'), {cause: error});
     await pause(1500);
@@ -107,9 +107,12 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
     if(saved&&freshResponse(url,body))saved[url]=body;
     note(body);return body;
    }
-   const j = await r.json().catch(() => ({}));
+   const text = await r.text().catch(() => '');
+   let j = {}; try { j = JSON.parse(text) || {}; } catch {}
    const detail = [j.code, j.message, j.error].filter(value => typeof value === 'string').join(' ').slice(0, 160);
-   const error = Error([url, 'HTTP', r.status, detail||('non-JSON/undetailed response; '+(r.headers.get('content-type')||'unknown type'))].filter(Boolean).join(' '));
+   // Edge-generated errors are not produced by the site's function; keep the evidence (type, server, Ray ID, body) in the build log.
+   const edge = 'non-JSON/undetailed response; ' + [r.headers.get('content-type')||'unknown type', r.headers.get('server') && 'server ' + r.headers.get('server'), r.headers.get('cf-ray') && 'ray ' + r.headers.get('cf-ray'), text && 'body ' + JSON.stringify(text.replace(/\s+/g, ' ').slice(0, 200))].filter(Boolean).join('; ');
+   const error = Error([url, 'HTTP', r.status, detail||edge].filter(Boolean).join(' '));
    if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse' || /\(403\)/.test(detail)) throw error;
    console.warn('CASH INPUT RETRY', error.message);
    await pause(1500);

@@ -256,10 +256,10 @@
     </div>
     <div class="eff-sortbar" id="effSort"><span>정렬 기준</span><div role="group" aria-label="인생강화 정렬 기준"><button type="button" data-order="score" aria-pressed="true">종합지수 높은 순</button><button type="button" data-order="profit" aria-pressed="false">순이익 높은 순</button></div></div>
     <div id="effLoading" class="fg-result-loading eff-result-loading" role="status" aria-live="polite" hidden><span class="fg-load-spinner" aria-hidden="true"></span><strong>강화효율 계산 중</strong><span id="effLoadingText" class="fg-load-detail">시세를 확인하는 중…</span><progress id="effLoadingProgress" aria-label="공식 재료비 조회 진행 상황"></progress><small id="effLoadingCount"></small></div>
-    <div class="eff-cols" id="effOut"></div>
+    <div class="eff-cols" id="effOut"{% if sim_initial %} data-initial-mode="{{ sim_selected }}" data-initial-expires="{{ sim_initial.expires }}"{% endif %}>{% if sim_initial %}{{ sim_initial.html|safe }}{% endif %}</div>
     <div class="eff-lookup-footer">
-      <details class="eff-lookup-details"><summary>재료비 계산 기준</summary><p class="sim-note" id="effInfo">시세를 불러오는 중…</p></details>
-      <div class="eff-actions" id="effActions" hidden><span id="effProgress" role="status" aria-live="polite"></span><div><button type="button" class="ghost" id="effMore">추가 공식 조회</button><button type="button" class="ghost" id="effRetry" hidden>다시 조회</button></div></div>
+      <details class="eff-lookup-details"><summary>재료비 계산 기준</summary><p class="sim-note" id="effInfo">{% if sim_initial %}{{ sim_snapshot_date|e }} 수집 시세 · 재료비 포함 · 100% 부스트 검증 조합 · 표시 {{ sim_initial.total }} / 후보 {{ sim_initial.candidates }}건 · 수수료 40%{% else %}시세를 불러오는 중…{% endif %}</p></details>
+      <div class="eff-actions" id="effActions"{% if not sim_initial %} hidden{% endif %}><span id="effProgress" role="status" aria-live="polite">{% if sim_initial %}{{ sim_snapshot_date|e }} 수집 시세 · 검증된 재료비 기준{% if sim_initial.partial %} · 부분 결과{% endif %}{% endif %}</span><div><button type="button" class="ghost" id="effMore">추가 공식 조회</button><button type="button" class="ghost" id="effRetry" hidden>다시 조회</button></div></div>
     </div>
     <aside class="slot" data-ad-slot="sim-1" aria-label="광고"></aside>
   </section>

@@ -60,7 +60,10 @@ $('effMoney').addEventListener('input',formatEffInput);
 $('effBudgetForm').addEventListener('submit',e=>{e.preventDefault();applyEffBudget()});
 $('effMat').addEventListener('change',updateEffBudgetHint);
 onFee.push(()=>{if(effReady)effRender()});
+function effInitialMatches(){return $('effOut').dataset.initialMode===effMode&&effStep===0&&effSort==='score'&&effBudget===Infinity&&$('effMat').checked&&$('effFail').value==='keep'&&feeRate()===.4&&Number($('effOut').dataset.initialExpires)>Date.now()/1000}
+function clearEffInitial(){if(!$('effOut').dataset.initialMode)return;delete $('effOut').dataset.initialMode;$('effOut').innerHTML='';$('effProgress').textContent='';$('effActions').hidden=true}
 function effInit(){
+  if(!effInitialMatches())clearEffInitial();
   if(effReady){effRender();if(Date.now()-cachedPlansAt>120000)void loadCachedPlans();return}
   if(effInitP)return effInitP;
   $('effInfo').textContent='시세를 불러오는 중…';$('effLoading').hidden=false;$('effLoadingText').textContent='전체 강화 시세를 불러오는 중…';$('effLoadingProgress').removeAttribute('value');
@@ -68,11 +71,9 @@ function effInit(){
   return effInitP;
 }
 let effRawMemo=null;
-function effRows(){
-  const fee=feeRate(),down=$('effFail').value==='down',key=fee+':'+down;
-  if(effRawMemo?.pool===POOL&&effRawMemo.key===key)return effRawMemo.rows.filter(r=>(!effStep||r.g===effStep)&&r.buy<=effBudget);
+function calculateEffRows(pool,fee,down){
   const rows=[];
-  for(const [id,name,ovr,pr] of POOL){
+  for(const [id,name,ovr,pr] of pool){
     for(let g=1;g<MAX;g++){
       const buy=pr[g-1],up=pr[g];if(!buy||!up||buy<1e6)continue;
       const p=SUCC[g]/100,fg=down&&g>=5?g-1:g,failV=pr[fg-1];
@@ -81,7 +82,12 @@ function effRows(){
       rows.push({id:Number(id),name,ovr,g,p,buy,up,mat:0,plan:null,inv:buy,ret,netUp,rr:ret/buy,ev:ret-buy,win:netUp-buy,failV});
     }
   }
-  effRawMemo={pool:POOL,key,rows};return rows.filter(r=>(!effStep||r.g===effStep)&&r.buy<=effBudget);
+  return rows;
+}
+function effRows(){
+  const fee=feeRate(),down=$('effFail').value==='down',key=fee+':'+down;
+  if(effRawMemo?.pool!==POOL||effRawMemo.key!==key)effRawMemo={pool:POOL,key,rows:calculateEffRows(POOL,fee,down)};
+  return effRawMemo.rows.filter(r=>(!effStep||r.g===effStep)&&r.buy<=effBudget);
 }
 // Adding a cost must lower return and profit, and cannot enlarge a budget.
 function effWithMaterial(row,plan){
@@ -109,6 +115,23 @@ function effLifeScore(r){
 function effCandidateOrder(rows,mode,order='score'){
   if(mode!=='win')return [...rows].sort((a,b)=>b.rr-a.rr);
   return rows.filter(r=>r.win>0).map(r=>({...r,lifeScore:effLifeScore(r)})).sort((a,b)=>(order==='profit'?b.win-a.win||b.lifeScore-a.lifeScore:b.lifeScore-a.lifeScore||b.win-a.win)||a.id-b.id||a.g-b.g);
+}
+function initialEffRanking(pool,cache,now,mode){
+  const plans=new Map();
+  for(const item of cache.items||[]){
+    if(!Number.isSafeInteger(item.targetOvr)||!Number.isInteger(item.grade)||item.grade<1||item.grade>=MAX||!validRankPlan(item.plan)||!Number.isSafeInteger(item.generated)||item.generated>now||item.generated+86400<=now)continue;
+    plans.set(planKey(item.targetOvr,item.grade),{...item.plan,checkedAt:item.generated});
+  }
+  const unavailable=new Set((cache.unavailable||[]).filter(x=>effMissingQuote(x.reason)&&Number.isSafeInteger(x.generated)&&x.generated<=now&&x.generated+3600>now).map(x=>planKey(x.targetOvr,x.grade)));
+  const candidates=effCandidateOrder(calculateEffRows(pool,.4,false),mode,'score');
+  const rows=[];let partial=false;
+  for(const r of candidates){
+    const key=rowPlanKey(r),plan=plans.get(key);
+    if(!plan){if(!unavailable.has(key))partial=true;continue}
+    const value=effWithMaterial(r,plan);if(value)rows.push(value);
+  }
+  const top=effCandidateOrder(rows,mode,'score').slice(0,30);
+  return {top,partial,total:rows.length,candidates:candidates.length};
 }
 let effCtx=null,effTimer=null,effLastHTML='';
 const EFF_TARGET=30;
@@ -148,8 +171,10 @@ function effRow(r,i,kind){
     '<span class="er-meter'+(win?' er-score-meter':'')+'" aria-hidden="true"><i style="width:'+w+'%"></i><u></u></span></button>';
 }
 function effRender(){
+  if(!effInitialMatches())clearEffInitial();
   if(!effReady)return;
   clearTimeout(effTimer);
+  if(!POOL&&effInitialMatches()){$('effInfo').textContent='실시간 시세 조회 실패 · 기존 수집 시세와 검증된 재료비 기준 결과';$('effLoading').hidden=true;return}
   if(!POOL){$('effInfo').textContent='강화별 시세 풀이 아직 없어요.';$('effOut').innerHTML='';effLastHTML='';$('effActions').hidden=true;$('effLoading').hidden=true;$('effOut').innerHTML='<p class="sim-note">강화별 시세 풀이 아직 없어요.</p>';return}
   const mat=$('effMat').checked;
   if(!mat){effCtx=null;effPaint(null,effRows());return}
@@ -170,6 +195,8 @@ function effPaint(ctx,baseRows){
   const pending=[];if(ctx&&top.length<EFF_TARGET)for(const r of ctx.candidates){const k=rowPlanKey(r);if(!effRankPlan(r)&&!knownUnavailable(k))pending.push(r);if(pending.length>=EFF_TARGET-top.length)break}
   const html='<div class="eff-col"><h3>'+title+' <small>'+(win?(effSort==='profit'?'순이익 높은 순':'종합지수 높은 순'):'투자금 대비 회수 비율 순')+(ctx?' · 계산 완료 '+top.length+'건'+(ctx.candidates.some(r=>!effRankPlan(r)&&!knownUnavailable(rowPlanKey(r)))?' · 부분 결과':''):'')+'</small></h3>'+(top.map((r,i)=>effRow(r,i,win?'win':undefined)).join('')||'<p class="sim-note">'+empty+'</p>')+'</div>'+
   (pending.length?'<p class="sim-note">일부 선수는 재료 시세 준비 중 · 순위 제외</p>':'');
+  if(ctx&&!rows.length&&!rankPlans.size&&effInitialMatches()){$('effLoading').hidden=!(ctx.running||ctx.loading);return}
+  delete $('effOut').dataset.initialMode;
   if(html!==effLastHTML){$('effOut').className='eff-cols';$('effOut').innerHTML=html;effLastHTML=html}
   $('effActions').hidden=!ctx;$('effLoading').hidden=!(ctx&&(ctx.running||ctx.loading));
   if(ctx){

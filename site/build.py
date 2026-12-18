@@ -729,6 +729,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default="data")
     ap.add_argument("--out", default="dist")
+    ap.add_argument("--sim-initial", help="Optional locally generated verified enhancement snapshot")
     a = ap.parse_args(argv)
     cfg = json.loads((SITE / "config.json").read_text(encoding="utf-8"))
     site_url = cfg["SITE_URL"].rstrip("/")
@@ -826,6 +827,13 @@ def main(argv=None):
                  "teams": fixtures_mod.TEAM_KO}
     common = dict(news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None)
+    sim_initial = _load(Path(a.sim_initial)) if a.sim_initial else None
+    now = int(dt.datetime.now(KST).timestamp())
+    if not sim_initial or not isinstance(sim_initial.get("generated"), int) or not 0 <= now-sim_initial["generated"] <= 900:
+        sim_initial = {}
+    pool_date = (_load(data_dir / "market" / "pool.json") or {}).get("date") if sim_initial else None
+    if sim_initial.get("date") != pool_date:
+        sim_initial = {}
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)
     url = lambda path: site_url + ("/" if path == "/" else path)
@@ -833,7 +841,9 @@ def main(argv=None):
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
         ctx = dict(common, title=title, description=desc, root=root, canonical=url(path),
                    noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
-                   titles=titles, market_detail=market_detail if path == "/market/" else None, **extra)
+                   titles=titles, market_detail=market_detail if path == "/market/" else None,
+                   sim_initial=sim_initial.get("top" if path == "/sim/return/" else "win") if path in ("/sim/", "/sim/return/") else None,
+                   sim_snapshot_date=sim_initial.get("date"), **extra)
         f = out / fname
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(env.get_template(tpl).render(**ctx), encoding="utf-8")

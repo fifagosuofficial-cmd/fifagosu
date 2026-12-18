@@ -18,10 +18,17 @@ jobs:
           git fetch --depth=1 origin data:refs/remotes/origin/data
           git rev-parse origin/data
           git checkout origin/data -- data
-      - name: Build without deploying or calling production services
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify shared enhancement calculation and read public cache snapshot
+        run: |
+          node --test tests/test_sim_initial.cjs
+          node tools/build_sim_initial.cjs data "$RUNNER_TEMP/sim-initial.json"
+      - name: Build without deploying
         run: |
           pip install -q -r crawler/requirements.txt -r site/requirements.txt
-          python site/build.py --data data --out dist
+          python site/build.py --data data --out dist --sim-initial "$RUNNER_TEMP/sim-initial.json"
           python tools/verify_public_initial.py dist
       - name: Check deployment-equivalent static asset limits
         run: |

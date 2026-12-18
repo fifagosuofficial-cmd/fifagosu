@@ -16,6 +16,7 @@ async function run(query, mockPost = post, origin = "https://fifagosu.com") {
       const el = {
         setAttribute(key, value) {attrs[key] = value; return this;},
         removeAttribute() {return this;},
+        remove() {el.removed = true;},
         setInnerContent(content, options) {el.content = content; el.options = options; return this;},
         attrs,
       };
@@ -58,6 +59,7 @@ test("public board lists real posts with escaped titles and follows existing det
   const {response, elements, statements} = await run("");
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("cache-control"), "private, no-store");
+  assert.equal(response.headers.get("x-robots-tag"), "noindex");
   assert.match(statements[0], /LIMIT 30$/);
   assert.match(elements.get("#fcPosts").content, /href="\/board\/\?id=7"[^>]*>&lt;제목&gt;/);
 });
@@ -66,6 +68,8 @@ test("public detail escapes the post body and uses a canonical without navigatio
   const {response, elements, statements, bind} = await run("?id=7&category=free");
   assert.equal(response.status, 200);
   assert.equal(bind, 7);
+  assert.equal(response.headers.get("x-robots-tag"), null);
+  assert.equal(elements.get('meta[name="robots"]').removed, true);
   assert.equal(statements.length, 1);
   assert.equal(elements.get('link[rel="canonical"]').attrs.href, "https://fifagosu.com/board/?id=7");
   const detail = elements.get("#fcPost").content;

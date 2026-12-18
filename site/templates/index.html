@@ -32,7 +32,7 @@
   </nav>
 {% endblock %}
 {% block content %}
-<div class="notice" id="notice" hidden><b>미리보기</b> · 이 화면은 넥슨 서버에 접속할 수 없어서 미리 불러온 구단주 전적과 일부 카드(능력치·시세는 손흥민 카드 예시)만 보여요. 배포한 사이트에서는 누구나 실시간으로 조회되고 전체 카드가 검색돼요.</div>
+{% if offline_preview|default(false) %}<div class="notice" id="notice" hidden><b>오프라인 미리보기</b> · 저장된 예시 전적과 카드만 표시합니다.</div>{% endif %}
 
 <!-- ================= 홈 ================= -->
 <main id="v-home" class="wrap home2 home3"{% if view!='home' %} hidden{% endif %}>
@@ -219,7 +219,7 @@
 
 <!-- ================= 강화/현질 효율 (강화 효율 · 강화 · 팩 오픈 · 현질 효율) ================= -->
 <main id="v-sim" class="wrap newsp simp"{% if view!='sim' %} hidden{% endif %}>
-  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ sim_title|default("강화 효율") }}</h1><p class="fg-page-title-note sim-disclaim">시뮬레이션 결과는 확률과 시세를 바탕으로 한 추정치입니다.</p></div></header>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ sim_title|default("강화 효율") }}</h1><p class="fg-page-title-note sim-disclaim">{% if sim_tab|default("win") == "cash" %}넥슨 공개 확률과 수집 시세로 수수료를 뺀 기대 BP를 계산합니다. FC 상품은 1,000 FC당 기대 BP로 비교하고, FC로 가격이 표시되지 않은 상품은 별도로 표시합니다.{% elif sim_tab|default("win") == "pack" %}넥슨 공개 확률로 팩을 열어 보고 수집 시세와 판매 조건으로 실수령 BP를 추정합니다. 게임 내 결과와 다를 수 있습니다.{% else %}시뮬레이션 결과는 확률과 시세를 바탕으로 한 추정치입니다.{% endif %}</p></div></header>
 
   <!-- 판매 조건: 모든 탭이 같이 써요 -->
   <div class="sim-fee-bar" role="group" aria-label="판매 조건">
@@ -509,7 +509,7 @@
 <div class="pm" id="pmodal" hidden><div class="pm-panel" role="dialog" aria-modal="true" aria-labelledby="pmTitle"><button type="button" class="pm-x" id="pmClose" aria-label="닫기">×</button><div id="pmBody" style="display:grid;gap:16px"></div></div></div>
 {% endblock %}
 {% block scripts %}
-<script>if(!window.FG_LIVE)document.write('<script src="{{ root }}preview/data.js?v={{ ver }}"><\/script>')</script>
+{% if offline_preview|default(false) %}<script>if(!window.FG_LIVE)document.write('<script src="{{ root }}preview/data.js?v={{ ver }}"><\/script>')</script>{% endif %}
 <script src="{{ root }}assets/js/news.js?v={{ ver }}" defer></script>
 <script src="{{ root }}assets/js/fixtures.js?v={{ ver }}" defer></script>
 <script src="{{ root }}assets/js/mobile.js?v={{ ver }}" defer></script>

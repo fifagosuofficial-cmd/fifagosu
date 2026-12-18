@@ -8,6 +8,16 @@ root = Path(sys.argv[1])
 def doc(path):
     return BeautifulSoup((root / path).read_text(encoding="utf-8"), "html.parser")
 
+for page in ("index.html", "diag.html", "cards.html", "board/index.html", "trade/index.html"):
+    html = doc(page)
+    assert not html.select("#notice, #fcPreviewHint"), page
+    assert "preview/data.js" not in str(html), page
+assert not (root / "preview").exists(), "Offline sample data must stay out of deployment builds"
+for page in ("board/index.html", "trade/index.html"):
+    assert doc(page).select_one('meta[name="robots"]')["content"] == "noindex", page
+sitemap = (root / "sitemap.xml").read_text(encoding="utf-8")
+assert "/board/</loc>" not in sitemap and "/trade/</loc>" not in sitemap
+
 market = doc("market/index.html")
 dashboard = market.select_one("#v-market [data-market-dashboard]")
 manifest = json.loads((root / "market-data/1.json").read_text(encoding="utf-8"))

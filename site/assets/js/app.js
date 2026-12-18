@@ -1641,10 +1641,9 @@ if($('hCardForm'))$('hCardForm').addEventListener('submit',e=>{e.preventDefault(
 /* ---------- 시작 ---------- */
 
 if(LIVE){
-  $('notice').hidden=true;
   if(!dQueryStarted)$('dNick').value='';
 }else{
-  $('notice').hidden=false;
+  const notice=$('notice');if(notice)notice.hidden=false;
   const ks=window.FG_SNAP?Object.keys(FG_SNAP):[];const k=ks.find(x=>FG_SNAP[x].matches.length>=5);
   if(k){const m=k.split('|')[1];if(m!==dMode){dMode=m;$('dMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m))}$('dNick').value=FG_SNAP[k].basic.nickname;runDiag($('dNick').value)}
 }

@@ -86,8 +86,8 @@ function localBoardPreview(){
 }
 function previewBoard(){
  tabs($("fcTabs"),labels,category);$("fcWrite").hidden=category==="popular";$("fcPopularHint").hidden=category!=="popular";syncMobileWrite();
- if(["localhost","127.0.0.1","[::1]"].includes(location.hostname))localBoardPreview();
- else $("fcPosts").innerHTML='<tr><td colspan="6" class="fc-empty">회원 서버 연결 전입니다.</td></tr>';
+ if($("fcPreviewHint")&&["localhost","127.0.0.1","[::1]"].includes(location.hostname))localBoardPreview();
+ else $("fcPosts").innerHTML='<tr><td colspan="6" class="fc-empty">게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</td></tr>';
 }
 const recordView=async id=>{try{const test=new URLSearchParams(location.search).get("fg-test")==="1";if(test)sessionStorage.setItem("fg-test","1");if(test||sessionStorage.getItem("fg-test")==="1"||navigator.webdriver||navigator.globalPrivacyControl||navigator.doNotTrack==="1"||localStorage.getItem("fg-traffic-off")==="1")return null;return await post("view",{post_id:id})}catch{return null}};
 const canAct=()=>!!member?.nickname&&!member.suspended;

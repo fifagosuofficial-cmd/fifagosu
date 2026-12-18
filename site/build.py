@@ -77,7 +77,7 @@ PAGES = [
      "넥슨 공식 이벤트 참여 기간과 보상 수령 마감을 월간 달력으로 확인하세요.", True),
     ("meta-lab/index.html", "meta-lab.html", "/meta-lab/", "FC온라인 META LAB 메타 연구소 | 피파고수",
      "실제 FC온라인 경기 표본과 공식 데이터센터로 보는 포메이션, 팀컬러, 선수 사용률.", True),
-    ("board/index.html", "community.html", "/board/", "FC온라인 게시판 | 피파고수", "스쿼드 평가, 선수 후기, 자유게시판", True),
+    ("board/index.html", "community.html", "/board/", "FC온라인 게시판 | 피파고수", "스쿼드 평가, 선수 후기, 자유게시판", False),
     ("mypage/index.html", "community.html", "/mypage/", "마이페이지 | 피파고수", "회원 전용 개인 보관함", False),
     ("admin/index.html", "community.html", "/admin/", "관리자 | 피파고수", "운영 관리", False),
     ("squad/index.html", "squad.html", "/squad/", "FC온라인 AI 스쿼드 추천 — 예산·급여 맞춤 | 피파고수",
@@ -95,7 +95,7 @@ PAGES = [
     ("404.html", "404.html", "/404", "페이지를 찾을 수 없어요 — 피파고수", "요청한 페이지가 없어요.", False),
 ]
 # 그대로 복사하는 폴더(저장소 루트 기준 → dist 기준)
-COPY = [("site/assets", "assets"), ("site/preview", "preview"), ("site/brand", "site/brand"), ("fun", "fun")]
+COPY = [("site/assets", "assets"), ("site/brand", "site/brand"), ("fun", "fun")]
 
 
 OFFICIAL = {"notice", "check", "update", "event"}
@@ -824,6 +824,7 @@ def main(argv=None):
     ap.add_argument("--out", default="dist")
     ap.add_argument("--sim-initial", help="Optional locally generated verified enhancement snapshot")
     ap.add_argument("--previous-sitemap", help="Previous public sitemap for retaining verified card URLs")
+    ap.add_argument("--offline-preview", action="store_true", help="Include sample data in offline preview builds only")
     a = ap.parse_args(argv)
     cfg = json.loads((SITE / "config.json").read_text(encoding="utf-8"))
     site_url = cfg["SITE_URL"].rstrip("/")
@@ -836,6 +837,11 @@ def main(argv=None):
         s = ROOT / src
         if s.exists():
             shutil.copytree(s, out / dst, dirs_exist_ok=True)
+
+    if a.offline_preview:
+        shutil.copytree(SITE / "preview", out / "preview", dirs_exist_ok=True)
+    elif (out / "preview").is_dir():
+        shutil.rmtree(out / "preview")
 
     # Generate raster compatibility icons and share images from the approved logo.
     import runpy
@@ -920,6 +926,7 @@ def main(argv=None):
     fx_config = {"leagues": [{"key": k, "chip": c, "name": n, "code": code} for code, k, c, n in fixtures_mod.LEAGUES],
                  "teams": fixtures_mod.TEAM_KO}
     common = dict(news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
+                  offline_preview=a.offline_preview,
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None)
     sim_initial = _load(Path(a.sim_initial)) if a.sim_initial else None
     now = int(dt.datetime.now(KST).timestamp())
@@ -950,7 +957,7 @@ def main(argv=None):
             sitemap.append(url(path))
 
     for fname, path, view, title, desc in VIEW_PAGES:
-        render(fname, MAIN_T, path, title, desc, True, view=view, root="../" if "/" in fname else "")
+        render(fname, MAIN_T, path, title, desc, view != "trade", view=view, root="../" if "/" in fname else "")
     for card in card_details:
         cid = card['id']
         from html import escape
@@ -979,7 +986,7 @@ def main(argv=None):
             desc = x["title"] if press else (" ".join(x.get("summary") or []) or x["title"])
             desc = desc[:150]
             render(f"news/{x['id']}.html", "post.html", f"/news/{x['id']}", f"{x['title']} | 피파고수 {'뉴스' if press else '소식'}",
-                   desc, x["kind"] == "official", root="../", post=post, active="press" if press else "news",
+                   desc, x["kind"] == "official" and bool(x.get("summary")), root="../", post=post, active="press" if press else "news",
                    board_url="press/" if press else "news/", board_name="뉴스 게시판" if press else "소식 게시판")
     calendar = _load(data_dir / "news" / "calendar.json")
     if not calendar:

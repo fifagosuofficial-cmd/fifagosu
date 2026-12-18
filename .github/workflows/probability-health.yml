@@ -1,8 +1,7 @@
 name: Verify official shop probability coverage
 on:
-  push:
-    branches: [fix/probability-health-20261218]
-    paths: ['tools/audit_shop_probability.cjs', '.github/workflows/probability-health.yml']
+  # Manual audit only: it reads the public shop/probability endpoints and never deploys.
+  workflow_dispatch:
 concurrency:
   group: probability-coverage-audit
   cancel-in-progress: true

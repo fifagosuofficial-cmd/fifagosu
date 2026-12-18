@@ -38,7 +38,9 @@ async function generate(pool,seasons,shop,items,request,now,date){
 async function calculateRows(pool,seasons,shop,list,request,now,date,archived=false){
  const SEASONS=Object.fromEntries(seasons.map(s=>[s.seasonId,[String(s.className||'').split(' (')[0]]]));
  const nodes={cashSrc:{},cashOut:{dataset:{}}};
- const c=vm.createContext({POOL:pool,SEASONS,sname:id=>SEASONS[id]?.[0]||'시즌 '+id,H,LIST:list,SHOP:shop,feeRate:()=>.4,$:id=>nodes[id],request});
+ // Visitors see a short reason; the technical failure (status, Ray ID, body) stays in the build log only.
+ const publicRequest=archived?request:async url=>{try{return await request(url)}catch(e){console.warn('CASH INPUT UNAVAILABLE',e.message);throw Error(url.startsWith('/api/shop')?'넥슨 상점 구성품을 확인하지 못했어요':'넥슨 확률표를 확인하지 못했어요')}};
+ const c=vm.createContext({POOL:pool,SEASONS,sname:id=>SEASONS[id]?.[0]||'시즌 '+id,H,LIST:list,SHOP:shop,feeRate:()=>.4,$:id=>nodes[id],request:publicRequest});
  for(const [a,b] of [['const won=','const SUCC='],['const nn=','async function getJSON'],['const fcOf=','let shelfP='],['const POOLC=','function playerFor('],['const amtOf=','function resolve('],['const namedCashKey=','let cashRows=null'],['function cashRender(reference=false){','onFee.push(cashRender)']])vm.runInContext(part(a,b),c);
  vm.runInContext('const findItem=name=>LIST.find(x=>nn(x.name)===nn(name));const memo=new Map();const cached=u=>{if(!memo.has(u))memo.set(u,request(u));return memo.get(u)};const getItem=async sn=>{const x=await cached("/api/prob?sn="+sn);if(!Array.isArray(x.rows)||!x.rows.length||x.sn!==sn)throw Error("확률표 확인 실패");return x};const getParts=async pid=>{const x=await cached("/api/shop?pid="+pid);if(!Array.isArray(x.parts)||!x.parts.length)throw Error("구성품 확인 실패");return x.parts.map(p=>({...p,it:findItem(p.name)}))};let cashRows=null;',c);
  // Only publish ranked amounts with known rewards. Incomplete valuations explicitly retain the original missing-value labels.
@@ -58,17 +60,17 @@ async function buildFetch(url,{signal}={}){
  const script=`import sys,json,urllib.request,urllib.error
 req=urllib.request.Request(sys.argv[1],headers={"User-Agent":"FIFAGOSU-build-validation/1.0","Cache-Control":"no-cache"})
 try:
- r=urllib.request.urlopen(req,timeout=9)
+ r=urllib.request.urlopen(req,timeout=18)
 except urllib.error.HTTPError as e:
  r=e
 with r:
  body=r.read(16*1024*1024+1)
  if len(body)>16*1024*1024: raise ValueError("response too large")
- print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"body":body.decode("utf-8","replace")}))
+ print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"ray":r.headers.get("CF-Ray",""),"server":r.headers.get("Server",""),"body":body.decode("utf-8","replace")}))
 `;
- const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:10000,maxBuffer:24*1024*1024,encoding:'utf8'});
+ const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:20000,maxBuffer:24*1024*1024,encoding:'utf8'});
  const result=JSON.parse(stdout);
- return new Response(result.body,{status:result.status,headers:{'content-type':result.type}});
+ return new Response(result.body,{status:result.status,headers:{'content-type':result.type,'cf-ray':result.ray||'','server':result.server||''}});
 }
 function validResponse(url, body){
  if(!body||typeof body!=='object')return false;
@@ -95,7 +97,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    budget--;
    let r;
    try {
-    r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(10000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
+    r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(20000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
    } catch (error) {
     if (attempt === 1) throw Error(url + ' ' + (error.name || 'fetch error'), {cause: error});
     await pause(1500);
@@ -107,9 +109,12 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
     if(saved&&freshResponse(url,body))saved[url]=body;
     note(body);return body;
    }
-   const j = await r.json().catch(() => ({}));
+   const text = await r.text().catch(() => '');
+   let j = {}; try { j = JSON.parse(text) || {}; } catch {}
    const detail = [j.code, j.message, j.error].filter(value => typeof value === 'string').join(' ').slice(0, 160);
-   const error = Error([url, 'HTTP', r.status, detail||('non-JSON/undetailed response; '+(r.headers.get('content-type')||'unknown type'))].filter(Boolean).join(' '));
+   // Edge-generated errors are not produced by the site's function; keep the evidence (type, server, Ray ID, body) in the build log.
+   const edge = 'non-JSON/undetailed response; ' + [r.headers.get('content-type')||'unknown type', r.headers.get('server') && 'server ' + r.headers.get('server'), r.headers.get('cf-ray') && 'ray ' + r.headers.get('cf-ray'), text && 'body ' + JSON.stringify(text.replace(/\s+/g, ' ').slice(0, 200))].filter(Boolean).join('; ');
+   const error = Error([url, 'HTTP', r.status, detail||edge].filter(Boolean).join(' '));
    if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse' || /\(403\)/.test(detail)) throw error;
    console.warn('CASH INPUT RETRY', error.message);
    await pause(1500);

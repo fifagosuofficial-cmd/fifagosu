@@ -62,7 +62,8 @@ function freshResponse(url,body,now=Math.floor(Date.now()/1000)){
 }
 function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false } = {}) {
  const deadline = Date.now() + 120000;
- let budget = 75;
+ let budget = 75, oldest = Math.floor(Date.now()/1000);
+ const note=body=>{if(Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=oldest)oldest=body.checkedAt;};
  const request = async url => {
   if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
   try {
@@ -82,7 +83,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
     const body=await r.json();
     if(validate&&!validResponse(url,body))throw Error(url+' invalid public response');
     if(saved&&freshResponse(url,body))saved[url]=body;
-    return body;
+    note(body);return body;
    }
    const j = await r.json().catch(() => ({}));
    const detail = [j.code, j.message].filter(value => typeof value === 'string').join(' ').slice(0, 160);
@@ -92,11 +93,11 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    await pause(750);
   }
   } catch(e) {
-   if(saved&&freshResponse(url,saved[url])){console.warn('CASH FRESH CACHE',url,stamp(saved[url].checkedAt));return saved[url];}
+   if(saved&&freshResponse(url,saved[url])){console.warn('CASH FRESH CACHE',url,stamp(saved[url].checkedAt));note(saved[url]);return saved[url];}
    throw e;
   }
  };
- return {request, remaining: () => budget};
+ return {request, remaining: () => budget, oldest: () => oldest};
 }
 async function main(){
  const [dir,out,api='https://fifagosu.com']=process.argv.slice(2);if(!dir||!out)throw Error('Usage: node tools/build_cash_initial.cjs data /tmp/sim-initial.json [api-origin]');
@@ -106,11 +107,12 @@ async function main(){
  const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
  let saved={};
  try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
- const {request, remaining} = makeRequest(origin,{saved,validate:true});
+ const {request, remaining, oldest} = makeRequest(origin,{saved,validate:true});
  const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
  for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
  const [shop,prob]=outcomes.map(r=>r.status==='fulfilled'?r.value.items:[]);
  const now=Math.floor(Date.now()/1000),snap=await generate(pool.items,seasons,shop,prob,request,now,pool.date);
+ for(const entry of [snap.pack,snap.cash])if(entry.mode!=='reference'){entry.expires=Math.min(entry.expires,oldest()+21600);entry.label+=' · 원본 확인 '+stamp(oldest());}
  fs.mkdirSync(path.dirname(cachePath),{recursive:true});
  const temp=cachePath+'.tmp';fs.writeFileSync(temp,JSON.stringify(saved));fs.renameSync(temp,cachePath);
  const previous=fs.existsSync(out)?JSON.parse(fs.readFileSync(out,'utf8')):{};

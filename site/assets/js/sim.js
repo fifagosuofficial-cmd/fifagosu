@@ -292,7 +292,7 @@ async function loadOfficial(g,id=SEL?.c.id,base=SEL?.c.id===id?baseOvr():0){
  return task;
 }
 function ensureCurrent(){if(SEL&&autoMat()&&cur<MAX&&!officialErrors.has(planKey(currentOvr(baseOvr(),cur),cur)))void loadOfficial(cur)}
-function lockEnh(on){preparing=on;for(const id of ["smEOne","smEAuto","smEMany","smEReset","smEFrom","smETo","smEFail","smEMatAuto","smEQ"])$(id).disabled=on;$('smEMat').disabled=on||autoMat();$('smEGaugeBox').querySelectorAll('[data-k]').forEach(b=>b.disabled=on)}
+function lockEnh(on){preparing=on;for(const id of ["smEOne","smEAuto","smEMany","smEReset","smEFrom","smETo","smEFail","smEMatAuto","smEQ","smECardSearch"])$(id).disabled=on;$('smEMat').disabled=on||autoMat();$('smEGaugeBox').querySelectorAll('[data-k]').forEach(b=>b.disabled=on)}
 async function prepareStages(from,to,down){
  if(!autoMat())return true;if(!SEL)return false;
  const id=SEL.c.id;
@@ -323,16 +323,17 @@ queueMicrotask(()=>{matShow();drawEv()});
 onFee.push(()=>{matShow();drawEv()});
 
 /* 선수 검색 */
-$('smEQ').addEventListener('input',()=>{
+function updateEnhPlayerSuggestions(){
   const q=$('smEQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean).map(norm);const box=$('smESug');
   if(!q.length||typeof CARDS==='undefined'||!CARDS.length){box.hidden=true;return}
   const hit=[];for(const c of CARDS){const sn=norm(sname(c.sid));if(q.every(w=>c.key.includes(w)||sn.includes(w))){hit.push(c);if(hit.length>400)break}}
   hit.sort((a,b)=>((ix(b.id)||[])[0]||0)-((ix(a.id)||[])[0]||0));
   box.innerHTML=hit.slice(0,8).map(c=>{const x=ix(c.id);return `<button type="button" data-pick="${c.id}">${bigBadge(c.sid)}<b>${H(c.name)}</b><small>${H(sname(c.sid))}</small>${x&&x[0]?`<em class="${fcCls(x[0])}">${x[1]||''} ${x[0]}</em>`:''}</button>`}).join('')||'<p class="sim-note">검색 결과가 없어요.</p>';
   box.hidden=false;
-});
+}
+$('smEQ').addEventListener('input',updateEnhPlayerSuggestions);
 $('smESug').addEventListener('click',e=>{const b=e.target.closest('[data-pick]');if(!b||preparing)return;$('smESug').hidden=true;pickPlayer(+b.dataset.pick)});
-document.addEventListener('click',e=>{if(!e.target.closest('#simEnh .sim-pick'))$('smESug').hidden=true});
+document.addEventListener('click',e=>{if(!e.target.closest('#simEnh .sim-pick, #smECardSearch'))$('smESug').hidden=true});
 async function pickPlayer(id,g){
   if(preparing)return;
   const c=(typeof CARDS!=='undefined'&&CARDS.find(x=>x.id===id))||{id,sid:Math.floor(id/1e6),name:((POOL||[]).find(x=>x[0]===id)||[])[1]||''};
@@ -432,7 +433,16 @@ function initEnhCinema(){
  const card=$('smECard'),stage=document.createElement('div');
  stage.id='fgEnhStage';stage.className='fg-enh-inline';stage.dataset.phase='idle';
  stage.innerHTML='<div class="fg-enh-lights"></div><div class="fg-enh-wall left"></div><div class="fg-enh-wall right"></div><div class="fg-enh-platform"></div><div class="fg-enh-beam"></div><div class="fg-enh-effects" aria-hidden="true"></div><div class="fg-enh-holder"></div><div class="fg-enh-verdict" role="status" aria-live="polite"></div><button type="button" class="fg-enh-skip" hidden>건너뛰기</button>';
- card.before(stage);stage.querySelector('.fg-enh-holder').append(card);
+ const search=document.createElement('button');
+ search.type='button';search.id='smECardSearch';search.setAttribute('aria-label','선수 검색');
+ search.addEventListener('click',()=>{
+  const input=$('smEQ');
+  if(input.disabled)return;
+  input.focus();
+  input.select();
+  updateEnhPlayerSuggestions();
+ });
+ card.before(stage);stage.querySelector('.fg-enh-holder').append(card,search);
  const toggle=document.createElement('label');toggle.style.cssText='display:inline-flex;align-items:center;gap:6px;font-size:12px;margin:8px 0';
  const check=document.createElement('input');check.type='checkbox';check.checked=enhSound;check.style.cssText='width:auto;margin:0;accent-color:#00bf70';
  toggle.append(check,'강화 효과음');$('smEOne').parentElement.after(toggle);
@@ -445,6 +455,9 @@ function initEnhCinema(){
 .fg-enh-wall.left{left:0;clip-path:polygon(0 0,100% 30%,73% 62%,100% 100%,0 89%)}.fg-enh-wall.right{right:0;transform:scaleX(-1);clip-path:polygon(0 0,100% 30%,73% 62%,100% 100%,0 89%)}
 .fg-enh-platform{position:absolute;bottom:11%;width:60%;height:20%;background:linear-gradient(180deg,#bddefc88 0 5%,#263d4b 6% 20%,#121b26 21% 46%,#d3ebff90 47% 51%,#172631 52%);clip-path:polygon(17% 0,83% 0,100% 50%,50% 100%,0 50%);z-index:1}
 .fg-enh-holder{width:158px;height:218px;position:relative;display:grid;place-items:center;z-index:3;margin-top:-20px;filter:drop-shadow(0 5px 7px #000b)}
+#smECardSearch{position:absolute;inset:0;z-index:1;margin:0;padding:0;border:0;border-radius:14px;background:transparent;box-shadow:none;cursor:pointer}
+#smECardSearch:focus-visible{outline:2px solid #c4edff;outline-offset:2px}
+#smECardSearch:disabled{pointer-events:none}
 #smECard.fg-game-card,.fg-game-card.fg-enh-fragment{--frame:#c4ab72;--card-dark:#18364d;--card-light:#496b89;position:relative!important;display:block!important;flex:none;width:158px!important;height:218px!important;margin:0!important;padding:0!important;border:0!important;border-radius:0!important;background:linear-gradient(145deg,#fff,var(--frame) 18%,#293948 42%,var(--frame) 65%,#fff 83%,var(--frame))!important;clip-path:polygon(50% 0,94% 8%,98% 11%,98% 85%,94% 90%,50% 100%,6% 90%,2% 85%,2% 11%,6% 8%);color:white!important;box-shadow:none!important;overflow:hidden!important;text-align:left;animation:none!important;transition:none!important}
 .fg-game-card .fg-card-inner{position:absolute;inset:3px;clip-path:polygon(50% 0,94% 8%,98% 11%,98% 85%,94% 90%,50% 100%,6% 90%,2% 85%,2% 11%,6% 8%);background:linear-gradient(130deg,transparent 30%,#ffffff30 31%,transparent 45%),repeating-linear-gradient(150deg,transparent 0 26px,#ffffff0d 27px 29px),linear-gradient(145deg,var(--card-light),var(--card-dark) 60%,#101927)}
 .fg-game-card[data-family="icon"]{--frame:#b29a5f!important;--card-dark:#c7b58b!important;--card-light:#f7f2df!important}

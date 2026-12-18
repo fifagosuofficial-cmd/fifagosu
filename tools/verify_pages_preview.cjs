@@ -76,6 +76,22 @@ async function main() {
       console.log("NO JS",route,response.status(),count);
       if (response.status()!==200 || !count) failures.push({route,noJS:true,status:response.status(),count});
     }
+    const board = await page.goto(url(preview,"/board/"),{waitUntil:"domcontentloaded"});
+    if (board.status()===200) {
+      const firstPost = page.locator("#fcPosts a[data-post]").first();
+      if (await firstPost.count()) {
+        const href = await firstPost.getAttribute("href");
+        const detail = await page.goto(url(preview,href),{waitUntil:"domcontentloaded"});
+        const body = await page.locator("#fcPost .fc-post-body").count();
+        const canonical = await page.locator("link[rel=canonical]").getAttribute("href");
+        console.log("NO JS BOARD DETAIL",detail.status(),body);
+        if(detail.status()!==200 || !body || canonical!==new URL(href,live).href) {
+          failures.push({route:href,noJS:true,status:detail.status(),body,canonical});
+        }
+      }
+      const missing = await page.goto(url(preview,"/board/?id=0"),{waitUntil:"domcontentloaded"});
+      if(missing.status()!==404) failures.push({route:"/board/?id=0",status:missing.status()});
+    }
     await context.close();
   } finally {
     await browser.close();

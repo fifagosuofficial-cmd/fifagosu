@@ -4,12 +4,11 @@ const fs = require("node:fs");
 const path = require("node:path");
 const {DatabaseSync} = require("node:sqlite");
 
-const source = fs.readFileSync(path.resolve(__dirname, "../functions/board/index.js"), "utf8");
-const board = import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
+const board = import("../functions/board/index.js");
 const post = {id:7, title:"<제목>", body:'게시글 <script>본문</script>', nickname:"닉네임", created:1780000000,
   upvotes:1, downvotes:0, replies:0, views:10};
 
-async function run(query, mockPost = post) {
+async function run(query, mockPost = post, origin = "https://fifagosu.com") {
   const elements = new Map(), statements = [];
   global.HTMLRewriter = class {
     on(selector, handler) {
@@ -34,8 +33,8 @@ async function run(query, mockPost = post) {
   sqlite.prepare("INSERT INTO posts(id,category,prefix,title,body,created,views,hidden) VALUES(?,?,?,?,?,?,?,?)")
     .run(post.id,"free","normal",post.title,post.body,post.created,post.views,mockPost ? 0 : 1);
   const response = await onRequest({
-    request:new Request("https://fifagosu.com/board/" + query),
-    env:{COMMUNITY_DB:{prepare(sql) {
+    request:new Request(origin + "/board/" + query, {headers:{cookie:"fg_session=secret"}}),
+    env:origin === "https://fifagosu.com" ? {COMMUNITY_DB:{prepare(sql) {
       statements.push(sql);
       assert.match(sql, /^SELECT /);
       assert.match(sql, /WHERE p\.hidden=0/);
@@ -45,7 +44,7 @@ async function run(query, mockPost = post) {
         async all() {return {results:stmt.all()};},
         async first() {return stmt.get(bind);},
       };
-    }}},
+    }}} : {},
     next:() => new Response("html", {headers:{"Content-Type":"text/html", ETag:"initial"}}),
   });
   assert.equal(sqlite.prepare('SELECT views FROM posts WHERE id=7').get().views, post.views);
@@ -78,4 +77,20 @@ test("missing and hidden posts get 404 and the composer gets noindex without dat
   const composer = await run("?edit=7");
   assert.equal(composer.response.headers.get("x-robots-tag"), "noindex");
   assert.equal(composer.statements.length, 0);
+});
+
+test("preview serves live public data without binding or forwarding a caller session", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, "https://fifagosu.com/api/community/post?id=7");
+    assert.deepEqual(init.headers, {accept:"application/json"});
+    assert.equal(init.redirect, "error");
+    return Response.json({post:{...post, likes:1}, comments:[]});
+  });
+  const preview = "https://ad-preview.fifagosu.pages.dev";
+  const {response, elements} = await run("?id=7&category=free", post, preview);
+  assert.equal(response.status, 200);
+  assert.match(elements.get("#fcPost").content, /게시글 &lt;script&gt;/);
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal((await run("?id=7", post, "https://other.pages.dev")).response.status, 503);
+  assert.equal(fetch.mock.callCount(), 1);
 });

@@ -1,3 +1,4 @@
+import {isBoardPreview, readPreviewBoard} from "../../_preview-board.mjs";
 import {KakaoError,connectKakao,deliverKakao,kakaoConsent,kakaoStatus,openKakao,saveKakaoSettings} from "./_kakao-ops.mjs";
 import {validJob} from "./_asset-job.mjs";
 const automatedBoardDDL = [
@@ -279,6 +280,17 @@ export async function onRequest({request,env,waitUntil}){
  const received=Date.now();
  const u=new URL(request.url),p=u.pathname.replace(/^\/api\/community\/?/,"").replace(/\/$/,""),db=env.COMMUNITY_DB;
  const enabled=env.COMMUNITY_ENABLED==="1"&&[POLICY,LEGACY_POLICY].includes(env.COMMUNITY_POLICY_VERSION)&&!!db&&!!env.GOOGLE_CLIENT_ID&&!!env.GOOGLE_CLIENT_SECRET&&env.COMMUNITY_ORIGIN===u.origin&&u.protocol==="https:";
+ if(!enabled && !db && request.method==="GET" && isBoardPreview(u)){
+   if(p==="me") return json({member:null});
+   if(p==="posts" || p==="post"){
+     try{
+       const {status,body}=await readPreviewBoard(p,u.searchParams);
+       return json(body,status);
+     }catch{
+       return json({message:"공개 게시글을 불러오지 못했습니다."},503);
+     }
+   }
+ }
  if(!enabled)return json({enabled:false,message:"회원·게시판 서버는 아직 연결되지 않았습니다."},503);
  const q=(sql,...args)=>db.prepare(sql).bind(...args),first=(sql,...args)=>q(sql,...args).first(),all=async(sql,...args)=>(await q(sql,...args).all()).results,run=(sql,...args)=>q(sql,...args).run();
  const ensureConsent=()=>db.prepare("CREATE TABLE IF NOT EXISTS member_consents(member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,policy TEXT NOT NULL,agreed_at INTEGER NOT NULL,age_confirmed INTEGER NOT NULL CHECK(age_confirmed=1),terms_agreed INTEGER NOT NULL CHECK(terms_agreed=1),privacy_agreed INTEGER NOT NULL CHECK(privacy_agreed=1),PRIMARY KEY(member_id,policy))").run();

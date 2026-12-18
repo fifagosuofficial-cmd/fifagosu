@@ -4,7 +4,7 @@ test('real calculation path retains unknown values and refuses fully unvalued pr
  const pool=[[100004000,'선수',120,[1000000,2000000]]],seasons=[{seasonId:100,className:'ICON'}];
  const shop=[{pid:1,name:'BP팩',price:'1,000 FC',img:'https://ssl.nexon.com/a.png'},{pid:2,name:'미확인',price:'1,000 FC',img:'javascript:bad'}];
  const list=[{sn:1,name:'BP팩'},{sn:2,name:'미확인'}];
- const response=async u=>u.endsWith('=1')?{sn:1,name:'BP팩',rows:[{n:'BP · 1000000',amt:'1',p:50},{n:'모르는 보상',amt:'1',p:50}]}:{sn:2,name:'미확인',rows:[{n:'미확인 보상',amt:'1',p:100}]};
+ const response=async u=>u.endsWith('=1')?{sn:1,name:'BP팩',rows:[{n:'BP · 1000000',amt:'1',p:50},{n:'BP 보상 미확인',amt:'1',p:50}]}:{sn:2,name:'미확인',rows:[{n:'미확인 BP 상자',amt:'1',p:100}]};
  const x=await generate(pool,seasons,shop,list,response,1800000000,'2026-12-18');
  assert.equal(x.cash.count,1);assert.equal(x.cash.total,2);assert.equal(x.cash.complete,0);assert.equal(x.cash.partial,1);assert.equal(x.cash.unavailable,1);assert.deepEqual(x.cash.coverage.map(r=>r.status),['partial','unavailable']);assert.match(x.cash.html,/50만/);assert.match(x.cash.html,/부분 추정/);assert.match(x.cash.html,/cash-row partial[^]*?cr-rank">-/);assert.match(x.cash.html,/cash-row off/);assert.doesNotMatch(x.pack.html,/javascript:/);assert.match(x.pack.html,/disabled/);
 });
@@ -150,8 +150,9 @@ test('official fixed BP cards need no random table; MP never enters FC ranking',
  const pool=[[100004000,'선수',120,[1000000,2000000]]],shop=[{pid:48227,name:'BP 카드 1만',price:'100 FC'},{pid:31690,name:'[마일리지] BP 카드 500만',price:'10,000 MP'},{pid:31691,name:'[마일리지] BP 카드 1만 X 10',price:'1,000 MP'},{pid:4,name:'행운의 BP 카드 (1만~2만)',price:'100 FC'}],list=[{sn:1,name:shop[0].name},{sn:2,name:shop[1].name},{sn:4,name:shop[3].name}];
  const calls=[];
  const x=await generate(pool,[],shop,list,async u=>{calls.push(u);if(u==='/api/shop?pid=31691')return {parts:[{name:'[마일리지] BP 카드 1만',count:10}]};throw Error('official probability unavailable')},1800000000,'2026-12-18');
- assert.equal(x.cash.count,1);assert.equal(x.cash.complete,1);assert.equal(x.cash.nonFc,2);assert.equal(x.cash.nonFcValued,2);assert.equal(x.cash.unavailable,1);
- assert.deepEqual(x.cash.coverage.map(r=>[r.status,r.expectedBp]),[['complete',10000],['non-fc',5000000],['non-fc',100000],['unavailable',null]]);
+ assert.equal(x.cash.count,3);assert.equal(x.cash.complete,1);assert.equal(x.cash.nonFc,2);assert.equal(x.cash.nonFcComplete,2);assert.equal(x.cash.nonFcValued,2);assert.equal(x.cash.unavailable,1);
+ assert.deepEqual(x.cash.coverage.map(r=>[r.unit,r.status,r.expectedBp]),[['FC','complete',10000],['MP','complete',5000000],['MP','complete',100000],['FC','unavailable',null]]);
+ assert.match(x.cash.html,/마일리지\(MP\) 상품[^]*1,000 MP당/);assert.doesNotMatch(x.cash.html.split('마일리지(MP) 상품')[0],/MP당/);
  assert.deepEqual(calls,['/api/shop?pid=31691','/api/prob?sn=4']);
  assert.match(x.cash.html,/500만/);
 });

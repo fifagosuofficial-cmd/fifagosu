@@ -696,7 +696,7 @@ function seasonIds(tok){
 const NOGEN=/ICON|^IM|IM -|LKI/;
 function packRule(name,rowName){
   const s=String(name).replace(/^★/,'').replace(/^(\[[^\]]*\]\s*)+/,'');
-  const m=s.match(/^(.*?)\s*Top Price\s*([\d,]+)/i);if(!m)return null;
+  const m=s.match(/^(.*?)\s*Top Price\s*([\d,]+|ALL)\b/i);if(!m)return null;
   const gm=s.match(/\((\d+)(?:~(\d+))?강/),om=s.match(/(\d+)\+/);
   const sids=new Set();let exact=false;
   const pre=String(rowName||'').split(' · ');

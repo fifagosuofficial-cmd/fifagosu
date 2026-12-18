@@ -67,14 +67,15 @@ export async function onRequest({request, env, next}) {
   if (rawID === null && ["category", "q", "search", "page", "card"].some(key => q.has(key))) return page;
   const id = Number(rawID);
   const db = env.COMMUNITY_DB;
-  if (!db && !isBoardPreview(url)) return pageResponse(page, 503, true);
+  const previewDb = isBoardPreview(url) ? env.PREVIEW_COMMUNITY_DB : undefined;
+  if (!db && !previewDb) return pageResponse(page, 503, true);
 
   try {
     if (rawID === null) {
       const rows = db
         ? (await db.prepare(baseSelect + publicPosts +
           " ORDER BY CASE WHEN p.prefix='notice' THEN 0 ELSE 1 END,p.created DESC LIMIT 30").all()).results
-        : (await readPreviewBoard("posts", new URLSearchParams())).body.posts;
+        : (await readPreviewBoard(previewDb, "posts", new URLSearchParams())).body.posts;
       const markup = renderList(rows);
       return new HTMLRewriter().on("#fcPosts", {element(el) {
         el.setAttribute("data-initial-board", "list").setInnerContent(markup, options);
@@ -85,7 +86,7 @@ export async function onRequest({request, env, next}) {
       if (db) {
         post = await db.prepare(baseSelect + ",p.body,p.squad,p.card_id" + publicPosts + " AND p.id=?").bind(id).first();
       } else {
-        const {status, body} = await readPreviewBoard("post", new URLSearchParams({id}));
+        const {status, body} = await readPreviewBoard(previewDb, "post", new URLSearchParams({id}));
         if (status === 200 && body.post?.id === id) post = {...body.post, replies:body.comments.length};
         else if (status !== 404) throw new Error("Unexpected public post response");
       }

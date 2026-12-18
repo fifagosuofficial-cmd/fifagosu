@@ -29,22 +29,24 @@ async function run(query, mockPost = post, origin = "https://fifagosu.com") {
   let bind;
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec(fs.readFileSync(path.resolve(__dirname, "../community/schema.sql"), "utf8"));
-  sqlite.exec("CREATE TABLE automated_board_accounts (id TEXT PRIMARY KEY, post_id INTEGER, nickname TEXT)");
+  sqlite.exec("CREATE TABLE automated_board_accounts (id TEXT PRIMARY KEY, post_id INTEGER, nickname TEXT); CREATE TABLE automated_board_comment_runs (comment_id INTEGER PRIMARY KEY, account_id TEXT)");
   sqlite.prepare("INSERT INTO posts(id,category,prefix,title,body,created,views,hidden) VALUES(?,?,?,?,?,?,?,?)")
     .run(post.id,"free","normal",post.title,post.body,post.created,post.views,mockPost ? 0 : 1);
-  const response = await onRequest({
-    request:new Request(origin + "/board/" + query, {headers:{cookie:"fg_session=secret"}}),
-    env:origin === "https://fifagosu.com" ? {COMMUNITY_DB:{prepare(sql) {
+  const db = {prepare(sql) {
       statements.push(sql);
       assert.match(sql, /^SELECT /);
-      assert.match(sql, /WHERE p\.hidden=0/);
+      assert.match(sql, /hidden=0/);
       const stmt = sqlite.prepare(sql);
+      let args = [];
       return {
-        bind(id) {bind = id; return this;},
-        async all() {return {results:stmt.all()};},
-        async first() {return stmt.get(bind);},
+        bind(...values) {bind = values[0]; args = values; return this;},
+        async all() {return {results:stmt.all(...args)};},
+        async first() {return stmt.get(...args);},
       };
-    }}} : {},
+    }};
+  const response = await onRequest({
+    request:new Request(origin + "/board/" + query),
+    env:origin === "https://fifagosu.com" ? {COMMUNITY_DB:db} : {PREVIEW_COMMUNITY_DB:db},
     next:() => new Response("html", {headers:{"Content-Type":"text/html", ETag:"initial"}}),
   });
   assert.equal(sqlite.prepare('SELECT views FROM posts WHERE id=7').get().views, post.views);
@@ -79,18 +81,14 @@ test("missing and hidden posts get 404 and the composer gets noindex without dat
   assert.equal(composer.statements.length, 0);
 });
 
-test("preview serves live public data without binding or forwarding a caller session", async t => {
-  const fetch = t.mock.method(globalThis, "fetch", async (url, init) => {
-    assert.equal(url, "https://fifagosu.com/api/community/post?id=7");
-    assert.deepEqual(init.headers, {accept:"application/json"});
-    assert.equal(init.redirect, "error");
-    return Response.json({post:{...post, likes:1}, comments:[]});
-  });
+test("the preview-only D1 binding exposes only public rows and only on a Pages preview", async () => {
   const preview = "https://ad-preview.fifagosu.pages.dev";
-  const {response, elements} = await run("?id=7&category=free", post, preview);
-  assert.equal(response.status, 200);
-  assert.match(elements.get("#fcPost").content, /게시글 &lt;script&gt;/);
-  assert.equal(fetch.mock.callCount(), 1);
+  const list = await run("", post, preview);
+  assert.equal(list.response.status, 200);
+  assert.match(list.elements.get("#fcPosts").content, /&lt;제목&gt;/);
+  const detail = await run("?id=7", post, preview);
+  assert.equal(detail.response.status, 200);
+  assert.match(detail.elements.get("#fcPost").content, /게시글 &lt;script&gt;/);
+  assert.equal((await run("?id=7", null, preview)).response.status, 404);
   assert.equal((await run("?id=7", post, "https://other.pages.dev")).response.status, 503);
-  assert.equal(fetch.mock.callCount(), 1);
 });

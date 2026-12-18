@@ -280,11 +280,11 @@ export async function onRequest({request,env,waitUntil}){
  const received=Date.now();
  const u=new URL(request.url),p=u.pathname.replace(/^\/api\/community\/?/,"").replace(/\/$/,""),db=env.COMMUNITY_DB;
  const enabled=env.COMMUNITY_ENABLED==="1"&&[POLICY,LEGACY_POLICY].includes(env.COMMUNITY_POLICY_VERSION)&&!!db&&!!env.GOOGLE_CLIENT_ID&&!!env.GOOGLE_CLIENT_SECRET&&env.COMMUNITY_ORIGIN===u.origin&&u.protocol==="https:";
- if(!enabled && !db && request.method==="GET" && isBoardPreview(u)){
+ if(!enabled && !db && env.PREVIEW_COMMUNITY_DB && request.method==="GET" && isBoardPreview(u)){
    if(p==="me") return json({member:null});
    if(p==="posts" || p==="post"){
      try{
-       const {status,body}=await readPreviewBoard(p,u.searchParams);
+       const {status,body}=await readPreviewBoard(env.PREVIEW_COMMUNITY_DB,p,u.searchParams);
        return json(body,status);
      }catch{
        return json({message:"공개 게시글을 불러오지 못했습니다."},503);

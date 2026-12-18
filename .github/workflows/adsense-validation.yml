@@ -4,6 +4,9 @@ on:
     branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218]
 permissions:
   contents: write
+concurrency:
+  group: branch-preview-${{ github.ref_name }}
+  cancel-in-progress: false
 jobs:
   data-build:
     env:

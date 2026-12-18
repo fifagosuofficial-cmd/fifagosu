@@ -1,8 +1,7 @@
 name: Validate real probability build
 on:
-  push:
-    branches: [fix/probability-health-20261218]
-    paths: ['.github/workflows/probability-build-check.yml']
+  # Manual audit only: it reads the public shop/probability endpoints and never deploys.
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:

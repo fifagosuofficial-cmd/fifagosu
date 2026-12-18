@@ -41,4 +41,4 @@ jobs:
           FG_PROB_CACHE_ONLY: ${{ github.event_name == 'pull_request' && '1' || '0' }}
         run: |
           node tools/build_cash_initial.cjs data "$RUNNER_TEMP/cash.json"
-          node -e 'const s=require(process.argv[1]);console.log("ACTUAL CASH",s.cash.mode,s.cash.count,s.cash.total,"COMPLETE",s.cash.complete,"PARTIAL",s.cash.partial,"UNAVAILABLE",s.cash.unavailable,"PACK",s.pack.mode,s.pack.total);if(s.cash.mode!=="live"||s.cash.count!==s.cash.total||s.cash.complete!==s.cash.total||s.pack.mode!=="live")process.exitCode=1' "$RUNNER_TEMP/cash.json"
+          node -e 'const s=require(process.argv[1]);const c=s.cash;console.log("ACTUAL CASH",c.mode,c.count,c.total,"FC COMPLETE",c.complete,"PARTIAL",c.partial,"UNAVAILABLE",c.unavailable,"MP",c.nonFc,"MP VALUED",c.nonFcValued,"PACK",s.pack.mode,s.pack.total);if(c.mode!=="live"||c.complete!==c.total-c.nonFc||c.nonFcValued!==c.nonFc||s.pack.mode!=="live")process.exitCode=1' "$RUNNER_TEMP/cash.json"

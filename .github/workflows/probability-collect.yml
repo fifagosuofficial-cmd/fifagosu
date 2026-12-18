@@ -1,0 +1,41 @@
+name: Collect verified shop probabilities
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: probability-collection-main
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read market snapshot
+        run: |
+          git fetch --depth=1 origin data:refs/remotes/origin/data
+          git checkout origin/data -- data/market/pool.json data/meta/seasonid.json
+      - name: Restore incremental verified probability data
+        uses: actions/cache@v4
+        with:
+          path: .cache/cash-probability.json
+          key: cash-prob-v2-collect-main-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cash-prob-v2-collect-main-
+            cash-prob-v1-main-
+      - name: Collect only missing or aging verified data without deployment
+        env:
+          FG_PROB_COLLECT: '1'
+        run: |
+          node tools/build_cash_initial.cjs data "$RUNNER_TEMP/cash.json"
+          node -e 'const s=require(process.argv[1]);console.log("COLLECTOR COVERAGE",s.cash.mode,s.cash.complete,s.cash.partial,s.cash.unavailable,s.cash.total);if(s.cash.mode!=="live"||s.cash.count!==s.cash.total)console.warn("::warning::Incomplete coverage; retained fresh validated inputs, no deployment performed.")' "$RUNNER_TEMP/cash.json"

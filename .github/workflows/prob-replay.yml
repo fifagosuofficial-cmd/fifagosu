@@ -1,0 +1,51 @@
+name: Replay probability build
+on:
+  push:
+    branches: [diag/prob-502-20261218]
+    paths: ['.github/workflows/prob-replay.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Read market snapshot
+        run: |
+          git fetch --depth=1 origin data:refs/remotes/origin/data
+          git checkout origin/data -- data/market/pool.json data/meta/seasonid.json
+      - name: Replay build requests with full error capture
+        run: |
+          cat > "$RUNNER_TEMP/replay.cjs" <<'JS'
+          const {execFileSync}=require('node:child_process');const fs=require('node:fs');
+          const {generate,makeRequest}=require(process.cwd()+'/tools/build_cash_initial.cjs');
+          const py=`import sys,json,urllib.request,urllib.error,time
+          req=urllib.request.Request(sys.argv[1],headers={"User-Agent":"FIFAGOSU-build-validation/1.0","Cache-Control":"no-cache"})
+          t=time.time()
+          try:
+           r=urllib.request.urlopen(req,timeout=25)
+          except urllib.error.HTTPError as e:
+           r=e
+          with r:
+           body=r.read().decode("utf-8","replace")
+           print(json.dumps({"status":r.status,"ms":int((time.time()-t)*1000),"h":dict(r.headers.items()),"body":body}))`;
+          let n=0;
+          async function fetcher(url){
+            const o=JSON.parse(execFileSync('python3',['-c',py.replace(/^ {10}/gm,''),url],{encoding:'utf8',maxBuffer:32<<20}));
+            n++;const sn=(url.match(/sn=(\d+)/)||[])[1];
+            if(o.status!==200||sn)console.log('REQ',n,url.replace('https://fifagosu.com',''),o.status,o.ms+'ms',o.h['cf-ray']||o.h['CF-RAY'],o.h['Content-Type']||o.h['content-type'],o.status!==200?JSON.stringify(o.h)+' BODY '+o.body.slice(0,700):'');
+            return new Response(o.body,{status:o.status,headers:{'content-type':o.h['Content-Type']||o.h['content-type']||''}});
+          }
+          (async()=>{
+            const pool=JSON.parse(fs.readFileSync('data/market/pool.json','utf8')),seasons=JSON.parse(fs.readFileSync('data/meta/seasonid.json','utf8'));
+            const {request}=makeRequest('https://fifagosu.com',{fetcher,validate:true,pace:1000});
+            const [shop,prob]=await Promise.all([request('/api/shop'),request('/api/prob')]);
+            const s=await generate(pool.items,seasons,shop.items,prob.items,request,Math.floor(Date.now()/1000),pool.date);
+            console.log('RESULT',s.cash.mode,s.cash.count,s.cash.total,s.pack.mode);
+          })().catch(e=>{console.error('FAIL',e.message);process.exitCode=1});
+          JS
+          node "$RUNNER_TEMP/replay.cjs"

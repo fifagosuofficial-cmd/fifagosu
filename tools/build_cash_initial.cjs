@@ -68,11 +68,11 @@ except urllib.error.HTTPError as e:
 with r:
  body=r.read(16*1024*1024+1)
  if len(body)>16*1024*1024: raise ValueError("response too large")
- print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"ray":r.headers.get("CF-Ray",""),"server":r.headers.get("Server",""),"body":body.decode("utf-8","replace")}))
+ print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"ray":r.headers.get("CF-Ray",""),"server":r.headers.get("Server",""),"retryAfter":r.headers.get("Retry-After",""),"body":body.decode("utf-8","replace")}))
 `;
  const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:20000,maxBuffer:24*1024*1024,encoding:'utf8'});
  const result=JSON.parse(stdout);
- return new Response(result.body,{status:result.status,headers:{'content-type':result.type,'cf-ray':result.ray||'','server':result.server||''}});
+ return new Response(result.body,{status:result.status,headers:{'content-type':result.type,'cf-ray':result.ray||'','server':result.server||'','retry-after':result.retryAfter||''}});
 }
 function validResponse(url, body){
  if(!body||typeof body!=='object')return false;
@@ -88,6 +88,14 @@ function freshResponse(url,body,now=Math.floor(Date.now()/1000)){
 function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0, preferFresh = false, refreshAfter = 21600, cacheOnly = false, maxRequests = 100, maxDuration = 240000 } = {}) {
  const deadline = Date.now() + maxDuration;
  let budget = maxRequests, oldest = Math.floor(Date.now()/1000), blocked = null, consecutiveGateways = 0;
+ const epoch=()=>Math.floor(Date.now()/1000);
+ const cooldown=()=>Number.isSafeInteger(saved?.__cooldownUntil)&&saved.__cooldownUntil>epoch();
+ const block=(reason,seconds,header='')=>{
+  const parsed=/^\d+$/.test(header)?Number(header):header?Math.ceil((Date.parse(header)-Date.now())/1000):NaN;
+  const delay=Number.isFinite(parsed)&&parsed>=0?Math.max(seconds,parsed):seconds;
+  blocked=reason;
+  if(saved)saved.__cooldownUntil=Math.max(Number(saved.__cooldownUntil)||0,epoch()+delay);
+ };
  const note=body=>{if(Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=oldest)oldest=body.checkedAt;};
  const request = async url => {
   if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
@@ -96,7 +104,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
   if(prior&&(cacheOnly||(preferFresh&&Math.floor(Date.now()/1000)-prior.checkedAt<refreshAfter))){note(prior);return prior;}
   try {
   if(cacheOnly)throw Error(url+' verified snapshot missing or expired');
-  if(blocked)throw Error(url+' collection paused: '+blocked);
+  if(blocked||cooldown())throw Error(url+' collection paused: '+(blocked||'saved upstream cooldown'));
   for (let attempt = 0; attempt < 2; attempt++) {
    if(pace&&url.includes('?'))await pause(pace);
    const timeLeft = deadline - Date.now();
@@ -123,9 +131,9 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    const edge = 'non-JSON/undetailed response; ' + [r.headers.get('content-type')||'unknown type', r.headers.get('server') && 'server ' + r.headers.get('server'), r.headers.get('cf-ray') && 'ray ' + r.headers.get('cf-ray'), text && 'body ' + JSON.stringify(text.replace(/\s+/g, ' ').slice(0, 200))].filter(Boolean).join('; ');
    const error = Error([url, 'HTTP', r.status, detail||edge].filter(Boolean).join(' '));
    // Respect explicit upstream rate limits/access denials; stop all further collection in this run.
-   if(r.status===429||r.status===403||/\((429|403)\)/.test(detail)){blocked='upstream access/rate limit';console.warn('CASH COLLECTION PAUSED',error.message);throw error;}
+   if(r.status===429||r.status===403||/\((429|403)\)/.test(detail)){block('upstream access/rate limit',r.status===403||/\(403\)/.test(detail)?21600:3600,r.headers.get('retry-after')||'');console.warn('CASH COLLECTION PAUSED',error.message);throw error;}
    // Plain edge gateway failures may hide upstream throttling. Stop rather than hammering it.
-   if([502,503,504].includes(r.status)&&!detail){if(++consecutiveGateways>=2){blocked='repeated gateway failures';console.warn('CASH COLLECTION PAUSED',error.message);throw error;}}
+   if([502,503,504].includes(r.status)&&!detail){if(++consecutiveGateways>=2){block('repeated gateway failures',3600,r.headers.get('retry-after')||'');console.warn('CASH COLLECTION PAUSED',error.message);throw error;}}
    if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse') throw error;
    console.warn('CASH INPUT RETRY', error.message);
    await pause(1500);
@@ -144,7 +152,7 @@ async function main(){
  const pool=JSON.parse(fs.readFileSync(path.join(dir,'market/pool.json'),'utf8')),seasons=JSON.parse(fs.readFileSync(path.join(dir,'meta/seasonid.json'),'utf8'));
  const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
  let saved={};
- try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
+ try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));if(Number.isSafeInteger(old.__cooldownUntil)&&old.__cooldownUntil>Math.floor(Date.now()/1000))saved.__cooldownUntil=old.__cooldownUntil;for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
  const collector=process.env.FG_PROB_COLLECT==='1',cacheOnly=process.env.FG_PROB_CACHE_ONLY==='1';
  const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:3000,preferFresh:true,refreshAfter:collector?14400:21600,cacheOnly,maxRequests:collector?40:100,maxDuration:collector?480000:240000});
  // Sequential list requests ensure a rate limit prevents subsequent outbound calls.

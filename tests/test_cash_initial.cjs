@@ -67,7 +67,7 @@ test('only validated official responses within six hours are eligible for build 
  assert.deepEqual(await request(url),body);
  assert.equal(oldest(),body.checkedAt);
  saved[url]={...body,checkedAt:now-21600};
- await assert.rejects(request(url),/HTTP 502/);
+ await assert.rejects(request(url),/collection paused/);
 });
 test('successful responses are validated before saving; upstream 403 does not cause repeated requests',async()=>{
  const now=Math.floor(Date.now()/1000),url='/api/prob?sn=9',saved={};

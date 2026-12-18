@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="wrap postpg">
+  <nav class="post-crumb"><a href="/cards">카드 검색</a> › {{ card.season|e }}</nav>
+  <article class="post-art">
+    <h1 class="post-h1">{{ card.season|e }} {{ card.name|e }}</h1>
+    <p>OVR {{ card.ovr }} · 급여 {{ card.pay }} · {{ card.pos|e }}</p>
+    <p><a class="go" href="/cards?card={{ card.id }}">강화·팀컬러 설정 및 선수 상세 팝업 열기</a></p>
+    <h2 class="post-sub">기본 능력치</h2>
+    <p>넥슨 데이터센터 수집 기준 <time>{{ card.stat_at|e }}</time> · 강화 및 적응도 보너스 미적용 수집값</p>
+    <table><tbody>{% for label, value in card.stats %}<tr><th scope="row">{{ label|e }}</th><td>{{ value }}</td></tr>{% endfor %}</tbody></table>
+    {% if card.traits %}<h2 class="post-sub">특성</h2><p>{{ card.traits|join(' · ')|e }}</p>{% endif %}
+    <h2 class="post-sub">강화별 수집 시세</h2>
+    <p>시세 수집 시각 <time>{{ card.price_at|e }}</time> · 실시간 거래 보장 아님</p>
+    <table><thead><tr><th>강화</th><th>BP</th></tr></thead><tbody>{% for price in card.prices %}<tr><th scope="row">{{ loop.index }}강</th><td>{% if price %}{{ "{:,}".format(price) }}{% else %}미확인{% endif %}</td></tr>{% endfor %}</tbody></table>
+    <p><a href="https://fconline.nexon.com/DataCenter/PlayerInfo?spid={{ card.id }}&amp;n1Strong=1">넥슨 데이터센터 원본</a></p>
+  </article>
+</main>
+{% endblock %}

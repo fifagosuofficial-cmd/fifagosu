@@ -204,14 +204,14 @@
 
 <!-- ================= 카드 검색 ================= -->
 <main id="v-cards" class="wrap"{% if view!='cards' %} hidden{% endif %}>
-  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">카드 검색</h1><p class="fg-page-title-note" id="cMeta"></p></div></header>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">카드 검색</h1><p class="fg-page-title-note" id="cMeta">{% if cards_initial %}전체 {{ card_total }}장 · 수집 기준 {{ card_updated|e }}{% endif %}</p></div></header>
   <section>
     <div class="panel sheet">
       <input id="cq" type="search" placeholder="선수 이름 또는 시즌 (예: 손흥민, 26 TOTS, 앙리 ICON)" aria-label="카드 검색" autocomplete="off">
       <div class="grid"><label class="f">시즌<select id="cSeason"><option value="">전체 시즌</option></select></label><label class="f">정렬<select id="cSort"><option value="rel">관련도</option><option value="ovr">OVR 높은 순</option><option value="pdesc">1강 시세 높은 순</option><option value="pasc">1강 시세 낮은 순</option></select></label><label class="f" style="grid-auto-flow:column;align-items:center;justify-content:start;gap:8px;align-self:end"><input id="cTrade" type="checkbox" style="width:auto"> 거래 가능한 카드만</label></div>
       <div class="sub" id="cCount"></div>
   <aside class="slot" data-ad-slot="cards-1" aria-label="광고"></aside>
-      <div class="cgrid" id="cRes"></div>
+      <div class="cgrid" id="cRes">{% for c in cards_initial %}{% if c.detail %}<a class="ccard" data-sp="{{ c.id }}" href="/cards/{{ c.id }}/">{% else %}<button type="button" class="ccard" data-sp="{{ c.id }}">{% endif %}<div class="pimgw"><img loading="lazy" alt="" src="https://fco.dn.nexoncdn.co.kr/live/externalAssets/common/playersAction/p{{ c.id }}.png"></div><div class="nm"><span class="ssn ssn-special">{{ c.season|e }}</span>{{ c.name|e }}</div><div class="cm"><b>{{ c.ovr }}</b> {{ c.pos|e }} · 급여 {{ c.pay }}</div><div class="cp">{% if c.price and c.price > 0 %}{{ "{:,}".format(c.price) }} BP{% else %}시세 미확인{% endif %}</div>{% if c.detail %}</a>{% else %}</button>{% endif %}{% endfor %}</div><script type="application/json" id="cStaticIds">{{ cards_initial|selectattr("detail")|map(attribute="id")|list|tojson }}</script>
       <div class="actions" style="justify-content:center"><button type="button" class="ghost" id="cMore" hidden>더 보기</button></div>
     </div>
   </section>

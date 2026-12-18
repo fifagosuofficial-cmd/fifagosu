@@ -221,6 +221,51 @@ def _load(p):
 
 
 
+
+CARD_STAT_LABELS = [["sprintspeed","속력"],["acceleration","가속력"],["finishing","골 결정력"],["shotpower","슛 파워"],["longshots","중거리 슛"],["positioning","위치 선정"],["volleys","발리슛"],["penalties","페널티 킥"],["shortpassing","짧은 패스"],["vision","시야"],["crossing","크로스"],["longpassing","긴 패스"],["freekick","프리킥"],["curve","커브"],["dribbling","드리블"],["ballcontrol","볼 컨트롤"],["agility","민첩성"],["balance","밸런스"],["reactions","반응 속도"],["marking","대인 수비"],["standingtackle","태클"],["interceptions","가로채기"],["heading","헤더"],["slidingtackle","슬라이딩 태클"],["strength","몸싸움"],["stamina","스태미너"],["aggression","적극성"],["jumping","점프"],["composure","침착성"],["gkdiving","GK 다이빙"],["gkhandling","GK 핸들링"],["gkkicking","GK 킥"],["gkreflexes","GK 반응속도"],["gkpositioning","GK 위치 선정"]]
+
+def initial_cards(data_dir, limit=60):
+    """Bounded public catalog from the same index and metadata as the browser."""
+    idx = _load(data_dir / "index.json") or {}
+    meta = _load(data_dir / "meta" / "spid.json") or []
+    seasons = {s["seasonId"]: str(s.get("className") or s["seasonId"]).split(" (")[0]
+               for s in (_load(data_dir / "meta" / "seasonid.json") or [])}
+    rows = []
+    for item in meta:
+        cid, name = item.get("id"), item.get("name")
+        if not isinstance(cid, int) or cid <= 0 or not isinstance(name, str) or not name:
+            continue
+        x = idx.get("c", {}).get(str(cid))
+        if not isinstance(x, list) or len(x) < 6 or not isinstance(x[0], int) or x[0] <= 0:
+            continue
+        rows.append(dict(id=cid, name=name, season=seasons.get(cid//1000000, str(cid//1000000)),
+                         ovr=x[0], pos=x[1], pay=x[2], price=x[3], detail=False))
+    rows.sort(key=lambda x: (-x["ovr"], -x["id"]//1000000, x["name"], x["id"]))
+    result = []
+    shards = {}
+    for row in rows[:limit]:
+        cid = row["id"]
+        for kind in ("list", "detail"):
+            key = (kind, cid % 200)
+            if key not in shards:
+                shards[key] = _load(data_dir / kind / f"{key[1]}.json") or {}
+        listing = shards[("list", cid % 200)].get(str(cid)) or {}
+        detail = shards[("detail", cid % 200)].get(str(cid)) or {}
+        stats = detail.get("stats") or {}
+        prices = listing.get("price") or []
+        if (detail.get("spid") == cid and listing.get("spid") == cid
+            and len(prices) >= 13 and any(isinstance(p, int) and p > 0 for p in prices)
+            and all(isinstance(stats.get(k), int) for k, _ in CARD_STAT_LABELS)
+            and listing.get("at") and detail.get("at")):
+            row.update(detail=True, stats=[(label, stats[k]) for k, label in CARD_STAT_LABELS],
+                       prices=[p if isinstance(p, int) and p > 0 else None for p in prices[:13]],
+                       price_at=listing["at"], stat_at=detail["at"], positions=detail.get("pos") or [],
+                       traits=[t[0] for t in detail.get("traits", []) if isinstance(t, list) and t],
+                       foot=detail.get("foot") or {})
+        result.append(row)
+    return result, len(meta), idx.get("updated") or ""
+
+
 def enrich_new_cards(data_dir, market, limit=16):
     """Home "새로 나온 카드" tiles: main position, its OVR, and both-foot ratings from the card detail."""
     if not market or not market.get("newCards"):
@@ -834,6 +879,7 @@ def main(argv=None):
     pool_date = (_load(data_dir / "market" / "pool.json") or {}).get("date") if sim_initial else None
     if sim_initial.get("date") != pool_date:
         sim_initial = {}
+    card_rows, card_total, card_updated = initial_cards(data_dir)
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)
     url = lambda path: site_url + ("/" if path == "/" else path)
@@ -841,6 +887,7 @@ def main(argv=None):
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
         ctx = dict(common, title=title, description=desc, root=root, canonical=url(path),
                    noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
+                   cards_initial=card_rows if path == "/cards" else [], card_total=card_total, card_updated=card_updated,
                    titles=titles, market_detail=market_detail if path == "/market/" else None,
                    sim_initial=sim_initial.get("top" if path == "/sim/return/" else "win") if path in ("/sim/", "/sim/return/") else None,
                    sim_snapshot_date=sim_initial.get("date"),
@@ -854,6 +901,15 @@ def main(argv=None):
 
     for fname, path, view, title, desc in VIEW_PAGES:
         render(fname, MAIN_T, path, title, desc, True, view=view, root="../" if "/" in fname else "")
+    for card in card_rows:
+        if card['detail']:
+            cid = card['id']
+            from html import escape
+            label = escape(card['season'] + ' ' + card['name'])
+            render(f'cards/{cid}/index.html', 'card_detail.html', f'/cards/{cid}/',
+                   f'{label} 능력치·강화별 시세 | 피파고수',
+                   f'{label} OVR {card["ovr"]}, 세부 능력치와 1~13강 수집 시세.', True,
+                   root='/', view='cards', card=card)
     for slug, tab, title, desc in SIM_PAGES:
         render(f"sim/{slug}/index.html", MAIN_T, f"/sim/{slug}/", title + " | 피파고수",
                desc, True, view="sim", sim_tab=tab, sim_title=title, root="/")

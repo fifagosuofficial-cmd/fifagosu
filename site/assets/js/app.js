@@ -1304,7 +1304,8 @@ const norm=t=>String(t).toLowerCase().replace(/[\s·.\-]/g,'');
 function buildCards(arr){CARDS=arr.map(([id,name])=>({id,name,sid:Math.floor(id/1e6),pid:id%1e6,key:norm(name)}))}
 async function initCards(){
   $('cCount').textContent='카드 목록을 불러오는 중이에요…';
-  loadIdx().then(()=>{if(cardsReady){updateMeta();renderCards()}});
+  const initialIndex=loadIdx();
+  initialIndex.then(()=>{if(cardsReady){updateMeta();renderCards()}});
   try{
     if(LIVE){
       await loadSeasons();
@@ -1316,6 +1317,7 @@ async function initCards(){
   const cnt={};CARDS.forEach(c=>cnt[c.sid]=(cnt[c.sid]||0)+1);
   const sids=Object.keys(cnt).map(Number).sort((a,b)=>sname(a).localeCompare(sname(b),'ko'));
   $('cSeason').innerHTML='<option value="">전체 시즌</option>'+sids.map(s=>`<option value="${s}">${esc(sname(s))} (${cnt[s]})</option>`).join('');
+  await initialIndex;
   cardsReady=true;updateMeta();renderCards();
   if(location.pathname.replace(/\/$/,"")==="/cards"){const id=Number(new URLSearchParams(location.search).get("card"));if(Number.isSafeInteger(id)&&id>0&&CARDS.some(c=>c.id===id))openCard(id)}
 }
@@ -1343,10 +1345,12 @@ function searchCards(){
   if(sort==='pasc')return r.sort((a,b)=>(pr(a)||Infinity)-(pr(b)||Infinity));
   return r.sort((a,b)=>(st(b)-st(a))||(ov(b)-ov(a))||(b.sid-a.sid)||a.name.localeCompare(b.name,'ko'));
 }
+const staticCardIds=new Set(JSON.parse(document.getElementById('cStaticIds')?.textContent||'[]'));
 function cardHTML(c){
   const x=ix(c.id);
   const meta=x?`<div class="cm"><b class="${statCls(x[0]||0)}">${x[0]??'-'}</b> ${esc(x[1]||'')} · 급여 ${x[2]??'-'}</div><div class="cp">${x[3]>0?fmtBP(x[3]):'거래 불가'}</div>`:'';
-  return `<button type="button" class="ccard" data-sp="${c.id}">${pimg(c.id)}<div class="nm">${sch(c.sid)}${esc(c.name)}</div>${meta}</button>`;
+  const body=`${pimg(c.id)}<div class="nm">${sch(c.sid)}${esc(c.name)}</div>${meta}`;
+  return staticCardIds.has(c.id)?`<a class="ccard" data-sp="${c.id}" href="/cards/${c.id}/">${body}</a>`:`<button type="button" class="ccard" data-sp="${c.id}">${body}</button>`;
 }
 function renderCards(){
   if(!cardsReady)return;
@@ -1358,7 +1362,7 @@ function renderCards(){
 let cT;$('cq').addEventListener('input',()=>{clearTimeout(cT);cT=setTimeout(()=>{cLimit=60;renderCards();if(cardsReady&&$('cq').value.trim()){window.FGUsage?.('card_search');window.FGMetric?.('card_search',searchCards().length?'ok':'empty',0)}},500)});
 ['cSeason','cSort','cTrade'].forEach(id=>$(id).addEventListener('change',()=>{cLimit=60;renderCards()}));
 $('cMore').addEventListener('click',()=>{cLimit+=60;renderCards()});
-$('cRes').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b)openCard(+b.dataset.sp)});
+$('cRes').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b&&!(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){e.preventDefault();openCard(+b.dataset.sp)}});
 
 /* ---------- 카드 상세 (FC온라인·데이터센터 스타일) ---------- */
 const CDN='https://fco.dn.nexoncdn.co.kr/live/externalAssets/common/';

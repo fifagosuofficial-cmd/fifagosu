@@ -123,6 +123,16 @@ async function matches(url, env, waitUntil) {
  *  /api/prob?sn=123   → {sn,name,period,rows:[{n,amt,p}]}  (p는 % 숫자)
  *  출처: https://iteminfo.nexon.com/probability/fco  — 6시간 캐시로 호출 최소화 */
 const PROB = 'https://iteminfo.nexon.com/probability/fco';
+async function publicFetch(url, options) {
+  for (let attempt=0; attempt<2; attempt++) {
+    try {
+      const response=await fetch(url, {...options, signal:AbortSignal.timeout(6500)});
+      if (response.status<500 || attempt===1) return response;
+    } catch (err) { if (attempt===1) return null; }
+    await new Promise(resolve=>setTimeout(resolve,300));
+  }
+  return null;
+}
 const strip = (h) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 async function prob(url, waitUntil) {
   const sn = url.searchParams.get('sn');
@@ -131,13 +141,13 @@ async function prob(url, waitUntil) {
   const key = new Request('https://fifagosu.cache/prob/' + (sn || 'list'));
   const hit = await cache.match(key);
   if (hit) return hit;
-  const up = await fetch(PROB + (sn ? '?sn=' + sn : ''), { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-prob/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } });
-  if (!up.ok) return json(502, { message: `넥슨 확률 페이지 응답 오류(${up.status})예요.` });
+  const up = await publicFetch(PROB + (sn ? '?sn=' + sn : ''), { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-prob/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } });
+  if (!up || !up.ok) return json(502, { code: 'prob_upstream', message: `넥슨 확률 페이지 응답 오류(${up?.status || 'connection'})예요.` }, {'cache-control':'no-store'});
   const html = await up.text();
   let body;
   if (!sn) {
     const items = []; const seen = new Set();
-    for (const m of html.matchAll(/href="\/probability\/fco\?sn=(\d+)"[^>]*>([\s\S]*?)<\/a>/g)) {
+    for (const m of html.matchAll(/href\s*=\s*["\x27](?:https:\/\/iteminfo\.nexon\.com)?\/probability\/fco\?sn=(\d+)["\x27][^>]*>([\s\S]*?)<\/a>/gi)) {
       if (seen.has(m[1])) continue; seen.add(m[1]);
       items.push({ sn: +m[1], name: strip(m[2]) });
     }
@@ -151,13 +161,15 @@ async function prob(url, waitUntil) {
     for (const tr of tbody.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)) {
       const cells = [...tr[1].matchAll(/<td([^>]*)>([\s\S]*?)<\/td>/g)].map((c) => ({ a: c[1], t: strip(c[2]) }));
       if (cells.length < 2) continue;
-      const pct = parseFloat(cells[cells.length - 1].t.replace('%', ''));
+      const rawPct = cells[cells.length - 1].t.replace(/%\s*$/, '').trim();
+      const pct = Number(rawPct);
+      if (!rawPct || !Number.isFinite(pct) || pct<0 || pct>100) return json(502, {code:'prob_parse',message:'확률표 수치를 확인하지 못했어요.'}, {'cache-control':'no-store'});
       const amt = cells[cells.length - 2].t;
       let names = cells.slice(0, -2);
       if (names.length && /rowspan/.test(names[0].a) && /rating/.test(names[0].a + 'rating')) carry = names[0].t;
       let n = names.map((c) => c.t).filter(Boolean).join(' · ');
       if (carry && !n.startsWith(carry) && names.length === 1 && /TOP|기준가|순위/.test(n)) n = carry + ' · ' + n;
-      rows.push({ n, amt, p: isFinite(pct) ? pct : 0 });
+      rows.push({ n, amt, p: pct });
     }
     if (!rows.length) return json(502, { message: '확률표를 읽지 못했어요.' });
     body = { source: PROB + '?sn=' + sn, sn: +sn, name, period, rows };
@@ -175,7 +187,7 @@ async function shop(waitUntil) {
   if (hit) return hit;
   // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 기타)으로 따로 내려와요. 탭 2(마일리지)는 제외.
   const hdr = { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9', 'x-requested-with': 'XMLHttpRequest' } };
-  const pages = await Promise.all([1, 3].map((t) => fetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=1&strSType=[]`, hdr).then((r) => (r.ok ? r.text() : '')).catch(() => '')));
+  const pages = await Promise.all([1, 3].map((t) => publicFetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=1&strSType=[]`, hdr).then((r) => (r?.ok ? r.text() : '')).catch(() => '')));
   const html = pages.join('\n');
   if (!html) return json(502, { message: '넥슨 웹 상점 응답 오류예요.' });
   const items = []; const seen = new Set();
@@ -204,7 +216,7 @@ async function shopParts(pid, waitUntil) {
   const key = new Request('https://fifagosu.cache/shop/view/' + pid);
   const hit = await cache.match(key);
   if (hit) return hit;
-  const up = await fetch('https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } }).catch(() => null);
+  const up = await publicFetch('https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } }).catch(() => null);
   if (!up || !up.ok) return json(502, { message: '넥슨 웹 상점 응답 오류예요.' });
   const html = await up.text();
   const list = (html.split('<ul class="product">')[1] || '').split('</ul>')[0];

@@ -107,14 +107,6 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Restore verified public probability cache
-        uses: actions/cache@v4
-        with:
-          path: .cache/cash-probability.json
-          key: cash-prob-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            cash-prob-v1-${{ github.ref_name }}-
-
       - name: 배포 폴더 만들기
         if: env.CF_TOKEN != ''
         run: |
@@ -124,10 +116,14 @@ jobs:
               for p in site functions fun crawler/fg_index.py crawler/meta_lab.py crawler/event_calendar.py tools/build_static_site.sh tools/build_sim_initial.cjs tools/build_cash_initial.cjs; do git checkout -q FETCH_HEAD -- "$p" 2>/dev/null || true; done
             fi
           fi
+          git fetch -q --depth=1 origin +refs/heads/data:refs/remotes/origin/data
           if [ "${{ github.event_name }}" != "push" ]; then
-            git fetch -q --depth=1 origin +refs/heads/data:refs/remotes/origin/data
             git checkout -q origin/data -- data/news
           fi
+          # Use the newest verified probability store, independent of how long this run took.
+          rm -rf data/prob
+          git checkout -q origin/data -- data/prob 2>/dev/null || echo "::warning::No verified probability store yet"
+
           # 새 진단 기능에 필요한 정적 데이터는 배포할 때도 생성해요. 외부 API 호출 없음.
           if [ "${{ github.event_name }}" = "push" ]; then
             test -f data/index.json
@@ -146,6 +142,7 @@ jobs:
           cp -r functions dist/
           if [ -d data ]; then
             cp -r data dist/
+            rm -rf dist/data/prob
             rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json
             rm -rf dist/data/weekly
           fi

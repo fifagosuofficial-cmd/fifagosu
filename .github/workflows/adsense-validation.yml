@@ -1,9 +1,12 @@
 name: AdSense public HTML validation and branch preview
 on:
   push:
-    branches: [fix/adsense-p0-validation-20261218]
+    branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218]
 permissions:
-  contents: read
+  contents: write
+concurrency:
+  group: branch-preview-${{ github.ref_name }}
+  cancel-in-progress: false
 jobs:
   data-build:
     env:
@@ -23,6 +26,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Collect missing verified probability data into the data branch (paced, budgeted)
+        if: github.ref == 'refs/heads/fix/cash-probability-resilience-20261218'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          node tools/collect_probability.cjs data/prob/store.json
+          bash tools/save_data_snapshot.sh prob
       - name: Verify shared enhancement calculation and read public cache snapshot
         run: |
           node --test tests/test_sim_initial.cjs
@@ -38,6 +48,7 @@ jobs:
         run: |
           cp -r functions dist/
           cp -r data dist/
+          rm -rf dist/data/prob
           rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json dist/data/market/summary.json
           rm -rf dist/data/weekly
           python - <<'PY'
@@ -50,15 +61,15 @@ jobs:
 
       - name: Deploy only to the AdSense preview branch
         id: preview_build
-        if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
+        if: startsWith(github.ref, 'refs/heads/fix/') && env.CF_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: dist
-          command: pages deploy . --project-name=fifagosu --branch=fix/adsense-p0-validation-20261218
+          command: pages deploy . --project-name=fifagosu --branch=${{ github.ref_name }}
       - name: Verify deployed HTML and report the live API health separately
-        if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
+        if: startsWith(github.ref, 'refs/heads/fix/') && env.CF_TOKEN != ''
         env:
           PREVIEW: ${{ steps.preview_build.outputs.deployment-url }}
         run: |

@@ -1,0 +1,37 @@
+name: Collect verified shop probabilities
+# Keeps data/prob/store.json in the data branch: only validated official responses, at most 40 paced
+# requests per run, missing entries first. 429/403/repeated gateway errors stop the run and the cooldown is
+# saved in the store, so every later run (and the site build) respects it. Never deploys.
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: probability-collection
+  cancel-in-progress: false
+jobs:
+  collect:
+    if: github.event_name == 'workflow_dispatch' || github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read the latest verified store
+        run: |
+          git fetch --depth=1 origin data:refs/remotes/origin/data
+          mkdir -p data
+          git checkout origin/data -- data/prob 2>/dev/null || echo "No store yet"
+      - name: Collect only missing or aging entries
+        run: node tools/collect_probability.cjs data/prob/store.json
+      - name: Save the store to the data branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/save_data_snapshot.sh prob

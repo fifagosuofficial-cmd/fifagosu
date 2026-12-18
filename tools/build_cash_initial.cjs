@@ -41,15 +41,21 @@ async function calculateRows(pool,seasons,shop,list,request,now,date,archived=fa
  // Visitors see a short reason; the technical failure (status, Ray ID, body) stays in the build log only.
  const publicRequest=archived?request:async url=>{try{return await request(url)}catch(e){console.warn('CASH INPUT UNAVAILABLE',e.message);throw Error(url.startsWith('/api/shop')?'넥슨 상점 구성품을 확인하지 못했어요':'넥슨 확률표를 확인하지 못했어요')}};
  const c=vm.createContext({POOL:pool,SEASONS,sname:id=>SEASONS[id]?.[0]||'시즌 '+id,H,LIST:list,SHOP:shop,feeRate:()=>.4,$:id=>nodes[id],request:publicRequest});
- for(const [a,b] of [['const won=','const SUCC='],['const nn=','async function getJSON'],['const fcOf=','let shelfP='],['const POOLC=','function playerFor('],['const amtOf=','function resolve('],['const namedCashKey=','let cashRows=null'],['function cashRender(reference=false){','onFee.push(cashRender)']])vm.runInContext(part(a,b),c);
+ for(const [a,b] of [['const won=','const SUCC='],['const nn=','async function getJSON'],['const fcOf=','let shelfP='],['const POOLC=','function playerFor('],['const amtOf=','function resolve('],['const namedCashKey=','let cashRows=null'],['function cashSpecialText(','onFee.push(cashRender)']])vm.runInContext(part(a,b),c);
  vm.runInContext('const findItem=name=>LIST.find(x=>nn(x.name)===nn(name));const memo=new Map();const cached=u=>{if(!memo.has(u))memo.set(u,request(u));return memo.get(u)};const getItem=async sn=>{const x=await cached("/api/prob?sn="+sn);if(!Array.isArray(x.rows)||!x.rows.length||x.sn!==sn)throw Error("확률표 확인 실패");return x};const getParts=async pid=>{const x=await cached("/api/shop?pid="+pid);if(!Array.isArray(x.parts)||!x.parts.length)throw Error("구성품 확인 실패");return x.parts.map(p=>({...p,it:findItem(p.name)}))};let cashRows=null;',c);
  // Only publish ranked amounts with known rewards. Incomplete valuations explicitly retain the original missing-value labels.
  const rows=[];
  for(const s of shop){rows.push(await c.calculateCashProduct(s))}
  c.rows=rows;c.archived=archived;vm.runInContext('cashRows=rows;cashRender(archived)',c);
  const count=rows.filter(r=>r.ok).length;
+ const isMp=r=>r.unit==='MP';
+ const status=r=>archived?(r.ok?'partial':'unavailable'):r.status;
+ const fc=rows.filter(r=>!isMp(r)),mp=rows.filter(isMp),of=(list,st)=>list.filter(r=>status(r)===st).length;
+ const complete=of(fc,'complete');
+ const coverage=rows.map(r=>({pid:r.s.pid,name:r.s.name,price:r.s.price,unit:r.unit||null,cost:r.cost||0,status:status(r),valueKnown:r.valueKnown,expectedBp:r.valueKnown?r.bp+r.pv*.6:null,bpCards:r.bp,playerValueBeforeFee:r.pv,maxComponentUnknownProbability:Math.min(1,Math.max(0,r.miss)),dataFailureProbability:Math.min(1,Math.max(0,r.fail||0)),special:Object.fromEntries(Object.entries(r.special||{})),excluded:[...r.skip],error:r.err||null}));
+ const failures=rows.filter(r=>(r.fail||0)>1e-9||r.err).length;
  const label=archived?`${date} 판매 당시 확인한 넥슨 확률표 기준 · BP 보상만 계산 · 전체 상품 순위 미집계`:`상점 확인 ${stamp(now)} · ${date} 수집 시세 · ${nodes.cashSrc.textContent} · 계산 가능 ${count}/${shop.length}건`;
- return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,total:shop.length,mode:archived?'reference':'live'};
+ return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,complete,partial:of(fc,'partial'),special:of(fc,'special'),unavailable:of(fc,'unavailable'),fcTotal:fc.length,nonFc:mp.length,nonFcComplete:of(mp,'complete'),nonFcPartial:of(mp,'partial'),nonFcValued:mp.filter(r=>r.valueKnown).length,failures,coverage,total:shop.length,mode:archived?'reference':'live'};
 }
 // Use the same standard HTTP client as the successful public coverage audit.
 // Only the site's own public read-only endpoints are contacted.
@@ -66,30 +72,37 @@ except urllib.error.HTTPError as e:
 with r:
  body=r.read(16*1024*1024+1)
  if len(body)>16*1024*1024: raise ValueError("response too large")
- print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"ray":r.headers.get("CF-Ray",""),"server":r.headers.get("Server",""),"body":body.decode("utf-8","replace")}))
+ print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"ray":r.headers.get("CF-Ray",""),"server":r.headers.get("Server",""),"retryAfter":r.headers.get("Retry-After",""),"body":body.decode("utf-8","replace")}))
 `;
  const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:20000,maxBuffer:24*1024*1024,encoding:'utf8'});
  const result=JSON.parse(stdout);
- return new Response(result.body,{status:result.status,headers:{'content-type':result.type,'cf-ray':result.ray||'','server':result.server||''}});
+ return new Response(result.body,{status:result.status,headers:{'content-type':result.type,'cf-ray':result.ray||'','server':result.server||'','retry-after':result.retryAfter||''}});
 }
-function validResponse(url, body){
- if(!body||typeof body!=='object')return false;
- if(url==='/api/shop')return Array.isArray(body.items)&&body.items.length>0&&body.items.every(x=>Number.isSafeInteger(x.pid)&&x.pid>0&&typeof x.name==='string');
- if(url==='/api/prob')return Array.isArray(body.items)&&body.items.length>0&&body.items.every(x=>Number.isSafeInteger(x.sn)&&x.sn>0&&typeof x.name==='string');
- const id=Number(url.split('=')[1]);
- if(url.startsWith('/api/shop?'))return body.pid===id&&Array.isArray(body.parts)&&body.parts.length>0&&body.parts.every(x=>typeof x.name==='string'&&Number.isSafeInteger(x.count)&&x.count>0);
- return body.sn===id&&Array.isArray(body.rows)&&body.rows.length>0&&body.rows.every(x=>typeof x.n==='string'&&Number.isFinite(x.p)&&x.p>=0&&x.p<=100)&&body.rows.some(x=>x.p>0);
-}
+const probStore=require('./prob_store.cjs');
+const validResponse=probStore.validResponse;
 function freshResponse(url,body,now=Math.floor(Date.now()/1000)){
  return validResponse(url,body)&&Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=now&&now-body.checkedAt<21600;
 }
-function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0 } = {}) {
- const deadline = Date.now() + 240000;
- let budget = 100, oldest = Math.floor(Date.now()/1000);
+function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0, preferFresh = false, refreshAfter = 21600, cacheOnly = false, maxRequests = 100, maxDuration = 240000 } = {}) {
+ const deadline = Date.now() + maxDuration;
+ let budget = maxRequests, oldest = Math.floor(Date.now()/1000), blocked = null, consecutiveGateways = 0;
+ const epoch=()=>Math.floor(Date.now()/1000);
+ const cooldown=()=>Number.isSafeInteger(saved?.__cooldownUntil)&&saved.__cooldownUntil>epoch();
+ const block=(reason,seconds,header='')=>{
+  const parsed=/^\d+$/.test(header)?Number(header):header?Math.ceil((Date.parse(header)-Date.now())/1000):NaN;
+  const delay=Number.isFinite(parsed)&&parsed>=0?Math.max(seconds,parsed):seconds;
+  blocked=reason;
+  if(saved)saved.__cooldownUntil=Math.max(Number(saved.__cooldownUntil)||0,epoch()+delay);
+ };
  const note=body=>{if(Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=oldest)oldest=body.checkedAt;};
  const request = async url => {
   if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
+  const cached=()=>saved&&freshResponse(url,saved[url])?saved[url]:null;
+  const prior=cached();
+  if(prior&&(cacheOnly||(preferFresh&&Math.floor(Date.now()/1000)-prior.checkedAt<refreshAfter))){note(prior);return prior;}
   try {
+  if(cacheOnly)throw Error(url+' verified snapshot missing or expired');
+  if(blocked||cooldown())throw Error(url+' collection paused: '+(blocked||'saved upstream cooldown'));
   for (let attempt = 0; attempt < 2; attempt++) {
    if(pace&&url.includes('?'))await pause(pace);
    const timeLeft = deadline - Date.now();
@@ -107,7 +120,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
     const body=await r.json();
     if(validate&&!validResponse(url,body))throw Error(url+' invalid public response');
     if(saved&&freshResponse(url,body))saved[url]=body;
-    note(body);return body;
+    consecutiveGateways=0;note(body);return body;
    }
    const text = await r.text().catch(() => '');
    let j = {}; try { j = JSON.parse(text) || {}; } catch {}
@@ -115,7 +128,11 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    // Edge-generated errors are not produced by the site's function; keep the evidence (type, server, Ray ID, body) in the build log.
    const edge = 'non-JSON/undetailed response; ' + [r.headers.get('content-type')||'unknown type', r.headers.get('server') && 'server ' + r.headers.get('server'), r.headers.get('cf-ray') && 'ray ' + r.headers.get('cf-ray'), text && 'body ' + JSON.stringify(text.replace(/\s+/g, ' ').slice(0, 200))].filter(Boolean).join('; ');
    const error = Error([url, 'HTTP', r.status, detail||edge].filter(Boolean).join(' '));
-   if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse' || /\(403\)/.test(detail)) throw error;
+   // Respect explicit upstream rate limits/access denials; stop all further collection in this run.
+   if(r.status===429||r.status===403||/\((429|403)\)/.test(detail)){block('upstream access/rate limit',r.status===403||/\(403\)/.test(detail)?21600:3600,r.headers.get('retry-after')||'');console.warn('CASH COLLECTION PAUSED',error.message);throw error;}
+   // Plain edge gateway failures may hide upstream throttling. Stop rather than hammering it.
+   if([502,503,504].includes(r.status)&&!detail){if(++consecutiveGateways>=2){block('repeated gateway failures',3600,r.headers.get('retry-after')||'');console.warn('CASH COLLECTION PAUSED',error.message);throw error;}}
+   if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse') throw error;
    console.warn('CASH INPUT RETRY', error.message);
    await pause(1500);
   }
@@ -126,26 +143,33 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
  };
  return {request, remaining: () => budget, oldest: () => oldest};
 }
+// The build never contacts Nexon. It reads only the verified snapshot that the collector keeps in the data branch.
+function storeRequest(store,now){
+ let oldest=Infinity,expires=Infinity;
+ const request=async url=>{
+  if(!probStore.URL_RE.test(url))throw Error('잘못된 공개 데이터 경로');
+  const body=store.entries[url];
+  if(!probStore.usable(url,body,now))throw Error(url+(body?' verified snapshot expired':' verified snapshot missing'));
+  oldest=Math.min(oldest,body.checkedAt);expires=Math.min(expires,body.checkedAt+probStore.maxAge(url));
+  return body;
+ };
+ return {request,oldest:()=>oldest,expires:()=>expires};
+}
 async function main(){
- const [dir,out,api='https://fifagosu.com']=process.argv.slice(2);if(!dir||!out)throw Error('Usage: node tools/build_cash_initial.cjs data /tmp/sim-initial.json [api-origin]');
- const origin = new URL(api).origin;
- if (origin !== api || !/^https:\/\/(?:fifagosu\.com|[a-z\d-]+\.fifagosu\.pages\.dev)$/.test(origin)) throw Error('지원하지 않는 API 주소');
+ const [dir,out]=process.argv.slice(2);if(!dir||!out)throw Error('Usage: node tools/build_cash_initial.cjs data /tmp/sim-initial.json');
  const pool=JSON.parse(fs.readFileSync(path.join(dir,'market/pool.json'),'utf8')),seasons=JSON.parse(fs.readFileSync(path.join(dir,'meta/seasonid.json'),'utf8'));
- const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
- let saved={};
- try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
- const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:1000});
- const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
- for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
- const [shop,prob]=outcomes.map(r=>r.status==='fulfilled'?r.value.items:[]);
- const now=Math.floor(Date.now()/1000),snap=await generate(pool.items,seasons,shop,prob,request,now,pool.date);
- for(const entry of [snap.pack,snap.cash])if(entry.mode!=='reference'){entry.expires=Math.min(entry.expires,oldest()+21600);entry.label+=' · 원본 확인 '+stamp(oldest());}
- fs.mkdirSync(path.dirname(cachePath),{recursive:true});
- const temp=cachePath+'.tmp';fs.writeFileSync(temp,JSON.stringify(saved));fs.renameSync(temp,cachePath);
+ const store=probStore.load(process.env.FG_PROB_STORE||path.join(dir,'prob/store.json'));
+ const now=Math.floor(Date.now()/1000),{request,oldest,expires}=storeRequest(store,now);
+ const lists=[];for(const url of ['/api/shop','/api/prob']){try{lists.push((await request(url)).items)}catch(e){console.warn('CASH INPUT UNAVAILABLE',url,e.message);lists.push([])}}
+ const quiet=async url=>{try{return await request(url)}catch(e){console.warn('CASH INPUT UNAVAILABLE',e.message);throw e}};
+ const snap=await generate(pool.items,seasons,lists[0],lists[1],quiet,now,pool.date);
+ for(const entry of [snap.pack,snap.cash])if(entry.mode!=='reference'&&Number.isFinite(oldest())){entry.expires=Math.min(entry.expires,expires());entry.label+=' · 원본 확인 '+stamp(oldest());}
  const previous=fs.existsSync(out)?JSON.parse(fs.readFileSync(out,'utf8')):{};
  if(previous.date&&previous.date!==snap.date)throw Error('Mismatched market snapshot');
  fs.writeFileSync(out,JSON.stringify({...snap,...previous,pack:snap.pack,cash:snap.cash}));
- console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'cash mode',snap.cash.mode,'pack mode',snap.pack.mode,'remaining request budget',remaining());
+ const c=snap.cash;
+ console.log('CASH SNAPSHOT',snap.date,'products',c.total,'FC',c.fcTotal,'complete',c.complete,'partial',c.partial,'special',c.special,'unavailable',c.unavailable,'MP',c.nonFc,'MP complete',c.nonFcComplete,'MP partial',c.nonFcPartial,'data failures',c.failures,'cash mode',c.mode,'pack mode',snap.pack.mode,'store entries',Object.keys(store.entries).length);
+ for(const row of c.coverage)console.log('CASH PRODUCT',JSON.stringify(row));
 }
-module.exports={generate,makeRequest,validResponse,freshResponse};
+module.exports={generate,makeRequest,validResponse,freshResponse,buildFetch,storeRequest};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1});

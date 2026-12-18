@@ -11,6 +11,7 @@ globalThis.caches = { default: {
 let upstream = 0;
 globalThis.fetch = async (url) => {
   upstream++;
+  if (String(url).includes('sn=8')) return new Response('', { status: 429, headers: { 'retry-after': '120' } });
   if (String(url).includes('sn=9')) return new Response('<h3 class="name">BP 카드</h3>판매 or 획득 가능 기간 : 상시<table><tbody><tr><td>BP · 10000</td><td>1</td><td>100%</td></tr></tbody></table>', { status: 200 });
   return new Response('', { status: 500 });
 };
@@ -54,5 +55,16 @@ test('upstream failures stay JSON and are not cached', async () => {
   const res = await call('/prob?sn=7');
   assert.equal(res.status, 502);
   assert.equal((await res.json()).code, 'prob_upstream');
+  assert.equal(store.size, 0);
+});
+
+test('Nexon rate limits remain 429 and are not retried or cached as probability data', async () => {
+  store.clear(); upstream = 0;
+  const res = await call('/prob?sn=8');
+  assert.equal(res.status, 429);
+  assert.equal(res.headers.get('retry-after'), '120');
+  assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal((await res.json()).code, 'prob_upstream');
+  assert.equal(upstream, 1);
   assert.equal(store.size, 0);
 });

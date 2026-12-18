@@ -4,9 +4,9 @@ test('real calculation path retains unknown values and refuses fully unvalued pr
  const pool=[[100004000,'선수',120,[1000000,2000000]]],seasons=[{seasonId:100,className:'ICON'}];
  const shop=[{pid:1,name:'BP팩',price:'1,000 FC',img:'https://ssl.nexon.com/a.png'},{pid:2,name:'미확인',price:'1,000 FC',img:'javascript:bad'}];
  const list=[{sn:1,name:'BP팩'},{sn:2,name:'미확인'}];
- const response=async u=>u.endsWith('=1')?{sn:1,name:'BP팩',rows:[{n:'BP · 1000000',amt:'1',p:50},{n:'모르는 보상',amt:'1',p:50}]}:{sn:2,name:'미확인',rows:[{n:'미확인 보상',amt:'1',p:100}]};
+ const response=async u=>u.endsWith('=1')?{sn:1,name:'BP팩',rows:[{n:'BP · 1000000',amt:'1',p:50},{n:'BP 보상 미확인',amt:'1',p:50}]}:{sn:2,name:'미확인',rows:[{n:'미확인 BP 상자',amt:'1',p:100}]};
  const x=await generate(pool,seasons,shop,list,response,1800000000,'2026-12-18');
- assert.equal(x.cash.count,1);assert.equal(x.cash.total,2);assert.match(x.cash.html,/50만/);assert.match(x.cash.html,/부분 추정/);assert.match(x.cash.html,/cash-row partial[^]*?cr-rank">-/);assert.match(x.cash.html,/cash-row off/);assert.doesNotMatch(x.pack.html,/javascript:/);assert.match(x.pack.html,/disabled/);
+ assert.equal(x.cash.count,1);assert.equal(x.cash.total,2);assert.equal(x.cash.complete,0);assert.equal(x.cash.partial,1);assert.equal(x.cash.unavailable,1);assert.deepEqual(x.cash.coverage.map(r=>r.status),['partial','unavailable']);assert.match(x.cash.html,/50만/);assert.match(x.cash.html,/부분 추정/);assert.match(x.cash.html,/cash-row partial[^]*?cr-rank">-/);assert.match(x.cash.html,/cash-row off/);assert.doesNotMatch(x.pack.html,/javascript:/);assert.match(x.pack.html,/disabled/);
 });
 
 test('build retries gateway failures and preserves the upstream error when they persist', async () => {
@@ -67,7 +67,7 @@ test('only validated official responses within six hours are eligible for build 
  assert.deepEqual(await request(url),body);
  assert.equal(oldest(),body.checkedAt);
  saved[url]={...body,checkedAt:now-21600};
- await assert.rejects(request(url),/HTTP 502/);
+ await assert.rejects(request(url),/collection paused/);
 });
 test('successful responses are validated before saving; upstream 403 does not cause repeated requests',async()=>{
  const now=Math.floor(Date.now()/1000),url='/api/prob?sn=9',saved={};
@@ -100,4 +100,59 @@ test('failed live inputs show a short public reason, not request internals', asy
   assert.doesNotMatch(x.cash.html,/HTTP|api\/prob|ray|non-JSON/);
   assert.ok(logged.some(l=>/CASH INPUT UNAVAILABLE \/api\/prob\?sn=2 HTTP 502/.test(l)));
  }finally{console.warn=warn}
+});
+
+
+test('fresh cache first and offline build never call upstream',async()=>{
+ const now=Math.floor(Date.now()/1000),body={sn:9,checkedAt:now,rows:[{n:'BP',p:100}]},saved={'/api/prob?sn=9':body};
+ for(const opts of [{preferFresh:true},{cacheOnly:true}]){
+  const {request}=makeRequest('https://fifagosu.com',{...opts,saved,validate:true,fetcher:async()=>assert.fail('fresh cache must not make a network request')});
+  assert.deepEqual(await request('/api/prob?sn=9'),body);
+ }
+ const {request}=makeRequest('https://fifagosu.com',{cacheOnly:true,saved,fetcher:async()=>assert.fail('offline build must not call upstream')});
+ await assert.rejects(request('/api/prob?sn=10'),/snapshot missing or expired/);
+});
+test('explicit 429 stops the collection but validated cached data remains usable',async()=>{
+ const calls=[],now=Math.floor(Date.now()/1000),body={sn:10,checkedAt:now,rows:[{n:'BP',p:100}]};
+ const {request}=makeRequest('https://fifagosu.com',{saved:{'/api/prob?sn=10':body},preferFresh:true,pause:async()=>{},fetcher:async u=>{calls.push(u);return Response.json({code:'prob_upstream',message:'넥슨 확률 페이지 응답 오류(429)예요.'},{status:502})}});
+ await assert.rejects(request('/api/prob?sn=9'),/429/);
+ await assert.rejects(request('/api/prob?sn=11'),/collection paused/);
+ assert.deepEqual(await request('/api/prob?sn=10'),body);
+ assert.equal(calls.length,1);
+});
+test('repeated plain gateway errors stop new requests instead of alternating hostnames',async()=>{
+ let calls=0;
+ const {request}=makeRequest('https://fifagosu.com',{pause:async()=>{},fetcher:async()=>{calls++;return new Response('error code: 502',{status:502,headers:{server:'cloudflare','content-type':'text/plain'}})}});
+ await assert.rejects(request('/api/prob?sn=9'),/HTTP 502/);
+ await assert.rejects(request('/api/prob?sn=10'),/collection paused/);
+ assert.equal(calls,2);
+});
+test('refreshing a still valid cached response preserves it when collection is limited',async()=>{
+ const now=Math.floor(Date.now()/1000),body={sn:9,checkedAt:now-15000,rows:[{n:'BP',p:100}]};
+ let calls=0;
+ const {request}=makeRequest('https://fifagosu.com',{saved:{'/api/prob?sn=9':body},preferFresh:true,refreshAfter:14400,pause:async()=>{},fetcher:async()=>{calls++;return new Response('',{status:429})}});
+ assert.deepEqual(await request('/api/prob?sn=9'),body);assert.equal(calls,1);
+});
+
+test('Retry-After persists across independent collection runs without blocking fresh verified inputs',async()=>{
+ const now=Math.floor(Date.now()/1000),body={sn:10,checkedAt:now,rows:[{n:'BP',p:100}]},saved={'/api/prob?sn=10':body};
+ let calls=0;
+ const opts={saved,preferFresh:true,pause:async()=>{},fetcher:async()=>{calls++;return new Response('',{status:429,headers:{'retry-after':'7200'}})}};
+ await assert.rejects(makeRequest('https://fifagosu.com',opts).request('/api/prob?sn=9'),/429/);
+ assert.ok(saved.__cooldownUntil>=now+7200);
+ const resumed=makeRequest('https://fifagosu.com',opts);
+ await assert.rejects(resumed.request('/api/prob?sn=11'),/saved upstream cooldown/);
+ assert.deepEqual(await resumed.request('/api/prob?sn=10'),body);
+ assert.equal(calls,1);
+});
+
+test('official fixed BP cards need no random table; MP never enters FC ranking',async()=>{
+ const pool=[[100004000,'선수',120,[1000000,2000000]]],shop=[{pid:48227,name:'BP 카드 1만',price:'100 FC'},{pid:31690,name:'[마일리지] BP 카드 500만',price:'10,000 MP'},{pid:31691,name:'[마일리지] BP 카드 1만 X 10',price:'1,000 MP'},{pid:4,name:'행운의 BP 카드 (1만~2만)',price:'100 FC'}],list=[{sn:1,name:shop[0].name},{sn:2,name:shop[1].name},{sn:4,name:shop[3].name}];
+ const calls=[];
+ const x=await generate(pool,[],shop,list,async u=>{calls.push(u);if(u==='/api/shop?pid=31691')return {parts:[{name:'[마일리지] BP 카드 1만',count:10}]};throw Error('official probability unavailable')},1800000000,'2026-12-18');
+ assert.equal(x.cash.count,3);assert.equal(x.cash.complete,1);assert.equal(x.cash.nonFc,2);assert.equal(x.cash.nonFcComplete,2);assert.equal(x.cash.nonFcValued,2);assert.equal(x.cash.unavailable,1);
+ assert.deepEqual(x.cash.coverage.map(r=>[r.unit,r.status,r.expectedBp]),[['FC','complete',10000],['MP','complete',5000000],['MP','complete',100000],['FC','unavailable',null]]);
+ assert.match(x.cash.html,/마일리지\(MP\) 상품[^]*1,000 MP당/);assert.doesNotMatch(x.cash.html.split('마일리지(MP) 상품')[0],/MP당/);
+ assert.deepEqual(calls,['/api/shop?pid=31691','/api/prob?sn=4']);
+ assert.match(x.cash.html,/500만/);
 });

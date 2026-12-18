@@ -5,6 +5,7 @@
   <article class="post-art">
     <h1 class="post-h1">{{ card.season|e }} {{ card.name|e }}</h1>
     <p>OVR {{ card.ovr }} · 급여 {{ card.pay }} · {{ card.pos|e }}</p>
+    {% if card.foot.get("l") is not none and card.foot.get("r") is not none %}<p>주발 {{ (card.foot.get("main") or "미확인") | e }} · 왼발 {{ card.foot["l"] | e }} · 오른발 {{ card.foot["r"] | e }}</p>{% endif %}
     <p><a class="go" href="/cards?card={{ card.id }}">강화·팀컬러 설정 및 선수 상세 팝업 열기</a></p>
     <h2 class="post-sub">기본 능력치</h2>
     <p>넥슨 데이터센터 수집 기준 <time>{{ card.stat_at|e }}</time> · 강화 및 적응도 보너스 미적용 수집값</p>

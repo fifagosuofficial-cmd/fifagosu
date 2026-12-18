@@ -50,14 +50,18 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash tools/save_data_snapshot.sh news
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
       - name: Build site
         run: |
           git fetch -q --depth=1 origin main
-          git checkout -q FETCH_HEAD -- site functions fun crawler
+          git checkout -q FETCH_HEAD -- site functions fun crawler tools/build_static_site.sh tools/build_sim_initial.cjs tools/build_cash_initial.cjs
           git fetch -q --depth=1 origin +refs/heads/data:refs/remotes/origin/data
           git checkout -q origin/data -- data
           pip install -q -r site/requirements.txt
-          python site/build.py --data data --out dist
+          bash tools/build_static_site.sh
           cp -r functions dist/
           cp -r data dist/
           rm -f dist/data/weekly-samples.json dist/data/meta-lab-samples.json

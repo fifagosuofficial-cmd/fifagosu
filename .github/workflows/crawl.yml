@@ -102,13 +102,18 @@ jobs:
           fi
           bash tools/save_data_snapshot.sh bootstrap
 
+      - uses: actions/setup-node@v4
+        if: env.CF_TOKEN != ''
+        with:
+          node-version: "22"
+
       - name: 배포 폴더 만들기
         if: env.CF_TOKEN != ''
         run: |
           # 긴 수집 중에 사이트 코드가 바뀌었을 수 있으니, 수집 실행은 최신 사이트 코드로 빌드해요.
           if [ "${{ github.event_name }}" != "push" ]; then
             if git fetch -q --depth=1 origin "${{ github.ref_name }}"; then
-              for p in site functions fun crawler/fg_index.py crawler/meta_lab.py crawler/event_calendar.py; do git checkout -q FETCH_HEAD -- "$p" 2>/dev/null || true; done
+              for p in site functions fun crawler/fg_index.py crawler/meta_lab.py crawler/event_calendar.py tools/build_static_site.sh tools/build_sim_initial.cjs tools/build_cash_initial.cjs; do git checkout -q FETCH_HEAD -- "$p" 2>/dev/null || true; done
             fi
           fi
           if [ "${{ github.event_name }}" != "push" ]; then
@@ -124,7 +129,7 @@ jobs:
           mkdir -p dist
           if [ -f site/build.py ]; then
             pip install -q -r site/requirements.txt
-            python site/build.py --data data --out dist      # 사이트 HTML·CSS·JS·필수 페이지·robots·sitemap·404·fun
+            bash tools/build_static_site.sh
           else
             cp index.html dist/
             cp -r fun dist/

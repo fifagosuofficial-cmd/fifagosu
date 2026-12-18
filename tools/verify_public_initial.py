@@ -89,3 +89,57 @@ if len(sys.argv) > 2:
         assert not doc("sim/cash/index.html").select("#cashOut .cash-row")
         assert not doc("sim/pack/index.html").select("#smPShelf .sim-pack")
         print("CASH/PACK UNAVAILABLE: upstream public data failed; no invented rows")
+
+
+if len(sys.argv) > 3:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "site"))
+    from build import CARD_STAT_LABELS
+
+    data = Path(sys.argv[3])
+    def read(relative):
+        return json.loads((data / relative).read_text(encoding="utf-8"))
+
+    index = read("index.json")["c"]
+    names = {int(row["id"]): row["name"] for row in read("meta/spid.json")}
+    seasons = {row["seasonId"]: row.get("className", "").split(" (")[0]
+               for row in read("meta/seasonid.json")}
+    from xml.etree import ElementTree
+    links = {node.text for node in ElementTree.parse(root / "sitemap.xml").findall(".//{*}loc")}
+    cards = doc("cards.html").select("#cRes [data-sp]")
+    assert 0 < len(cards) <= 60
+    details = 0
+    for card in cards:
+        cid = int(card["data-sp"])
+        text = card.get_text(" ", strip=True)
+        assert names[cid] in text and str(index[str(cid)][0]) in text
+        if card.name != "a":
+            continue
+        path = f"cards/{cid}/"
+        assert card["href"] == "/" + path
+        detail = doc(path + "index.html")
+        expected_url = "https://fifagosu.com/" + path
+        assert detail.select_one("link[rel=canonical]")["href"] == expected_url
+        assert expected_url in links
+        assert names[cid] in detail.h1.get_text() and seasons[cid//1_000_000] in detail.h1.get_text()
+        stats = read(f"detail/{cid % 200}.json")[str(cid)]
+        market_row = read(f"list/{cid % 200}.json")[str(cid)]
+        tables = detail.select(".post-art table")
+        assert [
+            (row.th.get_text(strip=True), int(row.td.get_text(strip=True)))
+            for row in tables[0].select("tbody tr")
+        ] == [(label, stats["stats"][key]) for key, label in CARD_STAT_LABELS]
+        assert [
+            None if row.td.get_text(strip=True) == "미확인" else int(row.td.get_text(strip=True).replace(",", ""))
+            for row in tables[1].select("tbody tr")
+        ] == [p if isinstance(p, int) and p > 0 else None for p in market_row["price"][:13]]
+        assert [node.get_text(strip=True) for node in detail.select(".post-art time")] == [stats["at"], market_row["at"]]
+        details += 1
+    assert details
+    home = doc("index.html")
+    market_rows = {key:len(home.select(f'#v-home [data-market-list="{key}"] tr[data-card]')) for key in ("up","down")}
+    assert market_rows == {"up":10,"down":10}, market_rows
+    assert home.select_one("#v-home [data-fg-index]")
+    assert home.select("#v-home .home-notices li a")
+    assert home.select('#v-home a[href$="market/"]')
+    print("HOME", market_rows, "new cards", len(home.select("#homeNewCards [data-card]")))
+    print("CARDS", len(cards), "initial cards;", details, "detail pages matched to their source shards")

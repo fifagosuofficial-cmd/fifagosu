@@ -22,9 +22,13 @@ for attempt in 1 2 3; do
   if [[ "$kind" == "prob" ]]; then
     # Probability collector: replace only data/prob on top of the latest snapshot.
     if [[ -n "$previous" ]]; then git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x; fi
-    rm -rf data/prob
+    # Merge entry by entry so a concurrent collector's newer entries are never lost.
     mkdir -p data/prob
-    cp -r "$source_dir/prob/." data/prob/
+    if [[ -f data/prob/store.json ]]; then
+      node "$GITHUB_WORKSPACE/tools/prob_store.cjs" combine data/prob/store.json "$source_dir/prob/store.json" data/prob/store.json
+    else
+      cp "$source_dir/prob/store.json" data/prob/store.json
+    fi
   elif [[ "$kind" == "news" && -n "$previous" ]]; then
     git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x
     mkdir -p data/news data/diag

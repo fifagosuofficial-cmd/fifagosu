@@ -59,7 +59,9 @@ function plan(entries) {
   const shop = entries['/api/shop'], list = entries['/api/prob'];
   const need = new Set(), missing = new Set();
   if (!shop || !list) return { need, missing, lists: false };
-  const byName = new Map(list.items.map(x => [nn(x.name), x.sn]));
+  // Same rule as the site (LIST.find): the first listed item wins when names repeat (the official list is newest first).
+  const byName = new Map();
+  for (const x of list.items) if (!byName.has(nn(x.name))) byName.set(nn(x.name), x.sn);
   const visit = (sn, seen) => {
     const url = '/api/prob?sn=' + sn;
     need.add(url);
@@ -93,4 +95,16 @@ function prune(store, now) {
   return removed;
 }
 
-module.exports = { HOUR, LIST_URLS, URL_RE, isList, maxAge, refreshAfter, validResponse, usable, load, save, merge, plan, prune, nn, checked };
+// Combine two stores entry by entry, keeping the newer verified response and the later cooldown.
+function combine(base, incoming) {
+  const out = { version: 1, entries: { ...base.entries }, cooldownUntil: Math.max(base.cooldownUntil || 0, incoming.cooldownUntil || 0), runs: [...(base.runs || []), ...(incoming.runs || [])].sort((a, b) => (a.at || 0) - (b.at || 0)).filter((r, i, all) => i === 0 || JSON.stringify(r) !== JSON.stringify(all[i - 1])).slice(-48) };
+  for (const [url, body] of Object.entries(incoming.entries)) merge(out, url, body);
+  return out;
+}
+
+module.exports = { combine, HOUR, LIST_URLS, URL_RE, isList, maxAge, refreshAfter, validResponse, usable, load, save, merge, plan, prune, nn, checked };
+
+if (require.main === module && process.argv[2] === 'combine') {
+  const [, , , baseFile, incomingFile, outFile] = process.argv;
+  save(outFile, combine(load(baseFile), load(incomingFile)));
+}

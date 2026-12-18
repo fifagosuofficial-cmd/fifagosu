@@ -1,0 +1,41 @@
+{# Default visible mode uses the same data and classes as meta-lab.js. JS replaces these nodes on interaction. #}
+{% macro fmt(n) %}{{ "{:,}".format(n) }}{% endmacro %}
+{% macro rate(n, total) %}{{ "%.1f"|format(100*n/total) }}%{% endmacro %}
+{% macro meter(n, total, label) %}<meter class="lab-meter" max="100" value="{{ 100*n/total }}" aria-label="{{ label|e }} {{ rate(n,total) }}"></meter>{% endmacro %}
+{% macro ranked(n, label) %}<span class="lab-ranked-name"><span class="lab-rank">{{ "%02d"|format(n) }}</span><span>{{ label|e }}</span></span>{% endmacro %}
+{% macro facts(x) %}
+{% for label,value in x.facts %}<div class="lab-fact"{% if loop.first %} title="{{ x.period }}"{% endif %}><span>{{ label }}</span><strong>{{ value }}</strong></div>{% endfor %}
+{% endmacro %}
+{% macro attack(x) %}
+<article class="research-panel finish-panel">
+  <h3 class="lab-panel-heading">실전 슛 데이터</h3>
+  {% if x.finish.patchAt %}<p class="research-muted finish-note">게임 플레이 패치 {{ x.patch_time }} · <a href="{{ x.finish.patchUrl|e }}" target="_blank" rel="noopener noreferrer">넥슨 공지 ↗</a></p>{% endif %}
+  <p class="finish-scope">{{ '패치 전 참고 · ' if x.historical else ('패치 후 · ' if x.finish.patchAt else '최근 7일 · ') }}{{ fmt(x.matches) }}경기 슛 상세 표본</p>
+  {% if x.historical or not x.rows %}<p class="research-muted finish-note">{{ '패치 후 확보 ' if x.finish.patchAt else '최근 7일 확보 ' }}{{ fmt(x.finish.matches) }}경기 · 비교 기준 {{ x.minimum }}경기 및 유형별 {{ x.threshold }}슛</p>{% endif %}
+  {% if x.rows %}
+    {% set top=x.rows[0] %}
+    <div class="finish-leaders">
+      <div class="lab-fact lab-leader"><span>최고 득점률</span><strong>{{ rate(top.goals,top.shots) }}</strong><span class="lab-leader-name">{{ top.label|e }}</span></div>
+      <div class="lab-fact lab-leader"><span>최다 득점</span><strong>{{ fmt(x.most_goals.goals) }}골</strong><span class="lab-leader-name">{{ x.most_goals.label|e }}</span></div>
+    </div>
+    <table class="finish-table"><caption>득점률 순 · 슛 {{ x.threshold }}회 이상</caption><thead><tr>{% for label in ['공격 패턴','득점률','슛','골'] %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in x.rows %}<tr{% if loop.first %} class="lab-table-first"{% endif %}><th scope="row">{{ ranked(loop.index,row.label) }}</th><td><strong>{{ rate(row.goals,row.shots) }}</strong>{{ meter(row.goals,row.shots,row.label) }}</td><td>{{ fmt(row.shots) }}</td><td>{{ fmt(row.goals) }}</td></tr>{% endfor %}</tbody></table>
+  {% else %}<p class="lab-empty">충분한 슛 표본이 확보되면 공격 패턴별 순위가 표시됩니다.</p>{% endif %}
+</article>
+{% set now=x.official.get('current') %}
+{% if now %}
+<article class="research-panel official-attack"><div class="lab-section-head"><h3>넥슨 공식 슛 효율</h3><a href="https://fconline.nexon.com/datacenter/dailyrecord" target="_blank" rel="noopener noreferrer">넥슨 데일리차트 ↗</a></div>
+<p class="research-muted">상위 1만 명 · 집계 기록 {{ fmt(now.records) }}건 · {{ now.start }} ~ {{ now.end }} KST</p>
+{% if x.official.get('phase') %}<p class="research-muted finish-note">{{ '패치 후 공식 기록 · 패치 당일 제외' if x.official.phase=='after' else '패치 전 공식 기록' }}</p>{% endif %}
+<div class="official-attack-grid">{% for key,label in [('inside','박스 안'),('outside','중거리'),('heading','헤더')] %}{% set n=now.rates.get(key) %}{% set prior=x.official.get('prior') %}
+<div class="official-stat"><span>{{ label }}</span><strong>{{ '—' if n is none else ('%.1f'|format(n))~'%' }}</strong>{% if n is not none and prior and prior.rates.get(key) is not none and now.days==7 and prior.days==7 %}{% set change=(n-prior.rates[key])|round(1) %}<small class="lab-delta-{{ 'up' if change>0 else ('down' if change<0 else 'flat') }}">전주 {{ '+' if change>0 else '' }}{{ '%.1f'|format(change) }}%p</small>{% endif %}</div>{% endfor %}</div></article>
+{% endif %}
+<p class="research-muted finish-note">크로스 직후 슛·골은 패스 유형 미제공으로 집계할 수 없습니다.</p>
+{% endmacro %}
+{% macro traits(x) %}{% if x.traits %}<ol class="lab-bars trait-bars">{% for row in x.traits %}<li{% if loop.first %} class="lab-rank-first"{% endif %}><div class="lab-bar-heading">{{ ranked(loop.index,row.label) }}<strong>{{ fmt(row.count) }}회</strong></div><meter class="lab-meter" max="{{ x.traits[0].count }}" value="{{ row.count }}" aria-label="{{ row.label|e }} {{ fmt(row.count) }}회"></meter></li>{% endfor %}</ol>{% else %}<p class="lab-empty">이 포지션에 확인된 신규 특성 표본이 없습니다.</p>{% endif %}{% endmacro %}
+{% macro goals(x) %}
+{% for title,subtitle,rows,empty in [('득점 위치','페널티 박스 안·밖 · 기록 확인 '~fmt(x.current.goalTeams)~'팀',x.current.goals,'집계 가능한 득점이 없습니다.'),('득점 유형','슛 상세에 기록된 득점 · 승부차기 제외',x.current.goalTypes,'확인 가능한 슛 상세가 없습니다.')] %}
+<section class="research-panel lab-panel"><h2>{{ title }}</h2><p class="research-muted">{{ subtitle }}</p>
+{% if x.current.matches<x.minimum %}<p class="lab-empty">표본 부족 · 완료 경기 {{ x.minimum }}건부터 표시합니다.</p>{% elif not rows %}<p class="lab-empty">{{ empty }}</p>{% else %}<ol class="lab-bars">{% for row in rows %}<li{% if loop.first %} class="lab-rank-first"{% endif %}><div class="lab-bar-heading">{{ ranked(loop.index,row.label) }}<strong>{{ rate(row.value,row.total) }}</strong></div>{{ meter(row.value,row.total,row.label) }}<small>{{ fmt(row.value) }} / {{ fmt(row.total) }}</small></li>{% endfor %}</ol>{% endif %}
+</section>{% endfor %}
+{% endmacro %}

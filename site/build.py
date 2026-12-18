@@ -503,6 +503,40 @@ def initial_market_detail(payload):
             "up": rows(1), "down": rows(-1)}
 
 
+def initial_lab(data):
+    """Initial official-match / ST / goals view; same thresholds as meta-lab.js."""
+    mode = data["modes"]["50"]
+    current, finish = mode["current"], mode["finish"]
+    minimum, threshold = data["minimum"], data["finishMinimum"]
+    latest = [row for row in finish["rows"] if row["shots"] >= threshold] if finish["matches"] >= minimum else []
+    before = [row for row in finish["before"] if row["shots"] >= threshold] if finish["beforeMatches"] >= minimum else []
+    historical = not latest and bool(before)
+    rows = before if historical else latest
+    by_rate = sorted(rows, key=lambda row: (-row["goals"]/row["shots"], -row["shots"]))
+    most_goals = max(rows, key=lambda row: (row["goals"], row["shots"]), default=None)
+    window = current["start"][5:].replace("-", ".") + " ~ " + current["end"][5:].replace("-", ".") if current["start"][:4] == current["end"][:4] else current["start"] + " ~ " + current["end"]
+
+    def stamp(value):
+        if not value:
+            return "수집 기록 없음"
+        date = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if date.tzinfo is None:
+            date = date.replace(tzinfo=KST)
+        return date.astimezone(KST).strftime("%Y-%m-%d %H:%M KST")
+
+    official = (mode.get("official") or {})
+    official_now = official.get("current")
+    facts = [("상세 분석 기간 · KST", window), ("피파고수 표본", f'{current["matches"]:,}경기'),
+             ("넥슨 데일리차트", f'{official_now["records"]:,}건' if official_now else "집계 없음"),
+             ("최근 경기 수집", stamp(mode.get("updated")))]
+    traits = data["traits"].get("ST", {})
+    return {"facts": facts, "period": current["start"] + " ~ " + current["end"],
+            "current": current, "finish": finish, "minimum": minimum, "threshold": threshold,
+            "historical": historical, "matches": finish["beforeMatches"] if historical else finish["matches"],
+            "rows": by_rate, "most_goals": most_goals, "patch_time": stamp(finish["patchAt"]),
+            "official": official, "traits": traits.get("rows", []), "trait_time": stamp(traits["updated"]) if traits.get("updated") else ""}
+
+
 def squad_catalog(data_dir, out):
     """Build compact, position-specific recommendation catalogs from real snapshots.
     No external calls. Club career is a candidate eligibility, not verified activation.
@@ -790,6 +824,7 @@ def main(argv=None):
             extra["calendar_data"] = calendar
         elif path == "/meta-lab/":
             extra["lab_data"] = build_lab_payload(data_dir, dt.date.fromisoformat(today))
+            extra["lab_initial"] = initial_lab(extra["lab_data"])
         render(fname, tpl, path, title, desc, in_map, root="/" if fname == "404.html" else ("../" if "/" in fname else ""),
                active=fname.split("/")[0] if fname.startswith(("news/", "press/", "patch/", "events/", "meta-lab/")) else "",
                view=fname.split("/")[0] if fname in ("squad/index.html","board/index.html","mypage/index.html","admin/index.html") else "",

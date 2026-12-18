@@ -190,3 +190,35 @@ def test_meta_lab_readability_structure():
     assert 'data-theme="dark"' in css and "@media(max-width:540px)" in css
     assert "lab-ranked-name" in script and "lab-legend-before" in script
     assert "lab-empty" in script and "finishMinimum" in script
+
+
+def test_initial_lab_matches_thresholds_and_renders_public_data(tmp_path):
+    import importlib.util
+    from jinja2 import Environment, FileSystemLoader, StrictUndefined
+    from bs4 import BeautifulSoup
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("site_build_lab_initial", root / "site/build.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    payload = build_payload(tmp_path, dt.date(2026, 12, 18))
+    initial = build.initial_lab(payload)
+    assert not initial["rows"]
+    mode = payload["modes"]["50"]
+    mode["current"].update(matches=payload["minimum"], goals=[{"label":"박스 안","value":3,"total":4}])
+    mode["finish"].update(matches=payload["minimum"], rows=[
+        {"label":"감아차기","shots":1000,"goals":587},
+        {"label":"헤더","shots":1000,"goals":250},
+        {"label":"표본 미달","shots":1,"goals":1},
+    ])
+    initial = build.initial_lab(payload)
+    assert initial["rows"][0]["label"] == "감아차기"
+    assert len(initial["rows"]) == 2
+    env = Environment(loader=FileSystemLoader(root / "site/templates"), undefined=StrictUndefined, autoescape=True)
+    module = env.get_template("_lab_initial.html").module
+    html = str(module.attack(initial)) + str(module.goals(initial))
+    doc = BeautifulSoup(html, "html.parser")
+    assert doc.select_one(".finish-table tbody tr").get_text(" ",strip=True).find("58.7%") >= 0
+    assert "표본 미달" not in html and "75.0%" in html
+    mode["finish"].update(matches=0,beforeMatches=payload["minimum"],before=[{"label":"패치 전","shots":1000,"goals":500}])
+    initial = build.initial_lab(payload)
+    assert initial["historical"] and initial["rows"][0]["label"] == "패치 전"

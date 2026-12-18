@@ -1,5 +1,6 @@
 
 {% extends "base.html" %}
+{% import "_lab_initial.html" as L with context %}
 {% block head %}
 <link rel="stylesheet" href="/assets/css/research.css?v={{ ver }}">
 <link rel="stylesheet" href="/assets/css/meta-lab.css?v={{ ver }}">
@@ -19,7 +20,7 @@
     </div>
     </div>
   </header>
-  <div class="lab-facts" id="lab-facts" aria-live="polite"></div>
+  <div class="lab-facts" id="lab-facts" aria-live="polite">{{ L.facts(lab_initial) }}</div>
   <nav class="lab-jump" aria-label="메타 연구소 바로가기">
     <a href="#attack-title">슛 효율</a>
     <a href="#traits-title">신규 특성</a>
@@ -28,7 +29,7 @@
 
   <section class="lab-section" aria-labelledby="attack-title">
     <div class="lab-section-head"><div class="lab-section-title"><span class="lab-section-index">01 / ATTACK</span><h2 id="attack-title">공격 패턴별 슛 효율</h2></div><span class="lab-section-hint">득점률 = 골 ÷ 슛</span></div>
-    <div id="attack-trends"></div>
+    <div id="attack-trends">{{ L.attack(lab_initial) }}</div>
   </section>
 
   <section class="lab-section" aria-labelledby="traits-title">
@@ -40,9 +41,9 @@
           <option>CDM</option><option>LM</option><option>RM</option><option>LB</option><option>CB</option><option>RB</option><option>GK</option>
         </select></label>
       </div>
-      <div id="trait-chart" aria-live="polite"></div>
+      <div id="trait-chart" aria-live="polite">{{ L.traits(lab_initial) }}</div>
       <p class="research-muted" id="trait-method">넥슨 금빛 획득 특성 순위 · 포지션 기준</p>
-      <p class="research-muted" id="trait-source">1대1 공식경기 · 슈퍼챔피언스~월드클래스3</p>
+      <p class="research-muted" id="trait-source">1대1 공식경기 · 슈퍼챔피언스~월드클래스3{% if lab_initial.trait_time %} · {{ lab_initial.trait_time }}{% endif %}</p>
     </div>
   </section>
 
@@ -55,7 +56,7 @@
         <button type="button" data-detail="changes" aria-pressed="false">주간·패치</button>
       </div>
     </div>
-    <div class="lab-grid" id="lab-charts"></div>
+    <div class="lab-grid" id="lab-charts">{{ L.goals(lab_initial) }}</div>
   </section>
   <details class="research-notes">
     <summary>데이터 출처</summary>

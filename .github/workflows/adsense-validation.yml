@@ -25,6 +25,8 @@ jobs:
         run: |
           node --test tests/test_sim_initial.cjs
           node tools/build_sim_initial.cjs data "$RUNNER_TEMP/sim-initial.json"
+          node --test tests/test_cash_initial.cjs
+          node tools/build_cash_initial.cjs data "$RUNNER_TEMP/sim-initial.json"
       - name: Build without deploying
         run: |
           pip install -q -r crawler/requirements.txt -r site/requirements.txt

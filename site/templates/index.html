@@ -313,10 +313,10 @@
 
   <!-- ===== 팩 오픈 ===== -->
   <section class="sim-panel" id="simPack"{% if sim_panel!='pack' %} hidden{% endif %}>
-    <div class="sim-shelf-h"><h2>지금 웹 상점에서 파는 팩</h2><small id="smPSrc">불러오는 중…</small></div>
-    <div class="sim-shelf" id="smPShelf"></div>
+    <div class="sim-shelf-h"><h2>지금 웹 상점에서 파는 팩</h2><small id="smPSrc">{% if pack_initial %}{{ pack_initial.label|e }}{% else %}불러오는 중…{% endif %}</small></div>
+    <div class="sim-shelf" id="smPShelf">{% if pack_initial %}{{ pack_initial.html|safe }}{% endif %}</div>
     <div class="sim-shelf-h"><h2>크리스탈 상점 상자</h2><small>크리스탈로 바꾸는 상자</small></div>
-    <div class="sim-shelf sim-shelf-sm" id="smPShelf2"></div>
+    <div class="sim-shelf sim-shelf-sm" id="smPShelf2">{% if pack_initial %}{{ pack_initial.boxes|safe }}{% endif %}</div>
     <div class="sim-open" id="smPOpen" hidden>
       <div class="sim-box sim-stage2">
         <div class="sim-pack-top"><img id="smPImg" alt=""><div><h2 id="smPName"></h2><p class="sim-note" id="smPMeta"></p></div></div>
@@ -346,8 +346,8 @@
 
   <!-- ===== 현질 효율 ===== -->
   <section class="sim-panel" id="simCash"{% if sim_panel!='cash' %} hidden{% endif %}>
-    <div class="sim-shelf-h"><h2>1,000 FC당 기대 BP</h2><small id="cashSrc">계산 준비 중…</small></div>
-    <div class="cash-list" id="cashOut"></div>
+    <div class="sim-shelf-h"><h2>1,000 FC당 기대 BP</h2><small id="cashSrc">{% if cash_initial %}{{ cash_initial.label|e }}{% else %}계산 준비 중…{% endif %}</small></div>
+    <div class="cash-list" id="cashOut"{% if cash_initial %} data-initial-label="{{ cash_initial.label|e }}" data-initial-expires="{{ cash_initial.expires }}"{% endif %}>{% if cash_initial %}{{ cash_initial.html|safe }}{% endif %}</div>
     <aside class="slot" data-ad-slot="sim-cash-1" aria-label="광고"></aside>
   </section>
 

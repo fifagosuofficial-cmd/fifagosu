@@ -843,7 +843,9 @@ def main(argv=None):
                    noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
                    titles=titles, market_detail=market_detail if path == "/market/" else None,
                    sim_initial=sim_initial.get("top" if path == "/sim/return/" else "win") if path in ("/sim/", "/sim/return/") else None,
-                   sim_snapshot_date=sim_initial.get("date"), **extra)
+                   sim_snapshot_date=sim_initial.get("date"),
+                   pack_initial=sim_initial.get("pack") if path == "/sim/pack/" else None,
+                   cash_initial=sim_initial.get("cash") if path == "/sim/cash/" else None, **extra)
         f = out / fname
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(env.get_template(tpl).render(**ctx), encoding="utf-8")

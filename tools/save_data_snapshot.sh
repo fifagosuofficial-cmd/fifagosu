@@ -19,7 +19,13 @@ for attempt in 1 2 3; do
   git init -qb data
   git config user.name fifagosu-bot
   git config user.email fifagosu-bot@users.noreply.github.com
-  if [[ "$kind" == "news" && -n "$previous" ]]; then
+  if [[ "$kind" == "prob" ]]; then
+    # Probability collector: replace only data/prob on top of the latest snapshot.
+    if [[ -n "$previous" ]]; then git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x; fi
+    rm -rf data/prob
+    mkdir -p data/prob
+    cp -r "$source_dir/prob/." data/prob/
+  elif [[ "$kind" == "news" && -n "$previous" ]]; then
     git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x
     mkdir -p data/news data/diag
     cp -r "$source_dir/news/." data/news/
@@ -49,6 +55,11 @@ for attempt in 1 2 3; do
     cp -r "$source_dir" data
     if [[ -n "$previous" ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$previous:data/news"; then
       git -C "$GITHUB_WORKSPACE" archive "$previous" data/news | tar -x
+    fi
+    # The probability store is owned by its collector; a long crawl must not roll it back.
+    if [[ -n "$previous" ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$previous:data/prob"; then
+      rm -rf data/prob
+      git -C "$GITHUB_WORKSPACE" archive "$previous" data/prob | tar -x
     fi
   fi
   git add data

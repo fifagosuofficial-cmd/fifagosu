@@ -222,3 +222,24 @@ def test_initial_lab_matches_thresholds_and_renders_public_data(tmp_path):
     mode["finish"].update(matches=0,beforeMatches=payload["minimum"],before=[{"label":"패치 전","shots":1000,"goals":500}])
     initial = build.initial_lab(payload)
     assert initial["historical"] and initial["rows"][0]["label"] == "패치 전"
+
+
+def test_initial_calendar_preserves_real_event_dates_and_rewards():
+    import importlib.util
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("site_build_calendar_initial", root / "site/build.py")
+    build = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(build)
+    data = {"updated": "2026-12-18T10:00:00+09:00", "items": [
+        {"title":"테스트 일정","url":"https://events.fconline.nexon.com/example",
+         "type":"play","start":"2026-12-15","end":"2026-12-20","reward":"2026-12-21","rewardTime":"23:59"},
+        {"title":"다음 달","url":"https://events.fconline.nexon.com/next",
+         "start":"2027-01-01","end":"2027-01-02","type":"play"},
+    ]}
+    initial = build.initial_calendar(data, dt.date(2026,12,18))
+    assert len(initial["days"]) == 31 and initial["offset"] == 1
+    assert initial["count_label"] == "2건"
+    assert initial["agenda"][0]["duration"] == "2026.12.15 ~ 2026.12.20"
+    assert initial["agenda"][1]["duration"] == "2026.12.21 23:59"
+    assert initial["days"][17]["regular"] == 1 and initial["days"][20]["rewards"] == 1
+    assert build.initial_calendar({}, dt.date(2026,12,18))["agenda"] == []

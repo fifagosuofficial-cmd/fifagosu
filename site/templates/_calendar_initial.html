@@ -1,0 +1,9 @@
+{# Initial visible calendar, same UI classes as calendar.js. #}
+{% macro grid(x) %}
+{% for label in ['월','화','수','목','금','토','일'] %}<span class="calendar-weekday">{{ label }}</span>{% endfor %}
+{% for i in range(x.offset) %}<span class="calendar-pad"></span>{% endfor %}
+{% for d in x.days %}<button class="calendar-day{% if d.past %} is-past{% endif %}{% if d.weekday==5 %} is-sat{% elif d.weekday==6 %} is-sun{% endif %}" type="button" aria-pressed="false" aria-label="{{ d.date }}, 진행 이벤트 {{ d.regular }}건, 시작 {{ d.starts }}건, 종료 {{ d.ends }}건, 보상 마감 {{ d.rewards }}건"{% if d.today %} aria-current="date"{% endif %}{% if d.regular %} data-load="{{ 3 if d.regular>=15 else (2 if d.regular>=8 else 1) }}"{% endif %}><span class="calendar-num">{{ d.day }}</span><span class="calendar-marks" aria-hidden="true">{% if d.starts %}<span class="calendar-mark start">{{ d.starts }}</span>{% endif %}{% if d.ends %}<span class="calendar-mark end">{{ d.ends }}</span>{% endif %}{% if d.rewards %}<span class="calendar-mark reward">{{ d.rewards }}</span>{% endif %}</span></button>{% endfor %}
+{% endmacro %}
+{% macro agenda(x) %}
+{% for row in x.agenda %}<li class="agenda-item{% if row.rewardOnly %} reward{% endif %}{% if row.left is not none and row.left<0 %} is-ended{% endif %}" data-type="{{ row.kind }}"><span class="agenda-date" aria-hidden="true">{% if row.left is not none %}<small>{{ row.due_month }}월</small><b>{{ row.due_day }}</b><em{% if 0<=row.left<=3 %} class="hot"{% endif %}>{{ '종료' if row.left<0 else ('오늘' if row.left==0 else 'D-'~row.left) }}</em>{% else %}<b>–</b>{% endif %}</span><span class="agenda-type">{{ row.label }}</span><a href="{{ row.url|e }}" target="_blank" rel="noopener noreferrer">{{ row.title|e }} ↗</a><span class="agenda-period">{{ row.duration|e }}</span></li>{% endfor %}
+{% endmacro %}

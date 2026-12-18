@@ -164,7 +164,7 @@ def test_daily_gap_uses_latest_real_snapshot_and_reports_actual_days(tmp_path):
 
 
 def test_initial_market_detail_matches_full_rank_and_caps_only_impact():
-    items = [{"id": i//3+1, "g": i%3+1, "d": 100-i, "impact": 200-i, "ri": i+1, "rp": i+1}
+    items = [{"id": i//3+1, "g": i%3+1, "d": 200-i, "impact": 200-i, "ri": i+1, "rp": i+1}
              for i in range(160)]
     payload = {"ready": True, "items": items, "actualDays": 2, "prev": "2026-12-16", "date": "2026-12-18"}
     detail = build.initial_market_detail(payload)

@@ -537,6 +537,60 @@ def initial_lab(data):
             "official": official, "traits": traits.get("rows", []), "trait_time": stamp(traits["updated"]) if traits.get("updated") else ""}
 
 
+def initial_calendar(data, today):
+    """Default current-month, all-types agenda and grid, without external requests."""
+    import calendar as cal
+    first = today.replace(day=1)
+    last = today.replace(day=cal.monthrange(today.year, today.month)[1])
+    today_key, first_key, last_key = map(str, (today, first, last))
+    types = {"play": "플레이·출석", "pc": "PC방", "shop": "상점·프로모션", "other": "기타"}
+    rows = []
+    for item in data.get("items", []):
+        if not item.get("start") or not official_event_url(item.get("url", "")):
+            continue
+        rows.append({**item, "time": item.get("endTime"), "rewardOnly": False})
+        if item.get("reward"):
+            rows.append({**item, "start": item["reward"], "end": item["reward"],
+                         "time": item.get("rewardTime"), "rewardOnly": True})
+    def overlaps(row, start, end):
+        return row["start"] <= end and (not row.get("end") or row["end"] >= start)
+    visible = [row for row in rows if overlaps(row, first_key, last_key)]
+    visible.sort(key=lambda row: (("1" + row["end"]) if row.get("end") and row["end"] < today_key
+                                 else "0" + (row.get("end") or "9999"), row["title"].casefold()))
+    for row in visible:
+        due = row.get("end")
+        row["left"] = (dt.date.fromisoformat(due)-today).days if due else None
+        row["due_month"] = int(due[5:7]) if due else None
+        row["due_day"] = int(due[8:10]) if due else None
+        row["kind"] = "reward" if row["rewardOnly"] else row.get("type") if row.get("type") in types else "other"
+        row["label"] = "보상 수령 마감" if row["rewardOnly"] else types[row["kind"]]
+        start = row["start"].replace("-", ".")
+        end = due.replace("-", ".") if due else "종료일 미공개"
+        duration = start if row["rewardOnly"] or row["start"] == due else start + " ~ " + end
+        row["duration"] = duration + (" " + row["time"] if row["time"] else "")
+    days = []
+    for number in range(1, last.day + 1):
+        day = today.replace(day=number)
+        key = str(day)
+        events = [row for row in rows if overlaps(row, key, key)]
+        regular = [row for row in events if not row["rewardOnly"]]
+        days.append({"day": number, "date": key, "past": day < today, "today": day == today,
+                     "weekday": day.weekday(), "regular": len(regular), "rewards": len(events)-len(regular),
+                     "starts": sum(row["start"] == key for row in regular),
+                     "ends": sum(row.get("end") == key for row in regular)})
+    updated = data.get("updated")
+    updated_label = ""
+    if updated:
+        timestamp = dt.datetime.fromisoformat(updated.replace("Z", "+00:00"))
+        if timestamp.tzinfo is None:
+            timestamp = timestamp.replace(tzinfo=KST)
+        updated_label = timestamp.astimezone(KST).strftime("%Y-%m-%d %H:%M KST")
+    return {"year": today.year, "month": today.month, "offset": first.weekday(),
+            "days": days, "agenda": visible, "updated": updated_label,
+            "count_label": "공식 일정을 아직 불러오지 못했습니다." if not updated else
+            f"{len(visible)}건" if visible else "조건에 맞는 일정이 없습니다."}
+
+
 def squad_catalog(data_dir, out):
     """Build compact, position-specific recommendation catalogs from real snapshots.
     No external calls. Club career is a candidate eligibility, not verified activation.
@@ -822,6 +876,7 @@ def main(argv=None):
         extra = {}
         if path == "/events/":
             extra["calendar_data"] = calendar
+            extra["calendar_initial"] = initial_calendar(calendar, dt.date.fromisoformat(today))
         elif path == "/meta-lab/":
             extra["lab_data"] = build_lab_payload(data_dir, dt.date.fromisoformat(today))
             extra["lab_initial"] = initial_lab(extra["lab_data"])

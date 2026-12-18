@@ -21,6 +21,7 @@ import shutil
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
+from xml.etree import ElementTree
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
@@ -224,7 +225,24 @@ def _load(p):
 
 CARD_STAT_LABELS = [["sprintspeed","속력"],["acceleration","가속력"],["finishing","골 결정력"],["shotpower","슛 파워"],["longshots","중거리 슛"],["positioning","위치 선정"],["volleys","발리슛"],["penalties","페널티 킥"],["shortpassing","짧은 패스"],["vision","시야"],["crossing","크로스"],["longpassing","긴 패스"],["freekick","프리킥"],["curve","커브"],["dribbling","드리블"],["ballcontrol","볼 컨트롤"],["agility","민첩성"],["balance","밸런스"],["reactions","반응 속도"],["marking","대인 수비"],["standingtackle","태클"],["interceptions","가로채기"],["heading","헤더"],["slidingtackle","슬라이딩 태클"],["strength","몸싸움"],["stamina","스태미너"],["aggression","적극성"],["jumping","점프"],["composure","침착성"],["gkdiving","GK 다이빙"],["gkhandling","GK 핸들링"],["gkkicking","GK 킥"],["gkreflexes","GK 반응속도"],["gkpositioning","GK 위치 선정"]]
 
-def initial_cards(data_dir, limit=60):
+def previously_published_cards(path, site_url, limit=200):
+    """Keep known public URLs when the default catalog changes order."""
+    if not path:
+        return []
+    previous = Path(path)
+    if previous.stat().st_size > 2_000_000:
+        raise ValueError("Previous sitemap exceeds the supported size")
+    addresses = ElementTree.parse(previous).findall(".//{*}loc")
+    detail_route = re.compile(re.escape(site_url) + r"/cards/([1-9][0-9]{0,11})/")
+    ids = {}
+    for address in addresses:
+        match = detail_route.fullmatch(address.text or "")
+        if match:
+            ids[int(match[1])] = None
+    return list(ids)[:limit]
+
+
+def initial_cards(data_dir, limit=60, previous_ids=()):
     """Bounded public catalog from the same index and metadata as the browser."""
     idx = _load(data_dir / "index.json") or {}
     meta = _load(data_dir / "meta" / "spid.json") or []
@@ -241,10 +259,15 @@ def initial_cards(data_dir, limit=60):
         rows.append(dict(id=cid, name=name, season=seasons.get(cid//1000000, str(cid//1000000)),
                          ovr=x[0], pos=x[1], pay=x[2], price=x[3], detail=False))
     rows.sort(key=lambda x: (-x["ovr"], -x["id"]//1000000, x["name"], x["id"]))
-    result = []
+    featured = rows[:limit]
+    known = {row["id"]: row for row in rows}
+    candidates = dict.fromkeys([*previous_ids, *(row["id"] for row in featured)])
+    details = []
     shards = {}
-    for row in rows[:limit]:
-        cid = row["id"]
+    for cid in candidates:
+        row = known.get(cid)
+        if not row:
+            continue
         for kind in ("list", "detail"):
             key = (kind, cid % 200)
             if key not in shards:
@@ -262,8 +285,10 @@ def initial_cards(data_dir, limit=60):
                        price_at=listing["at"], stat_at=detail["at"], positions=detail.get("pos") or [],
                        traits=[t[0] for t in detail.get("traits", []) if isinstance(t, list) and t],
                        foot=detail.get("foot") or {})
-        result.append(row)
-    return result, len(meta), idx.get("updated") or ""
+            details.append(row)
+            if len(details) >= 200:
+                break
+    return featured, details, len(meta), idx.get("updated") or ""
 
 
 def enrich_new_cards(data_dir, market, limit=16):
@@ -775,6 +800,7 @@ def main(argv=None):
     ap.add_argument("--data", default="data")
     ap.add_argument("--out", default="dist")
     ap.add_argument("--sim-initial", help="Optional locally generated verified enhancement snapshot")
+    ap.add_argument("--previous-sitemap", help="Previous public sitemap for retaining verified card URLs")
     a = ap.parse_args(argv)
     cfg = json.loads((SITE / "config.json").read_text(encoding="utf-8"))
     site_url = cfg["SITE_URL"].rstrip("/")
@@ -879,7 +905,8 @@ def main(argv=None):
     pool_date = (_load(data_dir / "market" / "pool.json") or {}).get("date") if sim_initial else None
     if sim_initial.get("date") != pool_date:
         sim_initial = {}
-    card_rows, card_total, card_updated = initial_cards(data_dir)
+    previous_ids = previously_published_cards(a.previous_sitemap, site_url)
+    card_rows, card_details, card_total, card_updated = initial_cards(data_dir, previous_ids=previous_ids)
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)
     url = lambda path: site_url + ("/" if path == "/" else path)
@@ -901,15 +928,14 @@ def main(argv=None):
 
     for fname, path, view, title, desc in VIEW_PAGES:
         render(fname, MAIN_T, path, title, desc, True, view=view, root="../" if "/" in fname else "")
-    for card in card_rows:
-        if card['detail']:
-            cid = card['id']
-            from html import escape
-            label = escape(card['season'] + ' ' + card['name'])
-            render(f'cards/{cid}/index.html', 'card_detail.html', f'/cards/{cid}/',
-                   f'{label} 능력치·강화별 시세 | 피파고수',
-                   f'{label} OVR {card["ovr"]}, 세부 능력치와 1~13강 수집 시세.', True,
-                   root='/', view='cards', card=card)
+    for card in card_details:
+        cid = card['id']
+        from html import escape
+        label = escape(card['season'] + ' ' + card['name'])
+        render(f'cards/{cid}/index.html', 'card_detail.html', f'/cards/{cid}/',
+               f'{label} 능력치·강화별 시세 | 피파고수',
+               f'{label} OVR {card["ovr"]}, 세부 능력치와 1~13강 수집 시세.', True,
+               root='/', view='cards', card=card)
     for slug, tab, title, desc in SIM_PAGES:
         render(f"sim/{slug}/index.html", MAIN_T, f"/sim/{slug}/", title + " | 피파고수",
                desc, True, view="sim", sim_tab=tab, sim_title=title, root="/")

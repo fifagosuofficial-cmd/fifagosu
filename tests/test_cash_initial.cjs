@@ -30,3 +30,26 @@ test('build retries gateway failures and preserves the upstream error when they 
  await assert.rejects(offline.request('/api/prob'), /HTTP 502 prob_parse bad table/);
  await assert.rejects(offline.request('/api/prob?pid=7'), /공개 데이터 경로/);
 });
+
+test('shop availability is independent of the live probability list',async()=>{
+ const listed={pid:7,name:'실제 상점 상품',price:'1,000 FC',date:'12.31 08:00 판매 종료',img:'https://ssl.nexon.com/a.png'};
+ const x=await generate([[100004000,'선수',120,[]]],[],[listed],[],async()=>{assert.fail('an offline probability list must not trigger detail requests');},1800000000,'2026-12-18');
+ assert.equal(x.pack.mode,'shop-only');
+ assert.equal(x.pack.total,1);
+ assert.match(x.pack.html,/실제 상점 상품/);
+ assert.doesNotMatch(x.pack.html,/윈터 금고/);
+ assert.equal(x.cash.mode,'reference');
+ assert.equal(x.cash.count,2);
+ assert.match(x.cash.label,/2026-12-18 판매 당시/);
+ assert.match(x.cash.html,/8억 6,300만/);
+ assert.match(x.cash.html,/9,750만/);
+ assert.equal((x.cash.html.match(/cr-rank">-/g)||[]).length,2);
+ assert.equal((x.cash.html.match(/ disabled/g)||[]).length,2);
+ assert.deepEqual(x.cash.sources.map(x=>new URL(x.url).hostname),["iteminfo.nexon.com","iteminfo.nexon.com"]);
+});
+test('an unavailable shop is shown only as a dated reference',async()=>{
+ const x=await generate([[100004000,'선수',120,[]]],[],[],[],async()=>{assert.fail('no live input');},1800000000,'2026-12-18');
+ assert.equal(x.pack.mode,'reference');
+ assert.equal(x.cash.mode,'reference');
+ assert.match(x.pack.label,/2026-12-18 판매 당시 참고 자료/);
+});

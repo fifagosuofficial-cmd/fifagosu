@@ -77,18 +77,29 @@ if len(sys.argv) > 2:
         else:
             assert not initial.select(".eff-row")
             print("ENHANCEMENT", mode, "UNAVAILABLE: no verified rows")
-    if snapshot.get("cash"):
-        cash=doc("sim/cash/index.html").select_one("#cashOut")
-        pack=doc("sim/pack/index.html")
-        assert len(cash.select(".cash-row"))==snapshot["cash"]["total"]
-        assert len(cash.select(".cash-row:not(.off)"))==snapshot["cash"]["count"]
-        assert len(pack.select("#smPShelf .sim-pack"))==snapshot["cash"]["total"]
-        print("CASH", snapshot["cash"]["count"], "valued of",snapshot["cash"]["total"],"products")
-        print("PACK",len(pack.select("#smPShelf .sim-pack")),"real products")
+    cash = doc("sim/cash/index.html").select_one("#cashOut")
+    cash_snapshot = snapshot.get("cash")
+    if cash_snapshot:
+        assert len(cash.select(".cash-row")) == cash_snapshot["total"]
+        assert len(cash.select(".cash-row:not(.off)")) == cash_snapshot["count"]
+        if cash_snapshot["mode"] == "reference":
+            assert cash["data-reference"] == "1"
+            assert all(row.get_text(strip=True) == "-" for row in cash.select(".cr-rank"))
+            assert len(cash.select(".cash-row[disabled]")) == cash_snapshot["total"]
+            assert doc("sim/cash/index.html").select("#cashReferenceSources a")
+        print("CASH", cash_snapshot["mode"], cash_snapshot["count"], "verified calculations")
     else:
-        assert not doc("sim/cash/index.html").select("#cashOut .cash-row")
-        assert not doc("sim/pack/index.html").select("#smPShelf .sim-pack")
-        print("CASH/PACK UNAVAILABLE: upstream public data failed; no invented rows")
+        assert not cash.select(".cash-row")
+        print("CASH UNAVAILABLE")
+    pack = doc("sim/pack/index.html").select_one("#smPShelf")
+    pack_snapshot = snapshot.get("pack")
+    if pack_snapshot:
+        assert len(pack.select(".sim-pack")) == pack_snapshot["total"]
+        assert pack.has_attr("data-initial-reference") == (pack_snapshot["mode"] == "reference")
+        print("PACK", pack_snapshot["mode"], pack_snapshot["total"], "verified products")
+    else:
+        assert not pack.select(".sim-pack")
+        print("PACK UNAVAILABLE")
 
 
 if len(sys.argv) > 3:

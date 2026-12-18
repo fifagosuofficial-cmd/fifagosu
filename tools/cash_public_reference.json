@@ -1,0 +1,103 @@
+{
+  "date": "2026-12-18",
+  "shop": [
+    {
+      "pid": 44761,
+      "name": "[쓸돌][50억 기회] 윈터 금고",
+      "price": "7,900 FC",
+      "date": "12.23 08:00 판매 종료",
+      "img": "https://fco.dn.nexoncdn.co.kr/live/externalAssets/shop/items/usePack/201711237.png"
+    },
+    {
+      "pid": 44762,
+      "name": "[쓸돌] 행운의 BP 카드 (5000만~1.5억)",
+      "price": "990 FC",
+      "date": "12.23 08:00 판매 종료",
+      "img": "https://fco.dn.nexoncdn.co.kr/live/externalAssets/shop/items/usePack/200342119.png"
+    }
+  ],
+  "responses": {
+    "/api/shop?pid=44761": {
+      "pid": 44761,
+      "source": "https://shop.fconline.nexon.com/Shop/View?strPid=44761",
+      "parts": [
+        {
+          "name": "[50억 기회] 윈터 금고",
+          "count": 1
+        },
+        {
+          "name": "[블랙페스타] 쓸돌 코인",
+          "count": 16
+        }
+      ]
+    },
+    "/api/shop?pid=44762": {
+      "pid": 44762,
+      "source": "https://shop.fconline.nexon.com/Shop/View?strPid=44762",
+      "parts": [
+        {
+          "name": "행운의 BP 카드 (5000만~1.5억)",
+          "count": 1
+        },
+        {
+          "name": "[블랙페스타] 쓸돌 코인",
+          "count": 2
+        }
+      ]
+    },
+    "/api/prob?sn=25982": {
+      "sn": 25982,
+      "source": "https://iteminfo.nexon.com/probability/fco?sn=25982",
+      "name": "[50억 기회] 윈터 금고",
+      "rows": [
+        {
+          "n": "BP 카드 50억",
+          "amt": "1",
+          "p": 1
+        },
+        {
+          "n": "BP 카드 10억",
+          "amt": "1",
+          "p": 40
+        },
+        {
+          "n": "BP 카드 7억",
+          "amt": "1",
+          "p": 59
+        }
+      ]
+    },
+    "/api/prob?sn=25981": {
+      "sn": 25981,
+      "source": "https://iteminfo.nexon.com/probability/fco?sn=25981",
+      "name": "행운의 BP 카드 (5000만~1.5억)",
+      "rows": [
+        {
+          "n": "BP · 150000000",
+          "amt": "1",
+          "p": 15
+        },
+        {
+          "n": "120000000",
+          "amt": "1",
+          "p": 20
+        },
+        {
+          "n": "100000000",
+          "amt": "1",
+          "p": 25
+        },
+        {
+          "n": "80000000",
+          "amt": "1",
+          "p": 20
+        },
+        {
+          "n": "50000000",
+          "amt": "1",
+          "p": 20
+        }
+      ]
+    }
+  }
+}

@@ -313,8 +313,8 @@
 
   <!-- ===== 팩 오픈 ===== -->
   <section class="sim-panel" id="simPack"{% if sim_panel!='pack' %} hidden{% endif %}>
-    <div class="sim-shelf-h"><h2>지금 웹 상점에서 파는 팩</h2><small id="smPSrc">{% if pack_initial %}{{ pack_initial.label|e }}{% else %}불러오는 중…{% endif %}</small></div>
-    <div class="sim-shelf" id="smPShelf"{% if pack_initial %} data-initial-label="{{ pack_initial.label|e }}" data-initial-expires="{{ pack_initial.expires }}"{% endif %}>{% if pack_initial %}{{ pack_initial.html|safe }}{% endif %}</div>
+    <div class="sim-shelf-h"><h2 id="smPHeading">{% if pack_initial and pack_initial.get('mode') == 'reference' %}판매 당시 확인한 웹 상점 팩{% else %}지금 웹 상점에서 파는 팩{% endif %}</h2><small id="smPSrc">{% if pack_initial %}{{ pack_initial.label|e }}{% else %}불러오는 중…{% endif %}</small></div>
+    <div class="sim-shelf" id="smPShelf"{% if pack_initial %} data-initial-label="{{ pack_initial.label|e }}" data-initial-expires="{{ pack_initial.expires }}"{% if pack_initial.get('mode') == "reference" %} data-initial-reference="1"{% endif %}{% endif %}>{% if pack_initial %}{{ pack_initial.html|safe }}{% endif %}</div>
     <div class="sim-shelf-h"><h2>크리스탈 상점 상자</h2><small>크리스탈로 바꾸는 상자</small></div>
     <div class="sim-shelf sim-shelf-sm" id="smPShelf2">{% if pack_initial %}{{ pack_initial.boxes|safe }}{% endif %}</div>
     <div class="sim-open" id="smPOpen" hidden>
@@ -347,7 +347,8 @@
   <!-- ===== 현질 효율 ===== -->
   <section class="sim-panel" id="simCash"{% if sim_panel!='cash' %} hidden{% endif %}>
     <div class="sim-shelf-h"><h2>1,000 FC당 기대 BP</h2><small id="cashSrc">{% if cash_initial %}{{ cash_initial.label|e }}{% else %}계산 준비 중…{% endif %}</small></div>
-    <div class="cash-list" id="cashOut"{% if cash_initial %} data-initial-label="{{ cash_initial.label|e }}" data-initial-expires="{{ cash_initial.expires }}"{% endif %}>{% if cash_initial %}{{ cash_initial.html|safe }}{% endif %}</div>
+    <div class="cash-list" id="cashOut"{% if cash_initial %} data-initial-label="{{ cash_initial.label|e }}" data-initial-expires="{{ cash_initial.expires }}"{% if cash_initial.get('mode') == "reference" %} data-reference="1"{% endif %}{% endif %}>{% if cash_initial %}{{ cash_initial.html|safe }}{% endif %}</div>
+    {% if cash_initial and cash_initial.get('mode') == "reference" %}<p class="sim-note" id="cashReferenceSources">공식 확률표{% for source in cash_initial.sources %} · <a href="{{ source.url|e }}">{{ source.name|e }}</a>{% endfor %}</p>{% endif %}
     <aside class="slot" data-ad-slot="sim-cash-1" aria-label="광고"></aside>
   </section>
 

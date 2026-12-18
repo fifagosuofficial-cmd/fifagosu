@@ -623,14 +623,14 @@ const getParts=pid=>PARTS[pid]||(PARTS[pid]=getJSON(PAPI+'/shop?pid='+pid).then(
 const fcOf=pr=>{const m=String(pr||'').match(/([\d,]+)\s*FC/g);if(!m)return 0;return +m[m.length-1].replace(/[^\d]/g,'')};
 let shelfP=null;
 function loadShelf(){
-  if($('smPShelf').dataset.initialLabel&&Number($('smPShelf').dataset.initialExpires)<=Date.now()/1000){delete $('smPShelf').dataset.initialLabel;$('smPShelf').innerHTML='';$('smPShelf2').innerHTML='';}
+  if($('smPShelf').dataset.initialLabel&&!$('smPShelf').dataset.initialReference&&Number($('smPShelf').dataset.initialExpires)<=Date.now()/1000){delete $('smPShelf').dataset.initialLabel;$('smPShelf').innerHTML='';$('smPShelf2').innerHTML='';}
   if(!$('smPShelf').children.length)$('smPShelf').innerHTML=fgLoading('상점 상품 조회 중','상품 목록과 확률표를 불러오는 중…');
   if(shelfP)return shelfP;
   loadPool();
   shelfP=(async()=>{
     try{const [p,s]=await Promise.all([getJSON(PAPI+'/prob'),getJSON(PAPI+'/shop')]);if(!Array.isArray(p.items)||!p.items.length||!Array.isArray(s.items)||!s.items.length)throw Error('상점·확률 목록을 확인하지 못했습니다.');LIST=p.items;SHOP=s.items;
       const shopHtml=SHOP.map(x=>{const it=findItem(x.name);return `<button type="button" class="sim-pack${it?'':' pkg'}" data-pid="${x.pid}"${it?` data-sn="${it.sn}"`:''}><img src="${H(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${H(x.name)}</b><span class="pr">${H(x.price)}</span><small>${it?H(x.date):'패키지 · 구성품을 이어서 열어요'}</small></button>`}).join('');
-      delete $('smPShelf').dataset.initialLabel;$('smPShelf').innerHTML=shopHtml||`<p class="sim-note">${H(s.err||'상점 목록을 불러오지 못했어요.')}</p>`;
+      delete $('smPShelf').dataset.initialLabel;delete $('smPShelf').dataset.initialReference;if($('smPHeading'))$('smPHeading').textContent='지금 웹 상점에서 파는 팩';$('smPShelf').innerHTML=shopHtml||`<p class="sim-note">${H(s.err||'상점 목록을 불러오지 못했어요.')}</p>`;
       const boxes=LIST.filter(x=>/크리스탈\s*\d+개\s*상자/.test(x.name)&&!/^\[/.test(x.name.replace(/^\[TM[^\]]*\]\s*/,'')));
       $('smPShelf2').innerHTML=boxes.map(x=>{const n=(x.name.match(/크리스탈\s*(\d+)개/)||[])[1]||'';return `<button type="button" class="sim-pack crystal" data-sn="${x.sn}"><span class="cr-ico">◆<i>${n}</i></span><b>${H(x.name)}</b></button>`}).join('');
       $('smPSrc').textContent=`웹 상점 ${SHOP.length}개 상품 · 넥슨 확률 공개 아이템 ${LIST.length}개`;
@@ -714,7 +714,16 @@ function playerFor(rank,packName,rowName){
 /* 개수: 확률표의 개수 칸 그대로 (예: 행운의 BP 카드 x80 — 웹 상점 구성품에도 x80으로 적혀 있어요) */
 const amtOf=a=>parseInt(String(a).replace(/[^\d]/g,''))||1;
 /* BP 금액: 'BP · 170000000' 줄과, BP 상자 안에서 금액만 적힌 이어지는 줄('20000000') */
-const bpOf=(n,from)=>{n=String(n).trim();const m=n.match(/BP\s*·?\s*([\d,]{5,})/);if(m)return +m[1].replace(/,/g,'');if(/^[\d,]{5,}$/.test(n)&&/BP/i.test(from||''))return +n.replace(/,/g,'');return 0};
+const bpOf=(n,from)=>{
+  n=String(n).trim();
+  const m=n.match(/BP\s*·?\s*([\d,]{5,})/);
+  if(m)return +m[1].replace(/,/g,'');
+  if(/^[\d,]{5,}$/.test(n)&&/BP/i.test(from||''))return +n.replace(/,/g,'');
+  const fixed=n.match(/^BP\s*카드\s+([\d,]+(?:\.\d+)?)\s*(억|만)\s*(?:BP)?$/i);
+  if(!fixed)return 0;
+  const amount=Number(fixed[1].replace(/,/g,''))*(fixed[2]==='억'?1e8:1e4);
+  return Number.isSafeInteger(amount)&&amount>0?amount:0;
+};
 function resolve(chain){
   const f=chain[chain.length-1],mult=chain.slice(0,-1).reduce((a,s)=>a*amtOf(s.amt),1),amt=amtOf(f.amt)*mult,prob=chain.reduce((a,s)=>a*s.p/100,1);
   const bp=bpOf(f.n,f.from);if(bp)return {kind:'bp',bp:bp*amt,label:won(bp*amt)+' BP'+(amt>1?` (×${amt})`:''),prob,chain};
@@ -857,22 +866,25 @@ async function cashRun(){
       const row=await calculateCashProduct(s);
       rows.push(row);
     }
+    if(!rows.some(r=>r.ok)&&cashInitialMatches())throw Error('확인 가능한 상품 계산 결과 없음');
     cashRows=rows;cashRender();window.FGMetric?.('cash_calc',rows.some(r=>r.ok)?'ok':'empty',Date.now()-metricStart);
   }catch(e){window.FGMetric?.('cash_calc','error',Date.now()-metricStart);$('cashSrc').textContent='불러오지 못했어요: '+e.message;if(!cashInitialMatches())$('cashOut').innerHTML='<p class="sim-note">현질 효율 조회 실패 · 다시 시도해 주세요.</p>';else $('cashSrc').textContent=$('cashOut').dataset.initialLabel+' · 실시간 갱신 실패'}
   cashBusy=false;
 }
-function cashInitialMatches(){return !!$('cashOut').dataset.initialLabel&&feeRate()===.4&&Number($('cashOut').dataset.initialExpires)>Date.now()/1000}
+function cashInitialMatches(){const d=$('cashOut').dataset;return !!d.initialLabel&&(d.reference==='1'||feeRate()===.4&&Number(d.initialExpires)>Date.now()/1000)}
 function clearCashInitial(){if(!$('cashOut').dataset.initialLabel)return;delete $('cashOut').dataset.initialLabel;$('cashOut').innerHTML='';$('cashSrc').textContent='계산 준비 중…'}
-function cashRender(){
+function cashRender(reference=false){
   if(!cashRows){if(!cashInitialMatches())clearCashInitial();return}
   delete $('cashOut').dataset.initialLabel;
+  if(!reference)delete $('cashOut').dataset.reference;
+  if($('cashReferenceSources'))$('cashReferenceSources').hidden=true;
   const fee=feeRate(),rs=cashRows.map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.fc?r.net/r.fc*1000:0}));
-  const complete = r => r.ok && r.miss <= 1e-9 && !r.skip.length && !r.err;
+  const complete = r => !reference && r.ok && r.miss <= 1e-9 && !r.skip.length && !r.err;
   rs.sort((a,b)=>(complete(b)-complete(a))||(b.ok-a.ok)||(b.per-a.per));
   let rank = 0;
   const max=Math.max(1,...rs.map(r=>r.per));
   $('cashSrc').textContent=`웹 상점 ${rs.length}개 상품 · 수수료 ${(fee*100).toFixed(1).replace(/\.0$/,'')}% 적용${POOL?'':' · 선수 시세가 없어 일부 보상은 가치를 확인할 수 없어요'}`;
-  $('cashOut').innerHTML=rs.map(r=>`<button type="button" class="cash-row${r.ok?(complete(r)?'':' partial'):' off'}" data-pid="${r.s.pid}">
+  $('cashOut').innerHTML=rs.map(r=>`<button type="button" class="cash-row${r.ok?(complete(r)?'':' partial'):' off'}" data-pid="${r.s.pid}"${reference?' disabled':''}>
     <span class="cr-rank">${complete(r)?++rank:'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
     <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&(r.miss>0||r.skip.length||r.err)?' · 부분 추정':''}${r.err?' · '+H(r.err):''}</small></span>
     <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>1,000 FC당</small></span>

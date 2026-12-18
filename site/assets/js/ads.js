@@ -18,7 +18,7 @@ const allowed=()=>{const path=location.pathname,view=activeView();
  if(layout.dataset.adScreen==="error")return false;
  if(view==="sim"){
   const panel=document.querySelector("[data-sim][aria-selected='true']")?.dataset.sim;
-  if(panel==="cash"&&!document.querySelector("#cashOut .cash-row:not(.off)"))return false;
+  if(panel==="cash"&&!document.querySelector("#cashOut .cash-row:not(.off):not(:disabled)"))return false;
   if(panel==="pack"&&!document.querySelector("#smPShelf .sim-pack:not(:disabled)"))return false;
  }
  if(view==="board"&&(cfg.allow_community!==true||new URLSearchParams(location.search).has("write")||new URLSearchParams(location.search).has("edit")||new URLSearchParams(location.search).has("compose")))return false;

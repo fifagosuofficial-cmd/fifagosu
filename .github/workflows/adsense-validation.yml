@@ -28,9 +28,7 @@ jobs:
           node --test tests/test_sim_initial.cjs
           node tools/build_sim_initial.cjs data "$RUNNER_TEMP/sim-initial.json"
           node --test tests/test_cash_initial.cjs tests/test_board_html.cjs
-          if ! node tools/build_cash_initial.cjs data "$RUNNER_TEMP/sim-initial.json"; then
-            echo "::warning::Cash/pack real input unavailable; do not claim verified or publish fabricated rows."
-          fi
+          node tools/build_cash_initial.cjs data "$RUNNER_TEMP/sim-initial.json"
       - name: Build without deploying
         run: |
           pip install -q -r crawler/requirements.txt -r site/requirements.txt
@@ -59,46 +57,32 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: dist
           command: pages deploy . --project-name=fifagosu --branch=fix/adsense-p0-validation-20261218
-      - name: Verify preview API and indexing status
+      - name: Verify deployed HTML and report the live API health separately
         if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
         env:
           PREVIEW: ${{ steps.preview_build.outputs.deployment-url }}
         run: |
           curl -fsSI --retry 3 --max-time 20 "$PREVIEW/" | grep -i '^x-robots-tag:.*noindex'
-          node tools/build_cash_initial.cjs data "$RUNNER_TEMP/preview-cash.json" "$PREVIEW"
-          PREVIEW_CASH="$RUNNER_TEMP/preview-cash.json" node -e 'const x=require(process.env.PREVIEW_CASH); if (!x.pack.html || !x.cash.count) process.exit(1)'
-          python - <<'PY'
-          import json, os
-          from pathlib import Path
-          root = Path(os.environ["RUNNER_TEMP"])
-          snapshot = root / "sim-initial.json"
-          data = json.loads(snapshot.read_text())
-          preview = json.loads((root / "preview-cash.json").read_text())
-          assert preview["date"] == data["date"]
-          data.update(pack=preview["pack"], cash=preview["cash"], generated=preview["generated"])
-          snapshot.write_text(json.dumps(data))
-          PY
-          python site/build.py --data data --out dist --sim-initial "$RUNNER_TEMP/sim-initial.json"
-          python tools/verify_public_initial.py dist "$RUNNER_TEMP/sim-initial.json"
-      - name: Publish verified cash and pack HTML to the preview branch
-        id: preview_verified
-        if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
-        uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: dist
-          command: pages deploy . --project-name=fifagosu --branch=fix/adsense-p0-validation-20261218
-      - name: Check deployed public HTML and status
-        if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
-        env:
-          PREVIEW: ${{ steps.preview_verified.outputs.deployment-url }}
-        run: |
-          curl -fsS --retry 3 --max-time 20 "$PREVIEW/sim/cash/" -o "$RUNNER_TEMP/cash.html"
-          grep -q 'data-initial-expires=' "$RUNNER_TEMP/cash.html"
+          curl -fsS --max-time 20 "$PREVIEW/sim/cash/" -o "$RUNNER_TEMP/cash.html"
+          grep -q 'class="cash-row' "$RUNNER_TEMP/cash.html"
+          curl -fsS --max-time 20 "$PREVIEW/sim/pack/" -o "$RUNNER_TEMP/pack.html"
+          grep -q 'class="sim-pack' "$RUNNER_TEMP/pack.html"
           curl -fsS --max-time 20 "$PREVIEW/board/" -o "$RUNNER_TEMP/board.html"
           grep -q 'data-initial-board="list"' "$RUNNER_TEMP/board.html"
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$PREVIEW/cards/0/")" = 404
+          prob_status=$(curl -sS -o "$RUNNER_TEMP/prob.json" -w '%{http_code}' --max-time 20 "$PREVIEW/api/prob" || true)
+          if [ "$prob_status" != 200 ]; then
+            echo "::warning::Live Nexon probability API status $prob_status. Initial HTML was independently checked."
+            python - "$RUNNER_TEMP/prob.json" <<'PY'
+          import json, sys
+          from pathlib import Path
+          try:
+              result = json.loads(Path(sys.argv[1]).read_text())
+              print("LIVE PROBABILITY DIAGNOSTIC", str(result.get("code", "")), str(result.get("message", ""))[:160])
+          except (OSError, ValueError):
+              pass
+          PY
+          fi
       - name: Report missing preview deployment configuration
         if: env.CF_TOKEN == ''
         run: |
@@ -108,10 +92,9 @@ jobs:
       - name: Compare preview and production on desktop, tablet and mobile
         if: ${{ !cancelled() && steps.preview_build.outcome == 'success' }}
         env:
-          VERIFIED: ${{ steps.preview_verified.outputs.deployment-url }}
           PREVIEW: ${{ steps.preview_build.outputs.deployment-url }}
           PLAYWRIGHT_MODULE: ${{ runner.temp }}/pages-check/node_modules/playwright
         run: |
           npm install --no-save --prefix "$RUNNER_TEMP/pages-check" playwright@1.57.0
           "$RUNNER_TEMP/pages-check/node_modules/.bin/playwright" install chromium
-          node tools/verify_pages_preview.cjs "${VERIFIED:-$PREVIEW}"
+          node tools/verify_pages_preview.cjs "$PREVIEW"

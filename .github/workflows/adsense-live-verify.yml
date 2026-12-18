@@ -1,0 +1,108 @@
+name: AdSense production public verification
+on:
+  push:
+    branches: [fix/adsense-live-verify-20261218]
+permissions:
+  contents: read
+jobs:
+  public-read-only:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q beautifulsoup4
+      - name: Verify production initial HTML, links and robots without running ads
+        run: |
+          python - <<'PY'
+          import time, urllib.request, urllib.error, urllib.parse, json
+          from bs4 import BeautifulSoup
+          from xml.etree import ElementTree
+          origin = "https://fifagosu.com"
+          def get(path):
+              sep = "&" if "?" in path else "?"
+              url = origin + path + sep + "fg-test=1"
+              req = urllib.request.Request(url, headers={"User-Agent":"FIFAGOSU-build-validation/1.0", "Cache-Control":"no-cache"})
+              try:
+                  res = urllib.request.urlopen(req, timeout=20)
+              except urllib.error.HTTPError as e:
+                  res = e
+              with res:
+                  return res.status, res.headers, res.read().decode("utf-8","replace")
+          for attempt in range(25):
+              try:
+                  status, _, robots = get("/robots.txt")
+                  _, _, board = get("/board/")
+                  if status == 200 and "Allow: /api/prob$" in robots and 'data-initial-board="list"' in board:
+                      break
+              except (OSError, urllib.error.URLError) as e:
+                  print("Deployment readiness:", str(e), flush=True)
+              time.sleep(12)
+          else:
+              raise AssertionError("New production HTML not yet observable")
+          assert "Disallow: /api/" in robots
+          for p in ("community/posts","community/post","prob","shop"):
+              assert "Allow: /api/"+p+"$" in robots and "Allow: /api/"+p+"?" in robots
+          assert "Disallow: /admin/" in robots and "Disallow: /mypage/" in robots
+          status, _, xml = get("/sitemap.xml")
+          assert status == 200
+          urls = {n.text for n in ElementTree.fromstring(xml).findall(".//{*}loc")}
+          assert urls and all(u.startswith(origin+"/") for u in urls)
+          status, _, ads = get("/ads.txt")
+          assert status == 200 and "google.com, pub-" in ads
+          pages = {
+              "/":"#v-home [data-market-list] tr[data-card]",
+              "/market/":"#v-market [data-market-list] tr[data-card]",
+              "/cards":"#cRes .ccard",
+              "/sim/":"#effOut .eff-row",
+              "/meta-lab/":"#lab-facts",
+              "/events/":"#calendar-grid .calendar-day",
+              "/board/":"#fcPosts[data-initial-board=list]",
+              "/sim/cash/":"#cashOut .cash-row",
+              "/sim/pack/":"#smPShelf .sim-pack",
+          }
+          for path, selector in pages.items():
+              status, hdr, body = get(path)
+              doc = BeautifulSoup(body,"html.parser")
+              canonical = doc.select_one('link[rel="canonical"]')
+              rows = doc.select(selector)
+              assert status == 200 and rows and canonical, (path,status,len(rows))
+              assert canonical["href"].startswith(origin+"/")
+              assert "noindex" not in hdr.get("X-Robots-Tag","").lower(), path
+              assert "noindex" not in str(doc.select_one('meta[name="robots"]')).lower(), path
+              print("PRODUCTION NO JS",path,status,len(rows),canonical["href"],flush=True)
+              if path == "/board/":
+                  href = doc.select_one("#fcPosts a[data-post]")["href"]
+                  s, h, b = get(href)
+                  d = BeautifulSoup(b,"html.parser")
+                  assert s == 200 and d.select_one("#fcPost .fc-post-body")
+                  assert d.select_one('link[rel="canonical"]')["href"] == urllib.parse.urljoin(origin,href)
+                  print("PRODUCTION BOARD DETAIL",s,href)
+              if path == "/cards":
+                  href = doc.select_one("#cRes a.ccard")["href"]
+                  s, h, b = get(href)
+                  assert s == 200 and origin+href in urls
+                  assert BeautifulSoup(b,"html.parser").select_one("h1")
+                  print("PRODUCTION CARD DETAIL",s,href)
+              if path == "/sim/cash/":
+                  print("CASH MODE", "reference" if doc.select_one("#cashOut[data-reference='1']") else "live")
+          for path in ("/cards/0/","/board/?id=0"):
+              assert get(path)[0] == 404, path
+          print("SITEMAP",len(urls),"ROBOTS AND ADS.TXT PASS")
+          for path in ("/api/shop","/api/prob"):
+              s, _, b = get(path)
+              print("LIVE API",path,s,b[:180] if s != 200 else "")
+              if path == "/api/prob" and s == 200:
+                  items = json.loads(b).get("items",[])
+                  print("LIVE PROBABILITY LIST",len(items))
+                  for item in items[:3]:
+                      sn = int(item["sn"])
+                      s, _, b = get("/api/prob?sn="+str(sn))
+                      try:
+                          result=json.loads(b)
+                          print("LIVE PROBABILITY DETAIL",sn,s,len(result.get("rows",[])),result.get("code",""),result.get("message",""))
+                      except ValueError:
+                          print("LIVE PROBABILITY DETAIL",sn,s,"non-JSON response")
+          PY

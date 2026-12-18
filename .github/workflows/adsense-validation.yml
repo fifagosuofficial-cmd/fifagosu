@@ -51,6 +51,7 @@ jobs:
           PY
 
       - name: Deploy only to the AdSense preview branch
+        id: preview_build
         if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         with:
@@ -61,7 +62,7 @@ jobs:
       - name: Verify preview API and indexing status
         if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
         env:
-          PREVIEW: https://fix-adsense-p0-validation-20261218.fifagosu.pages.dev
+          PREVIEW: ${{ steps.preview_build.outputs.deployment-url }}
         run: |
           curl -fsSI --retry 3 --max-time 20 "$PREVIEW/" | grep -i '^x-robots-tag:.*noindex'
           node tools/build_cash_initial.cjs data "$RUNNER_TEMP/preview-cash.json" "$PREVIEW"
@@ -80,6 +81,7 @@ jobs:
           python site/build.py --data data --out dist --sim-initial "$RUNNER_TEMP/sim-initial.json"
           python tools/verify_public_initial.py dist "$RUNNER_TEMP/sim-initial.json"
       - name: Publish verified cash and pack HTML to the preview branch
+        id: preview_verified
         if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         with:
@@ -90,7 +92,7 @@ jobs:
       - name: Check deployed public HTML and status
         if: github.ref == 'refs/heads/fix/adsense-p0-validation-20261218' && env.CF_TOKEN != ''
         env:
-          PREVIEW: https://fix-adsense-p0-validation-20261218.fifagosu.pages.dev
+          PREVIEW: ${{ steps.preview_verified.outputs.deployment-url }}
         run: |
           curl -fsS --retry 3 --max-time 20 "$PREVIEW/sim/cash/" -o "$RUNNER_TEMP/cash.html"
           grep -q 'data-initial-expires=' "$RUNNER_TEMP/cash.html"

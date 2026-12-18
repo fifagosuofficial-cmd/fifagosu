@@ -49,6 +49,27 @@ async function calculateRows(pool,seasons,shop,list,request,now,date,archived=fa
  const label=archived?`${date} 판매 당시 확인한 넥슨 확률표 기준 · BP 보상만 계산 · 전체 상품 순위 미집계`:`상점 확인 ${stamp(now)} · ${date} 수집 시세 · ${nodes.cashSrc.textContent} · 계산 가능 ${count}/${shop.length}건`;
  return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,total:shop.length,mode:archived?'reference':'live'};
 }
+// Use the same standard HTTP client as the successful public coverage audit.
+// Only the site's own public read-only endpoints are contacted.
+const {execFile}=require('node:child_process');
+const {promisify}=require('node:util');
+const runFile=promisify(execFile);
+async function buildFetch(url,{signal}={}){
+ const script=`import sys,json,urllib.request,urllib.error
+req=urllib.request.Request(sys.argv[1],headers={"User-Agent":"FIFAGOSU-build-validation/1.0","Cache-Control":"no-cache"})
+try:
+ r=urllib.request.urlopen(req,timeout=9)
+except urllib.error.HTTPError as e:
+ r=e
+with r:
+ body=r.read(16*1024*1024+1)
+ if len(body)>16*1024*1024: raise ValueError("response too large")
+ print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"body":body.decode("utf-8","replace")}))
+`;
+ const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:10000,maxBuffer:24*1024*1024,encoding:'utf8'});
+ const result=JSON.parse(stdout);
+ return new Response(result.body,{status:result.status,headers:{'content-type':result.type}});
+}
 function validResponse(url, body){
  if(!body||typeof body!=='object')return false;
  if(url==='/api/shop')return Array.isArray(body.items)&&body.items.length>0&&body.items.every(x=>Number.isSafeInteger(x.pid)&&x.pid>0&&typeof x.name==='string');
@@ -87,11 +108,11 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
     note(body);return body;
    }
    const j = await r.json().catch(() => ({}));
-   const detail = [j.code, j.message].filter(value => typeof value === 'string').join(' ').slice(0, 160);
+   const detail = [j.code, j.message, j.error].filter(value => typeof value === 'string').join(' ').slice(0, 160);
    const error = Error([url, 'HTTP', r.status, detail||('non-JSON/undetailed response; '+(r.headers.get('content-type')||'unknown type'))].filter(Boolean).join(' '));
    if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse' || /\(403\)/.test(detail)) throw error;
    console.warn('CASH INPUT RETRY', error.message);
-   await pause(750);
+   await pause(1500);
   }
   } catch(e) {
    if(saved&&freshResponse(url,saved[url])){console.warn('CASH FRESH CACHE',url,stamp(saved[url].checkedAt));note(saved[url]);return saved[url];}
@@ -108,7 +129,7 @@ async function main(){
  const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
  let saved={};
  try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
- const {request, remaining, oldest} = makeRequest(origin,{saved,validate:true,pace:1000});
+ const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:1000});
  const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
  for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
  const [shop,prob]=outcomes.map(r=>r.status==='fulfilled'?r.value.items:[]);

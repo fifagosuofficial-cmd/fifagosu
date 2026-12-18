@@ -314,7 +314,7 @@
   <!-- ===== 팩 오픈 ===== -->
   <section class="sim-panel" id="simPack"{% if sim_panel!='pack' %} hidden{% endif %}>
     <div class="sim-shelf-h"><h2>지금 웹 상점에서 파는 팩</h2><small id="smPSrc">{% if pack_initial %}{{ pack_initial.label|e }}{% else %}불러오는 중…{% endif %}</small></div>
-    <div class="sim-shelf" id="smPShelf">{% if pack_initial %}{{ pack_initial.html|safe }}{% endif %}</div>
+    <div class="sim-shelf" id="smPShelf"{% if pack_initial %} data-initial-label="{{ pack_initial.label|e }}" data-initial-expires="{{ pack_initial.expires }}"{% endif %}>{% if pack_initial %}{{ pack_initial.html|safe }}{% endif %}</div>
     <div class="sim-shelf-h"><h2>크리스탈 상점 상자</h2><small>크리스탈로 바꾸는 상자</small></div>
     <div class="sim-shelf sim-shelf-sm" id="smPShelf2">{% if pack_initial %}{{ pack_initial.boxes|safe }}{% endif %}</div>
     <div class="sim-open" id="smPOpen" hidden>

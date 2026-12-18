@@ -58,3 +58,34 @@ for node in events.select("#event-agenda li a"):
     assert any(node["href"]==row["url"] for row in payload["items"])
 print("EVENTS", len(events.select("#event-agenda li")), "agenda rows")
 print("PASS: initial HTML from the real collection snapshot")
+
+
+if len(sys.argv) > 2:
+    snapshot = json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
+    for mode, page in (("win","sim/index.html"),("top","sim/return/index.html")):
+        entry = snapshot.get(mode)
+        initial = doc(page).select_one("#effOut")
+        if entry:
+            expected = BeautifulSoup(entry["html"], "html.parser").select(".eff-row")
+            actual = initial.select(".eff-row")
+            assert len(actual)==len(expected)==entry["count"] and len(actual)<=30
+            for a,e in zip(actual,expected):
+                assert a["data-pick"]==e["data-pick"] and a["data-g"]==e["data-g"]
+                assert a.get_text(strip=True)==e.get_text(strip=True)
+            assert initial["data-initial-mode"]==mode
+            print("ENHANCEMENT", mode, len(actual), "exact verified snapshot rows", snapshot["date"])
+        else:
+            assert not initial.select(".eff-row")
+            print("ENHANCEMENT", mode, "UNAVAILABLE: no verified rows")
+    if snapshot.get("cash"):
+        cash=doc("sim/cash/index.html").select_one("#cashOut")
+        pack=doc("sim/pack/index.html")
+        assert len(cash.select(".cash-row"))==snapshot["cash"]["total"]
+        assert len(cash.select(".cash-row:not(.off)"))==snapshot["cash"]["count"]
+        assert len(pack.select("#smPShelf .sim-pack"))==snapshot["cash"]["total"]
+        print("CASH", snapshot["cash"]["count"], "valued of",snapshot["cash"]["total"],"products")
+        print("PACK",len(pack.select("#smPShelf .sim-pack")),"real products")
+    else:
+        assert not doc("sim/cash/index.html").select("#cashOut .cash-row")
+        assert not doc("sim/pack/index.html").select("#smPShelf .sim-pack")
+        print("CASH/PACK UNAVAILABLE: upstream public data failed; no invented rows")

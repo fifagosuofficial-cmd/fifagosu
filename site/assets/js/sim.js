@@ -34,7 +34,7 @@ function setTab(t){
   tabs.querySelectorAll('[data-sim]').forEach(x=>x.setAttribute('aria-selected',x.dataset.sim===t));
   Object.entries(PANELS).forEach(([k,id])=>$(id).hidden=k!==t);
   document.dispatchEvent(new CustomEvent("fg:ad-layout"));
-  if(t==='eff')effInit();if(t==='enh'){void loadCachedPlans();void loadPool().then(()=>{if(SEL){matShow();drawEv()}})}if(t==='pack')loadShelf();if(t==='cash')cashRun();
+  if(t==='eff')effInit();if(t==='enh'){void loadCachedPlans();void loadPool().then(()=>{if(SEL){matShow();drawEv()}})}if(t==='pack')void loadShelf().catch(()=>{});if(t==='cash')cashRun();
   if(!window.FG_LIVE)try{history.replaceState(history.state,'',location.pathname+location.search+(t==='eff'?'':'#'+t))}catch(e){}
 }
 const liveSim=()=>window.FG_LIVE&&/^\/sim(?:\/|$)/.test(location.pathname);
@@ -66,7 +66,7 @@ function effInit(){
   if(!effInitialMatches())clearEffInitial();
   if(effReady){effRender();if(Date.now()-cachedPlansAt>120000)void loadCachedPlans();return}
   if(effInitP)return effInitP;
-  $('effInfo').textContent='시세를 불러오는 중…';$('effLoading').hidden=false;$('effLoadingText').textContent='전체 강화 시세를 불러오는 중…';$('effLoadingProgress').removeAttribute('value');
+  if(!effInitialMatches())$('effInfo').textContent='시세를 불러오는 중…';$('effLoading').hidden=false;$('effLoadingText').textContent='전체 강화 시세를 불러오는 중…';$('effLoadingProgress').removeAttribute('value');
   effInitP=Promise.all([loadPool(),loadCachedPlans()]).then(()=>{effReady=true;effRender()}).finally(()=>{effInitP=null});
   return effInitP;
 }
@@ -615,7 +615,7 @@ reset();
 const PAPI=(window.FG_API||'/api');
 let LIST=null, SHOP=null, PACK=null, CACHE={}, PARTS={}, LEDGER=null;
 const nn=s=>String(s||'').replace(/^★/,'').replace(/\s+/g,'').toLowerCase();
-async function getJSON(u){const r=await fetch(u);const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||('오류 '+r.status));return j}
+async function getJSON(u){const r=await timedFetch(u,15000);const j=r.body;if(!r.ok||!j)throw new Error(j?.message||('오류 '+r.status));return j}
 const getItem=sn=>CACHE[sn]||(CACHE[sn]=getJSON(PAPI+'/prob?sn='+sn).catch(e=>{delete CACHE[sn];throw e}));
 const findItem=name=>LIST&&LIST.find(x=>nn(x.name)===nn(name));
 /* 패키지 구성품: 웹 상점 상세 페이지 → [{name,count,img}] (+ 넥슨 확률표 매칭) */
@@ -623,17 +623,18 @@ const getParts=pid=>PARTS[pid]||(PARTS[pid]=getJSON(PAPI+'/shop?pid='+pid).then(
 const fcOf=pr=>{const m=String(pr||'').match(/([\d,]+)\s*FC/g);if(!m)return 0;return +m[m.length-1].replace(/[^\d]/g,'')};
 let shelfP=null;
 function loadShelf(){
+  if($('smPShelf').dataset.initialLabel&&Number($('smPShelf').dataset.initialExpires)<=Date.now()/1000){delete $('smPShelf').dataset.initialLabel;$('smPShelf').innerHTML='';$('smPShelf2').innerHTML='';}
   if(!$('smPShelf').children.length)$('smPShelf').innerHTML=fgLoading('상점 상품 조회 중','상품 목록과 확률표를 불러오는 중…');
   if(shelfP)return shelfP;
   loadPool();
   shelfP=(async()=>{
-    try{const [p,s]=await Promise.all([getJSON(PAPI+'/prob'),getJSON(PAPI+'/shop').catch(e=>({items:[],err:e.message}))]);LIST=p.items;SHOP=s.items||[];
+    try{const [p,s]=await Promise.all([getJSON(PAPI+'/prob'),getJSON(PAPI+'/shop')]);if(!Array.isArray(p.items)||!p.items.length||!Array.isArray(s.items)||!s.items.length)throw Error('상점·확률 목록을 확인하지 못했습니다.');LIST=p.items;SHOP=s.items;
       const shopHtml=SHOP.map(x=>{const it=findItem(x.name);return `<button type="button" class="sim-pack${it?'':' pkg'}" data-pid="${x.pid}"${it?` data-sn="${it.sn}"`:''}><img src="${H(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${H(x.name)}</b><span class="pr">${H(x.price)}</span><small>${it?H(x.date):'패키지 · 구성품을 이어서 열어요'}</small></button>`}).join('');
-      $('smPShelf').innerHTML=shopHtml||`<p class="sim-note">${H(s.err||'상점 목록을 불러오지 못했어요.')}</p>`;
+      delete $('smPShelf').dataset.initialLabel;$('smPShelf').innerHTML=shopHtml||`<p class="sim-note">${H(s.err||'상점 목록을 불러오지 못했어요.')}</p>`;
       const boxes=LIST.filter(x=>/크리스탈\s*\d+개\s*상자/.test(x.name)&&!/^\[/.test(x.name.replace(/^\[TM[^\]]*\]\s*/,'')));
       $('smPShelf2').innerHTML=boxes.map(x=>{const n=(x.name.match(/크리스탈\s*(\d+)개/)||[])[1]||'';return `<button type="button" class="sim-pack crystal" data-sn="${x.sn}"><span class="cr-ico">◆<i>${n}</i></span><b>${H(x.name)}</b></button>`}).join('');
       $('smPSrc').textContent=`웹 상점 ${SHOP.length}개 상품 · 넥슨 확률 공개 아이템 ${LIST.length}개`;
-    }catch(e){$('smPSrc').textContent='불러오지 못했어요: '+e.message;shelfP=null;throw e}
+    }catch(e){const label=$('smPShelf').dataset.initialLabel;$('smPSrc').textContent=label?label+' · 실시간 갱신 실패':'불러오지 못했어요: '+e.message;shelfP=null;throw e}
   })();
   return shelfP;
 }

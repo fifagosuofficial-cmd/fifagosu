@@ -32,9 +32,12 @@ async function main(){
  async function request(url){
   if(!/^\/api\/(?:shop|prob)(?:\?(?:pid|sn)=\d+)?$/.test(url)||budget--<=0||Date.now()>=deadline)throw Error('공개 데이터 확인 한도');
   const r=await fetch('https://fifagosu.com'+url,{signal:AbortSignal.timeout(Math.max(1,Math.min(10000,deadline-Date.now()))),headers:{'User-Agent':'FIFAGOSU-build-validation/1.0','Accept':'application/json'}});
-  if(!r.ok)throw Error('공개 데이터 HTTP '+r.status);return r.json();
+  if(!r.ok){const j=await r.json().catch(()=>({}));throw Error(url+' HTTP '+r.status+' '+String(j.message||'').slice(0,160))}return r.json();
  }
- const [shop,prob]=await Promise.all([request('/api/shop'),request('/api/prob')]);
+ const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
+ for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
+ if(outcomes.some(r=>r.status==='rejected'))throw Error('공개 상점 또는 확률 데이터 확인 실패');
+ const [shop,prob]=outcomes.map(r=>r.value);
  const now=Math.floor(Date.now()/1000),snap=await generate(pool.items,seasons,shop.items,prob.items,request,now,pool.date);
  const previous=fs.existsSync(out)?JSON.parse(fs.readFileSync(out,'utf8')):{};
  if(previous.date&&previous.date!==snap.date)throw Error('Mismatched market snapshot');

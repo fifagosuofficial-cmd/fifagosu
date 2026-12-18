@@ -1,0 +1,26 @@
+name: Validate real probability build
+on:
+  push:
+    branches: [fix/probability-health-20261218]
+    paths: ['.github/workflows/probability-build-check.yml']
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test fresh cache handling
+        run: node --test tests/test_cash_initial.cjs
+      - name: Read market snapshot
+        run: |
+          git fetch --depth=1 origin data:refs/remotes/origin/data
+          git checkout origin/data -- data/market/pool.json data/meta/seasonid.json
+      - name: Calculate from actual public data
+        run: |
+          node tools/build_cash_initial.cjs data "$RUNNER_TEMP/cash.json"
+          node -e 'const s=require(process.argv[1]);console.log("ACTUAL CASH",s.cash.mode,s.cash.count,s.cash.total,"PACK",s.pack.mode,s.pack.total);if(s.cash.mode!=="live"||s.cash.count<1||s.pack.mode!=="live")process.exitCode=1' "$RUNNER_TEMP/cash.json"

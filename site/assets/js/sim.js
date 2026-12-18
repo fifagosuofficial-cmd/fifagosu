@@ -613,7 +613,7 @@ reset();
 
 /* ================= 팩 오픈 ================= */
 const PAPI=(window.FG_API||'/api');
-let LIST=null, SHOP=null, PACK=null, CACHE={}, PARTS={}, LEDGER=null;
+let LIST=null, SHOP=null, PACK=null, CACHE={}, PARTS={}, LEDGER=null, packToken=0;
 const nn=s=>String(s||'').replace(/^★/,'').replace(/\s+/g,'').toLowerCase();
 async function getJSON(u){const r=await timedFetch(u,15000);const j=r.body;if(!r.ok||!j)throw new Error(j?.message||('오류 '+r.status));return j}
 const getItem=sn=>CACHE[sn]||(CACHE[sn]=getJSON(PAPI+'/prob?sn='+sn).catch(e=>{delete CACHE[sn];throw e}));
@@ -639,33 +639,45 @@ function loadShelf(){
   return shelfP;
 }
 function partsHtml(parts){
-  return `<b>구성품</b><ul>${parts.map(p=>`<li class="${p.it?'':'off'}"><span>${H(p.name)}</span><em>× ${p.count}</em>${p.it?'':'<small>확률 정보 없음 · 제외</small>'}</li>`).join('')}</ul>`;
+  return `<b>구성품</b><ul>${parts.map(p=>`<li class="${p.it?'':'off'}"><span>${H(p.name)}</span><em>× ${p.count}</em>${p.it?'':fixedCashBp(p.name)?'<small>확정 BP</small>':cashPackLike(p.name)?'<small>확률 정보 없음 · 제외</small>':'<small>확정 지급 · BP 환산 기준 없음</small>'}</li>`).join('')}</ul>`;
 }
 document.getElementById('simPack').addEventListener('click',async e=>{
   const b=e.target.closest('.sim-pack[data-sn],.sim-pack[data-pid]');if(!b||b.classList.contains('off'))return;
   document.querySelectorAll('.sim-pack').forEach(x=>x.classList.toggle('on',x===b));
-  const sn=b.dataset.sn?+b.dataset.sn:0,shopItem=SHOP&&b.dataset.pid?SHOP.find(x=>String(x.pid)===b.dataset.pid):null;
-  $('smPOpen').hidden=false;$('smPName').textContent='불러오는 중…';$('smPParts').hidden=true;
+  const sn=b.dataset.sn?+b.dataset.sn:0,shopItem=SHOP&&b.dataset.pid?SHOP.find(x=>String(x.pid)===b.dataset.pid):null,token=++packToken;
+  // 이전 상품의 팩·개봉 기록이 새 상품에 남지 않게 먼저 비워요.
+  PACK=null;LEDGER=null;$('smPReveal').innerHTML='';renderLedger();$('smPTable').innerHTML='';
+  $('smPOpen').hidden=false;$('smPName').textContent='불러오는 중…';$('smPParts').hidden=true;$('smPMeta').textContent='';
+  let next;
   try{
-    if(sn){const it=await getItem(sn);PACK={it,parts:null,shop:shopItem||null,fc:shopItem?fcOf(shopItem.price):0,name:it.name};}
+    if(sn){const it=await getItem(sn);next={it,parts:null,shop:shopItem||null,fc:shopItem?fcOf(shopItem.price):0,name:it.name};}
     else{const parts=await getParts(shopItem.pid),use=parts.filter(p=>p.it);
-      if(!use.length)throw new Error('구성품의 확률 정보를 찾지 못했어요');
+      if(!use.length&&!parts.some(p=>fixedCashBp(p.name)))throw new Error('구성품의 확률 정보를 찾지 못했어요');
       await Promise.all(use.map(async p=>{p.data=await getItem(p.it.sn)}));
-      PACK={it:null,parts,shop:shopItem,fc:fcOf(shopItem.price),name:shopItem.name};}
-  }catch(err){$('smPName').textContent='불러오지 못했어요: '+err.message;return}
+      next={it:null,parts:parts.map(p=>({...p})),shop:shopItem,fc:fcOf(shopItem.price),name:shopItem.name};}
+  }catch(err){if(token===packToken)$('smPName').textContent='불러오지 못했어요: '+err.message;return}
+  if(token!==packToken)return;
+  PACK=next;
   $('smPImg').src=shopItem?shopItem.img:'';$('smPImg').hidden=!shopItem;
   $('smPName').textContent=PACK.name;$('smPMeta').textContent=[shopItem?shopItem.price:'',shopItem?shopItem.date:(PACK.it&&PACK.it.period?'기간 '+PACK.it.period:'')].filter(Boolean).join(' · ');
   if(PACK.parts){$('smPParts').innerHTML=partsHtml(PACK.parts);$('smPParts').hidden=false}
-  LEDGER={n:0,fc:0,bp:0,pv:0,best:null,hist:[]};$('smPReveal').innerHTML='';renderLedger();renderTable(PACK.it||PACK.parts.find(p=>p.data).data);
+  LEDGER={n:0,fc:0,bp:0,pv:0,best:null,hist:[]};$('smPReveal').innerHTML='';renderLedger();renderTable(PACK.it||(PACK.parts.find(p=>p.data)||{}).data);
   $('smPOpen').scrollIntoView({behavior:'smooth',block:'start'});
 });
 
-/* 확률 뽑기 + 상자 속 팩 이어 열기 */
+/* 확률 뽑기 + 상자 속 팩 이어 열기. 하위 확률표를 못 읽으면 팩 이름을 결과로 보여 주지 않고 오류로 멈춰요. */
 function pick(rows){const tot=rows.reduce((a,r)=>a+r.p,0);let x=Math.random()*tot;for(const r of rows){x-=r.p;if(x<=0)return r}return rows[rows.length-1]}
-async function openChain(item,depth=1){
-  const r=pick(item.rows),step={n:r.n,p:r.p,amt:r.amt,from:item.name};
-  if(depth<4){const sub=findItem(r.n);if(sub&&sub.sn!==item.sn){try{const it=await getItem(sub.sn);return [step].concat(await openChain(it,depth+1))}catch(_){}}}
-  return [step];
+async function openChains(item,depth=1,trail=[],seen=[]){
+  const mode=cashTableMode(item.rows);if(mode==='bad')throw new Error('확률표 합계를 확인할 수 없어요');
+  const out=[];
+  for(const r of mode==='all'?item.rows:[pick(item.rows)]){
+    const chain=trail.concat({n:r.n,p:mode==='all'?100:r.p,amt:r.amt,from:item.name}),sub=findItem(r.n);
+    if(sub&&sub.sn!==item.sn&&!seen.includes(sub.sn)){
+      if(depth>=cashDepth())throw new Error('상자 단계가 너무 깊어요');
+      out.push(...await openChains(await getItem(sub.sn),depth+1,chain,seen.concat(item.sn)));
+    }else out.push(chain);
+  }
+  return out;
 }
 /* '기준가 TOP N'을 피파고수 시세 풀에서 실제 선수로
    - 클래스: 확률표 행 이름 앞부분('UC, SPT, 25UCL … · 기준가 TOP 1')에 넥슨이 적어 둔 목록을 그대로 써요.
@@ -708,7 +720,7 @@ function poolPairs(R){
 }
 function playerFor(rank,packName,rowName){
   if(!POOL)return null;const R=packRule(packName,rowName);if(!R)return null;
-  const L=poolPairs(R);if(!L.length)return null;const it=L[Math.min(L.length-1,rank-1)];
+  const L=poolPairs(R);if(!(rank>=1&&rank<=L.length))return null;const it=L[rank-1];
   return {id:it[1],name:it[2],sid:Math.floor(it[1]/1e6),ovr:it[3]+(GRADE_BONUS[it[4]]||0),g:it[4],v:it[0]};
 }
 /* 개수: 확률표의 개수 칸 그대로 (예: 행운의 BP 카드 x80 — 웹 상점 구성품에도 x80으로 적혀 있어요) */
@@ -732,8 +744,12 @@ function resolve(chain){
   return {kind:'etc',label:f.n,prob,chain};
 }
 async function openOnce(){
-  if(PACK.it)return [resolve(await openChain(PACK.it))];
-  const out=[];for(const p of PACK.parts){if(!p.data)continue;for(let i=0;i<p.count;i++)out.push(resolve(await openChain(p.data)))}
+  if(PACK.it)return (await openChains(PACK.it)).map(resolve);
+  const out=[];for(const p of PACK.parts){
+    const fixed=fixedCashBp(p.name);
+    if(!p.data&&fixed){out.push({kind:'bp',bp:fixed*p.count,label:won(fixed*p.count)+' BP',prob:1,chain:[]});continue}
+    if(!p.data){out.push({kind:'etc',label:p.name+(p.count>1?` ×${p.count}`:''),prob:1,chain:[]});continue}
+    for(let i=0;i<p.count;i++)out.push(...(await openChains(p.data)).map(resolve))}
   return out;
 }
 const valOf=r=>(r.pl&&r.pl.v)||r.bp||0;
@@ -742,7 +758,7 @@ function cardHtml(r,i){
   let face='';
   if(r.kind==='bp')face=`<div class="rv-bp"><span>BP</span><b>${H(r.label)}</b></div>`;
   else if(r.kind==='pl'&&r.pl)face=`<div class="rv-img">${bigImg(r.pl.id)}</div><div class="rv-badge">${bigBadge(r.pl.sid)}<span class="gchip g-${GRADE_CLS(r.pl.g)}">${r.pl.g}</span></div><b class="rv-name">${H(r.pl.name)}</b><span class="rv-v">${fmtBP(r.pl.v)}</span>`;
-  else if(r.kind==='pl')face=`<b class="rv-name">${H(r.label)}</b><span class="rv-v">시세 매칭 준비 중</span>`;
+  else if(r.kind==='pl')face=`<b class="rv-name">${H(r.label)}</b><span class="rv-v">시세 확인 불가</span>`;
   else face=`<b class="rv-name">${H(r.label)}</b>`;
   return `<div class="rv${rare?' rare':''}" style="--d:${Math.min(i,11)*0.15}s"><div class="rv-in"><div class="rv-back"></div><div class="rv-front">${face}<small class="rv-p">${(r.prob*100).toFixed(r.prob<0.0001?6:r.prob<0.01?4:2)}%</small></div></div></div>`;
 }
@@ -816,28 +832,58 @@ function namedCashRow(name,previous){
   return {season,player:{id:card.id,grade,price}};
 }
 
+/* 확률표 형식 — 'one': 한 번 뽑기(합계 100%, 반올림 오차 0.5%p 이내)
+   'all': 모든 줄이 100%로 공개된 확정 지급 상자(예: '11강 + 3억 BP'). 두 보상을 모두 받아요.
+   그 밖의 합계는 임의로 나누지 않고 확인 불가로 둬요. */
+function cashTableMode(rows){
+  if(!Array.isArray(rows)||!rows.length||rows.some(r=>!r||!Number.isFinite(r.p)||r.p<0||r.p>100))return 'bad';
+  const tot=rows.reduce((a,r)=>a+r.p,0);
+  if(Math.abs(tot-100)<=0.5)return 'one';
+  if(rows.length>1&&rows.every(r=>Math.abs(r.p-100)<1e-9))return 'all';
+  return 'bad';
+}
+function cashDepth(){return 6}
+/* 확률표가 없는 구성품: 팩·BP처럼 보이면 수집 실패, 아니면 확정 지급되는 특수 보상(이벤트 재화 등)이에요. */
+function cashPackLike(n){return /Top\s*Price|선수\s*팩|BP\s*카드|BP\s*상자|BP\s*패키지/i.test(String(n||''))}
+/* 선수·BP 보상 줄('TOP N', '선수 (N강)', BP·팩 이름)은 값을 못 매기면 '값 모름'이에요. 그 밖의 줄(이벤트 재화·시뮬레이션권 등)은 BP 환산 기준이 없는 특수 보상으로 따로 보여 줘요. */
+function cashPlayerRow(n){return /TOP\s*[\d,]+/i.test(n)||/\(\s*\d+\s*강\s*\)\s*$/.test(n)||/BP|Top\s*Price|선수\s*팩/i.test(n)}
+function cashSpecialName(n){return String(n||'').replace(/개봉일 0~1시 사이 /,'').trim()}
+function cashAddSpecial(to,from,mult){for(const [k,v] of Object.entries(from||{}))to[k]=(to[k]||0)+v*mult}
+
 const EVC={};
 function rowPlayerVal(rank,packName,rowName){
   const R=packRule(packName,rowName);if(!R||!POOL)return null;
-  const L=poolPairs(R);if(!L.length)return null;return L[Math.min(L.length-1,rank-1)][0];
+  const L=poolPairs(R);
+  // 공식 순위가 수집 시세 안에 실제로 있어야 해요. 마지막 순위 선수 가격으로 대신 채우지 않아요.
+  return rank>=1&&rank<=L.length?L[rank-1][0]:null;
 }
+/* 결과: bp(BP 카드 합), pv(선수 시세 합, 수수료 전), miss(선수 시세를 못 매긴 확률),
+   fail(확률표 수집·형식 오류 확률), special({보상 이름: 기대 개수}, BP 환산 기준 없음) */
 function evItem(item,depth=1,ancestors=[]){
-  if(ancestors.includes(item.sn))return Promise.resolve({bp:0,pv:0,miss:1});
+  if(ancestors.includes(item.sn))return Promise.resolve({bp:0,pv:0,miss:0,fail:1,special:{},why:'순환 참조'});
   const key=[item.sn,POOL?3:0,depth,ancestors.join(',')].join('|');if(EVC[key])return EVC[key];
   return EVC[key]=(async()=>{
-    const tot=item.rows.reduce((a,r)=>a+r.p,0);if(!Number.isFinite(tot)||tot<=0||item.rows.some(r=>!Number.isFinite(r.p)||r.p<0))return {bp:0,pv:0,miss:1};const acc={bp:0,pv:0,miss:0};let namedSeason=null;
+    const mode=cashTableMode(item.rows);
+    if(mode==='bad')return {bp:0,pv:0,miss:0,fail:1,special:{},why:'확률 합계 이상'};
+    const tot=item.rows.reduce((a,r)=>a+r.p,0),acc={bp:0,pv:0,miss:0,fail:0,special:{}};let namedSeason=null;
     for(const r of item.rows){
-      const w=r.p/tot,amt=amtOf(r.amt);
+      const w=mode==='all'?1:r.p/tot,amt=amtOf(r.amt);
       const named=namedCashRow(r.n,namedSeason);namedSeason=named.season;
-      const sub=depth<4&&findItem(r.n);
-      // 상자 속 상자도 개수만큼 곱해요 (예: 행운의 BP 카드 x80)
-      if(sub&&sub.sn!==item.sn){try{const e=await evItem(await getItem(sub.sn),depth+1,[...ancestors,item.sn]);acc.bp+=w*amt*e.bp;acc.pv+=w*amt*e.pv;acc.miss+=w*e.miss;continue}catch(_){acc.miss+=w;continue}}
+      const sub=findItem(r.n);
+      // 상자 속 상자도 개수만큼 곱해요 (예: 행운의 BP 카드 x55)
+      if(sub&&sub.sn!==item.sn){
+        if(depth>=cashDepth()){acc.fail+=w;continue}
+        try{const e=await evItem(await getItem(sub.sn),depth+1,[...ancestors,item.sn]);acc.bp+=w*amt*e.bp;acc.pv+=w*amt*e.pv;acc.miss+=w*e.miss;acc.fail+=w*e.fail;cashAddSpecial(acc.special,e.special,w*amt);continue}
+        catch(_){acc.fail+=w;continue}
+      }
       const bp=bpOf(r.n,item.name);if(bp){acc.bp+=w*amt*bp;continue}
       const tm=r.n.match(/TOP\s*([\d,]+)/i);
       if(tm){const v=rowPlayerVal(+tm[1].replace(/,/g,''),item.name,r.n);if(v!=null){acc.pv+=w*amt*v;continue}}
       if(named.player){acc.pv+=w*amt*named.player.price;continue}
-      acc.miss+=w;
+      if(cashPlayerRow(r.n)){acc.miss+=w;continue}
+      cashAddSpecial(acc.special,{[cashSpecialName(r.n)]:1},w*amt);
     }
+    acc.miss=Math.min(1,acc.miss);acc.fail=Math.min(1,acc.fail);
     return acc;
   })();
 }
@@ -848,23 +894,28 @@ function fixedCashBp(name){
   const value=Number(m[1].replace(/,/g,''))*(m[2]==='억'?1e8:1e4);
   return Number.isSafeInteger(value)&&value>0?value:0;
 }
+/* 결제 수단: 가격 끝의 'N FC' 또는 'N MP'. FC와 MP는 서로 환산하지 않아요. */
+function cashCost(price){const m=String(price||'').match(/([\d,]+)\s*(FC|MP)\s*$/i);return m?{unit:m[2].toUpperCase(),amount:+m[1].replace(/,/g,'')}:{unit:'',amount:0}}
 async function calculateCashProduct(s){
-  const fc=fcOf(s.price),row={s,fc,bp:0,pv:0,miss:0,skip:[],ok:false,valueKnown:false};
+  const cost=cashCost(s.price),row={s,fc:cost.unit==='FC'?cost.amount:0,unit:cost.unit,cost:cost.amount,bp:0,pv:0,miss:0,fail:0,special:{},skip:[],ok:false,valueKnown:false,status:'unavailable'};
+  const add=(e,count)=>{row.bp+=count*e.bp;row.pv+=count*e.pv;row.miss=Math.max(row.miss,e.miss);row.fail=Math.max(row.fail,e.fail);cashAddSpecial(row.special,e.special,count)};
   try{
     const it=findItem(s.name);
     const fixed=fixedCashBp(s.name);
-    if(it&&fixed){row.bp=fixed}
-    else if(it){const e=await evItem(await getItem(it.sn));Object.assign(row,{bp:e.bp,pv:e.pv,miss:e.miss})}
+    if(fixed){row.bp=fixed}
+    else if(it){add(await evItem(await getItem(it.sn)),1)}
     else{const parts=await getParts(s.pid);
       for(const p of parts){
         const guaranteed=fixedCashBp(p.name);
-        if(guaranteed){row.bp+=p.count*guaranteed;continue}
-        if(!p.it){row.skip.push(p.name);continue}
-        try{const e=await evItem(await getItem(p.it.sn));row.bp+=p.count*e.bp;row.pv+=p.count*e.pv;row.miss=Math.max(row.miss,e.miss)}catch{row.skip.push(p.name)}
+        if(guaranteed&&!p.it){row.bp+=p.count*guaranteed;continue}
+        if(!p.it){if(cashPackLike(p.name)){row.skip.push(p.name);row.fail=1}else cashAddSpecial(row.special,{[p.name]:1},p.count);continue}
+        try{add(await evItem(await getItem(p.it.sn)),p.count)}catch{row.skip.push(p.name);row.fail=1}
       }}
-  }catch(e){row.err=e.message}
+  }catch(e){row.err=e.message;row.fail=1}
   row.valueKnown=Number.isFinite(row.bp)&&Number.isFinite(row.pv)&&row.bp+row.pv>0;
-  row.ok=!!fc&&row.valueKnown;
+  const hasSpecial=Object.keys(row.special).length>0;
+  row.status=row.fail>1e-9||row.err?(row.valueKnown?'partial':'unavailable'):row.miss>1e-9?(row.valueKnown?'partial':'unavailable'):row.valueKnown?'complete':hasSpecial?'special':'unavailable';
+  row.ok=row.cost>0&&row.valueKnown;
   return row;
 }
 let cashRows=null,cashBusy=false;
@@ -888,24 +939,31 @@ async function cashRun(){
 }
 function cashInitialMatches(){const d=$('cashOut').dataset;return !!d.initialLabel&&(d.reference==='1'||feeRate()===.4&&Number(d.initialExpires)>Date.now()/1000)}
 function clearCashInitial(){if(!$('cashOut').dataset.initialLabel)return;delete $('cashOut').dataset.initialLabel;$('cashOut').innerHTML='';$('cashSrc').textContent='계산 준비 중…'}
+function cashSpecialText(special){
+  return Object.entries(special||{}).map(([k,v])=>{const whole=Math.abs(v-Math.round(v))<1e-9;return `${k} ${whole?Math.round(v).toLocaleString():'기대 '+v.toFixed(v<10?2:1)}개`}).join(', ');
+}
 function cashRender(reference=false){
   if(!cashRows){if(!cashInitialMatches())clearCashInitial();return}
   delete $('cashOut').dataset.initialLabel;
   if(!reference)delete $('cashOut').dataset.reference;
   if($('cashReferenceSources'))$('cashReferenceSources').hidden=true;
-  const fee=feeRate(),rs=cashRows.map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.fc?r.net/r.fc*1000:0}));
-  const complete = r => !reference && r.ok && r.miss <= 1e-9 && !r.skip.length && !r.err;
-  rs.sort((a,b)=>(complete(b)-complete(a))||(b.ok-a.ok)||(b.per-a.per));
-  let rank = 0;
+  const fee=feeRate(),rs=cashRows.map(r=>({...r,unit:r.unit||(r.fc?'FC':''),cost:r.cost||r.fc,status:r.status||(r.ok&&r.miss<=1e-9&&!r.skip.length&&!r.err?'complete':r.ok?'partial':'unavailable'),special:r.special||{}})).map(r=>({...r,net:r.bp+r.pv*(1-fee)})).map(r=>({...r,per:r.cost?r.net/r.cost*1000:0}));
+  // FC 순위는 공식 확률·시세로 BP 보상을 모두 계산한 FC 상품만 매겨요. MP 상품은 FC와 환산하지 않고 따로 보여 줘요.
+  const complete=r=>!reference&&r.ok&&r.status==='complete';
+  const group=r=>complete(r)?0:r.ok?1:r.status==='special'?2:3;
+  const sort=list=>list.sort((a,b)=>(group(a)-group(b))||(b.per-a.per));
+  const fc=sort(rs.filter(r=>r.unit!=='MP')),mp=sort(rs.filter(r=>r.unit==='MP'));
   const max=Math.max(1,...rs.map(r=>r.per));
-  $('cashSrc').textContent=`웹 상점 ${rs.length}개 상품 · 수수료 ${(fee*100).toFixed(1).replace(/\.0$/,'')}% 적용${POOL?'':' · 선수 시세가 없어 일부 보상은 가치를 확인할 수 없어요'}`;
-  $('cashOut').innerHTML=rs.map(r=>`<button type="button" class="cash-row${r.ok?(complete(r)?'':' partial'):' off'}" data-pid="${r.s.pid}"${reference?' disabled':''}>
-    <span class="cr-rank">${complete(r)?++rank:'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&(r.miss>0||r.skip.length||r.err)?' · 부분 추정':''}${r.err?' · '+H(r.err):''}</small></span>
-    <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>1,000 FC당</small></span>
+  const row=(r,rank)=>{const extra=cashSpecialText(r.special),label=r.unit==='MP'?'1,000 MP당':'1,000 FC당';return `<button type="button" class="cash-row${r.ok?(complete(r)?'':' partial'):' off'}" data-pid="${r.s.pid}"${reference?' disabled':''}>
+    <span class="cr-rank">${rank||'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
+    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&!complete(r)&&!reference?' · 부분 추정':''}${r.status==='special'?' · BP 환산 기준 없음':''}${extra?` · 별도 보상: ${H(extra)}`:''}${r.err?' · '+H(r.err):''}</small></span>
+    <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>${label}</small></span>
     <span class="cr-one"><b>${r.valueKnown?won(r.net):'-'}</b><small>1회 기대 BP</small></span>
     <span class="er-meter" aria-hidden="true"><i style="width:${r.ok?Math.max(3,r.per/max*100):0}%"></i></span>
-  </button>`).join('');
+  </button>`};
+  let fcRank=0,mpRank=0;
+  $('cashSrc').textContent=`웹 상점 ${rs.length}개 상품 · 수수료 ${(fee*100).toFixed(1).replace(/\.0$/,'')}% 적용${POOL?'':' · 선수 시세가 없어 일부 보상은 가치를 확인할 수 없어요'}`;
+  $('cashOut').innerHTML=fc.map(r=>row(r,complete(r)?++fcRank:0)).join('')+(mp.length?`<p class="sim-note">마일리지(MP) 상품</p>`+mp.map(r=>row(r,complete(r)?++mpRank:0)).join(''):'');
 }
 onFee.push(cashRender);
 $('cashOut').addEventListener('click',e=>{const b=e.target.closest('[data-pid]');if(!b||b.classList.contains('off'))return;if(liveSim()){const q=new URLSearchParams({product:b.dataset.pid});location.assign('/sim/pack/?'+q);return}setTab('pack');loadShelf().then(()=>{const t=[...document.querySelectorAll('#smPShelf .sim-pack[data-pid]')].find(x=>x.dataset.pid===b.dataset.pid);if(t)t.click()})});

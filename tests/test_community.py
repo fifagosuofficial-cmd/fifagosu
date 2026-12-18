@@ -48,7 +48,7 @@ def test_board_compact_columns_and_view_counter(tmp_path):
     for col in ("분류", "제목", "글쓴이", "날짜", "조회", "추천"):
         assert f'<th scope="col">{col}</th>' in html
     assert '<tbody id="fcPosts">' in html
-    assert 'id="fcPreviewHint"' in html
+    assert 'id="fcPreviewHint"' not in html
     assert 'id="fcBoardList"' in html
     assert 'id="fcComposer"' in html
     assert 'id="fcSearchMode"' in html

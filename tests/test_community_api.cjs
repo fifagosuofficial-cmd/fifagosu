@@ -681,3 +681,27 @@ test("retired board publishing endpoint rejects requests",async()=>{
   assert.equal(count(),before);
  }finally{sql.close()}
 });
+
+test("public board bootstrap is independent of pending or rejected member request",async()=>{
+ const vm=require("node:vm");
+ const js=fs.readFileSync(path.join(__dirname,"../site/assets/js/community.js"),"utf8");
+ const start=js.indexOf("async function bootPublicBoard("),end=js.indexOf("const initialBoardId=",start);
+ assert.ok(start>=0&&end>start);
+ for(const id of [0,3]){
+   let rejectMe,reads=0,lists=0;
+   const elements={fcWrite:{disabled:true},fcPosts:{innerHTML:""}};
+   const context={member:null,currentPost:null,selected:0,category:"all",postSeq:0,listSeq:0,listReady:false,
+     profile(){},syncMobileWrite(){},setBoardMode(){},$:(key)=>elements[key],
+     get:()=>new Promise((_,reject)=>{rejectMe=reject}),
+     loadPosts:async()=>{lists++;context.listSeq++;context.listReady=true},
+     readPost:async(id,record)=>{reads++;assert.equal(record,true);context.postSeq++;context.currentPost={id};context.selected=id},
+     boardError:e=>{throw e},status:e=>{throw Error(e)}};
+   vm.createContext(context);
+   await vm.runInContext(js.slice(start,end)+"\nbootPublicBoard("+id+")",context);
+   assert.equal(lists,id?0:1);assert.equal(reads,id?1:0);
+   rejectMe(Error("blocked"));
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.equal(lists,id?0:1);assert.equal(reads,id?1:0);
+   assert.equal(elements.fcWrite.disabled,true);
+ }
+});

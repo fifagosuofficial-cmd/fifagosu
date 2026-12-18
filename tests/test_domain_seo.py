@@ -26,3 +26,20 @@ def test_domain_metadata_and_sitemap(tmp_path):
     assert DOMAIN + "/diag" in urls
     assert "Sitemap: " + DOMAIN + "/sitemap.xml" in (out / "robots.txt").read_text("utf-8")
     assert "fifagosu.pages.dev" not in (out / "fun/index.html").read_text("utf-8")
+
+    # Google-style longest-match rules: exact route or query, never siblings.
+    rules = [(line.split(": ", 1)[0], line.split(": ", 1)[1])
+             for line in (out / "robots.txt").read_text("utf-8").splitlines()
+             if line.startswith(("Allow: ", "Disallow: "))]
+    def permitted(url):
+        matches = [(len(rule.rstrip("$")), action == "Allow")
+                   for action, rule in rules
+                   if (url == rule[:-1] if rule.endswith("$") else url.startswith(rule))]
+        return max(matches, default=(0, True))[1]
+    for route in ("/api/community/posts", "/api/community/post", "/api/prob", "/api/shop"):
+        assert permitted(route) and permitted(route + "?id=3")
+        assert not permitted(route + "/private")
+        assert not permitted(route + "-private")
+    for route in ("/api/community/me", "/api/community/traffic", "/api/community/admin",
+                  "/api/community/mine", "/api/summary", "/api/boost", "/admin/", "/mypage/"):
+        assert not permitted(route)

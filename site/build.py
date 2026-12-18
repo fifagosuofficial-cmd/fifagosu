@@ -774,7 +774,14 @@ def main(argv=None):
     else:
         (out / "ads.txt").unlink(missing_ok=True)
     (out / "robots.txt").write_text(
-        "User-agent: *\nDisallow: /api/\nDisallow: /user/\nDisallow: /preview/\nDisallow: /mypage/\nDisallow: /admin/\n\n"
+        "User-agent: *\nDisallow: /api/\n"
+        # Public read resources required for normal board and pack/cash rendering.
+        # Match exact paths, with or without a query; do not expose sibling routes.
+        "Allow: /api/community/posts$\nAllow: /api/community/posts?\n"
+        "Allow: /api/community/post$\nAllow: /api/community/post?\n"
+        "Allow: /api/prob$\nAllow: /api/prob?\n"
+        "Allow: /api/shop$\nAllow: /api/shop?\n"
+        "Disallow: /user/\nDisallow: /preview/\nDisallow: /mypage/\nDisallow: /admin/\n\n"
         f"Sitemap: {site_url}/sitemap.xml\n", encoding="utf-8")
     today = dt.datetime.now(KST).strftime("%Y-%m-%d")
     urls = "".join(f"<url><loc>{u}</loc><lastmod>{today}</lastmod></url>" for u in sitemap)

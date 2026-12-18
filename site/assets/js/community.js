@@ -393,6 +393,40 @@ if(screen==="admin"){
  $("fcAdminBody").addEventListener("submit",delegated("form[data-contact-id]",async e=>{if(socialSaving)return;const f=e.target.closest("form[data-contact-id]"),v=form(f);socialSaving=true;const b=f.querySelector("button[type=submit]");b.disabled=true;try{await post("admin/contact",{id:Number(f.dataset.contactId),status:v.status,reply:v.reply||""});status("처리 상태를 저장했습니다.");await loadAdminFeedback()}finally{socialSaving=false;b.disabled=false}}));
  $("fcAdminBody").onclick=delegated("[data-feedback-tab],[data-feedback-refresh],[data-chat-moderate],[data-report-action],[data-ops-range],[data-traffic-range],[data-adsense-range],[data-adsense-refresh],[data-jump],[data-admin]",async e=>{const feedback=e.target.closest("[data-feedback-tab]");if(feedback&&Object.hasOwn(feedbackStates,feedback.dataset.feedbackTab)){feedbackTab=feedback.dataset.feedbackTab;renderAdmin();return}if(e.target.closest("[data-feedback-refresh]")){await loadAdmin();return}const chat=e.target.closest("[data-chat-moderate]");if(chat){if(chat.disabled)return;chat.disabled=true;try{await post("admin/live-chat",{id:chat.dataset.chatLegacy==="true"?Number(chat.dataset.chatModerate):chat.dataset.chatModerate,hidden:chat.dataset.chatHidden==="true"});await loadAdminFeedback()}finally{chat.disabled=false}return}const report=e.target.closest("[data-report-action]");if(report){await reportAction(report.dataset.reportAction);return}const ops=e.target.closest("[data-ops-range]");if(ops){opsRange=Number(ops.dataset.opsRange);await loadOps();return}const adRange=e.target.closest("[data-adsense-range]");if(adRange){adsenseRange=adRange.dataset.adsenseRange;renderAdmin();return}if(e.target.closest("[data-adsense-refresh]")){await loadAdsense();return}const range=e.target.closest("[data-traffic-range]");if(range){trafficRange=Number(range.dataset.trafficRange);await loadTraffic();return}const jump=e.target.closest("[data-jump]");if(jump&&Object.hasOwn(adminLabels,jump.dataset.jump)){await selectAdmin(jump.dataset.jump);return}const b=e.target.closest("[data-admin]");if(!b)return;const [type,id,flag]=b.dataset.admin.split(":");if(type==="member-detail"){await showMember(id);return}if(type==="points"){if(adminPointBusy)return;const raw=prompt("지급은 양수, 차감은 음수로 입력하세요. (예: 100 또는 -50)");if(raw===null)return;const amount=Number(raw);if(!Number.isSafeInteger(amount)||amount===0||Math.abs(amount)>100000)throw Error("1~100,000 범위의 정수를 입력하세요.");const reason=prompt("포인트 조정 사유 (개인정보 입력 금지)");if(!reason?.trim()||!confirm((amount>0?"지급 ":"차감 ")+Math.abs(amount)+" 포인트를 적용할까요?"))return;const key=JSON.stringify({id,amount,reason});if(!adminPointRequest||adminPointRequest.key!==key)adminPointRequest={key,id:crypto.randomUUID()};adminPointBusy=true;try{await post("admin/points",{id,amount,reason,request_id:adminPointRequest.id});adminPointRequest=null;await loadAdmin()}finally{adminPointBusy=false}return}const reason=prompt(type==="feedback"?"회원에게 전달할 답변":"처리 사유");if(!reason)return;if(type==="member-sessions"&&!confirm("이 회원의 모든 로그인 세션을 종료할까요?"))return;await post("admin/"+type,{id:type.startsWith("member")?id:Number(id),reason,hidden:flag==="1",suspended:flag==="1"});await loadAdmin()});
 }
+// Public board content must not wait for optional member/profile requests.
+async function bootPublicBoard(initialId){
+  profile();
+  void get("me").then(j=>{
+    member=j.member;
+    profile();
+    $("fcWrite").disabled=category==="popular"||!member?.nickname||!!member.suspended||!!member.needsPolicy;
+    syncMobileWrite();
+    if(member&&currentPost&&selected===currentPost.id){
+      void readPost(selected).catch(()=>{});
+    }
+  }).catch(()=>{/* Optional profile failure leaves the public board usable. */});
+  if(initialId>0){
+    const seq=postSeq+1;
+    try{await readPost(initialId,true)}catch(e){
+      if(seq!==postSeq)return;
+      boardError(e);
+      if(!listReady)void loadPosts().catch(()=>{});
+    }
+  }else{
+    setBoardMode("list");
+    const seq=listSeq+1;
+    try{await loadPosts()}catch(e){
+      if(seq!==listSeq)return;
+      status(e.message||"게시글 목록을 불러오지 못했습니다.",true);
+      if(!listReady)$("fcPosts").innerHTML='<tr><td colspan="6" class="fc-empty">게시글 목록을 불러오지 못했습니다.</td></tr>';
+    }
+  }
+}
+const initialBoardId=screen==="board"?Number(query.get("id")):0;
+if(screen==="board"&&(initialBoardId>0||!(Number(query.get("edit"))>0||query.has("write")||query.get("compose")==="1"))){
+  void bootPublicBoard(initialBoardId);
+  return;
+}
 (async()=>{try{const meP=get("me"),initialId=screen==="board"?Number(query.get("id")):0,initialPost=initialId>0?get("post?id="+initialId).catch(error=>({error})):null;const j=await meP;member=j.member;profile();if(screen==="board"){if(initialId>0)await readPost(initialId,true,initialPost);else if(Number(query.get("edit"))>0)await openComposer(Number(query.get("edit")));else if(query.has("write")||query.get("compose")==="1")await openComposer();else{setBoardMode("list");await loadPosts()}}
  if(screen==="mypage"&&member?.nickname&&!member.suspended&&!member.needsPolicy)await loadMine();if(screen==="admin"){if(member?.admin&&member.nickname&&!member.suspended&&!member.needsPolicy)await loadAdmin();else status("관리자만 접근할 수 있습니다.",true)}
 }catch(e){if(e.unavailable){status("");}else status("회원 서비스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.",true);if(screen==="board"){["fcFind","fcPrev","fcNext","fcWrite","fcSearch"].forEach(k=>$(k).disabled=true);previewBoard();$("fcTabs").onclick=e=>{const b=e.target.closest("[data-tab]");if(!b)return;category=b.dataset.tab;previewBoard()}}if(screen==="mypage"){if(!member||member.needsPolicy&&!member.suspended){$("fcLogin").hidden=false;syncSignIn();status("회원 정보를 불러오지 못했습니다. 필수 동의 후 Google 로그인을 다시 시도해 주세요.",true)}else{$("fcLogin").hidden=true;status("회원 활동 정보를 불러오지 못했습니다. 다시 확인해 주세요.",true)}$("fcMine").hidden=!(member&&!member.needsPolicy&&!member.suspended);if(!$("fcMine").hidden){tabs($("fcMineTabs"),mineLabels,mineTab);$("fcMineTabs").querySelectorAll("button").forEach(b=>b.disabled=true);$("fcMineBody").textContent="회원 활동 정보를 불러오지 못했습니다."}}if(screen==="admin"){$("fcAdmin").hidden=false;tabs($("fcAdminTabs"),adminLabels,adminTab);$("fcAdminTabs").querySelectorAll("button").forEach(b=>b.disabled=true);$("fcAdminBody").textContent="관리자 인증 서버 연결 전 화면입니다. 실제 회원 정보는 표시되지 않습니다."}}})();

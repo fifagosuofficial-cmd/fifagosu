@@ -1,0 +1,8 @@
+# AdSense improvement handoff — 2026-12-18
+- Branch: fix/adsense-p0-validation-20261218; production main was 8bc48acfaa6ca0eff86e637979f8db287987a25c when work began.
+- P0 commit 03d5924223a3810475d5bd8c1e9b78d85e83c73e: exact public robots rules and independent board loading. Existing test run 50224956110 passed. Actual Google and pack/cash render still require verification after deployment.
+- P1 market commit 9c032ed853d480f54aea191b270bc53a287ea07e: full default rank snapshot, actual dates, preserve matching snapshot on fetch failure. First CI failed because the synthetic fixture supplied only 100 positive entries before the duplicate cap; corrected the fixture to 160 positive entries in 130e5d65aeb3c5fd4b1d3a1591e27c641927adc2. No ranking formula changed.
+- P1 meta commit efb05d0e523a4dbdb67a89fcfe2d2918e91dd3f5: initial official mode, actual sample counts, shot table, trait ranking, goal charts. Its CI also had the same market fixture failure.
+- P1 calendar commit 130e5d65aeb3c5fd4b1d3a1591e27c641927adc2: initial month grid and actual event agenda.
+- Branch-only data-build workflow is validation only. It reads collection data from data branch and never deploys, modifies D1, or uses secrets. Remove the branch-only workflow before production merge, or leave it dormant with explicit review.
+- Remaining: verify latest CI and real-data build, initial card/strength/cash/pack content, actual UI parity, detailed URL HTTP/canonical, sitemap freshness, news content/ads states, P2/P3, deployment and real Google tests. No production deployment/merge/settings modification or resubmission at this stage.

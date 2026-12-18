@@ -1,0 +1,38 @@
+name: AdSense public HTML validation (no deploy)
+on:
+  push:
+    branches: [fix/adsense-p0-validation-20261218]
+permissions:
+  contents: read
+jobs:
+  data-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch published collection snapshot only
+        run: |
+          git fetch --depth=1 origin data:refs/remotes/origin/data
+          git rev-parse origin/data
+          git checkout origin/data -- data
+      - name: Build without deploying or calling production services
+        run: |
+          pip install -q -r crawler/requirements.txt -r site/requirements.txt
+          python site/build.py --data data --out dist
+          python tools/verify_public_initial.py dist
+      - name: Check deployment-equivalent static asset limits
+        run: |
+          cp -r functions dist/
+          cp -r data dist/
+          rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json dist/data/market/summary.json
+          rm -rf dist/data/weekly
+          python - <<'PY'
+          from pathlib import Path
+          files = [p for p in Path("dist").rglob("*") if p.is_file()]
+          large = [str(p) for p in files if p.stat().st_size > 25*1024*1024]
+          print("FILES", len(files), "OVERSIZED", large)
+          assert len(files) <= 18000 and not large
+          PY

@@ -102,17 +102,34 @@ test('failed live inputs show a short public reason, not request internals', asy
  }finally{console.warn=warn}
 });
 
-test('edge retry may use the official alternate Pages origin with validation',async()=>{
- const calls=[],saved={},now=Math.floor(Date.now()/1000);
- const body={sn:9,checkedAt:now,rows:[{n:'BP',p:100}]};
- const {request}=makeRequest('https://fifagosu.com',{alternateOrigin:'https://fifagosu.pages.dev',saved,validate:true,pause:async()=>{},fetcher:async u=>{calls.push(u);return calls.length===1?new Response('error code: 502',{status:502,headers:{server:'cloudflare','content-type':'text/plain'}}):Response.json(body)}});
- assert.deepEqual(await request('/api/prob?sn=9'),body);
- assert.deepEqual(calls,['https://fifagosu.com/api/prob?sn=9&fg-test=1','https://fifagosu.pages.dev/api/prob?sn=9&fg-test=1']);
- assert.deepEqual(saved['/api/prob?sn=9'],body);
+
+test('fresh cache first and offline build never call upstream',async()=>{
+ const now=Math.floor(Date.now()/1000),body={sn:9,checkedAt:now,rows:[{n:'BP',p:100}]},saved={'/api/prob?sn=9':body};
+ for(const opts of [{preferFresh:true},{cacheOnly:true}]){
+  const {request}=makeRequest('https://fifagosu.com',{...opts,saved,validate:true,fetcher:async()=>assert.fail('fresh cache must not make a network request')});
+  assert.deepEqual(await request('/api/prob?sn=9'),body);
+ }
+ const {request}=makeRequest('https://fifagosu.com',{cacheOnly:true,saved,fetcher:async()=>assert.fail('offline build must not call upstream')});
+ await assert.rejects(request('/api/prob?sn=10'),/snapshot missing or expired/);
 });
-test('official access denial never triggers alternate origin',async()=>{
- const calls=[];
- const {request}=makeRequest('https://fifagosu.com',{alternateOrigin:'https://fifagosu.pages.dev',pause:async()=>{},fetcher:async u=>{calls.push(u);return Response.json({code:'prob_upstream',message:'넥슨 확률 페이지 응답 오류(403)예요.'},{status:502})}});
- await assert.rejects(request('/api/prob?sn=9'),/403/);
+test('explicit 429 stops the collection but validated cached data remains usable',async()=>{
+ const calls=[],now=Math.floor(Date.now()/1000),body={sn:10,checkedAt:now,rows:[{n:'BP',p:100}]};
+ const {request}=makeRequest('https://fifagosu.com',{saved:{'/api/prob?sn=10':body},preferFresh:true,pause:async()=>{},fetcher:async u=>{calls.push(u);return Response.json({code:'prob_upstream',message:'넥슨 확률 페이지 응답 오류(429)예요.'},{status:502})}});
+ await assert.rejects(request('/api/prob?sn=9'),/429/);
+ await assert.rejects(request('/api/prob?sn=11'),/collection paused/);
+ assert.deepEqual(await request('/api/prob?sn=10'),body);
  assert.equal(calls.length,1);
+});
+test('repeated plain gateway errors stop new requests instead of alternating hostnames',async()=>{
+ let calls=0;
+ const {request}=makeRequest('https://fifagosu.com',{pause:async()=>{},fetcher:async()=>{calls++;return new Response('error code: 502',{status:502,headers:{server:'cloudflare','content-type':'text/plain'}})}});
+ await assert.rejects(request('/api/prob?sn=9'),/HTTP 502/);
+ await assert.rejects(request('/api/prob?sn=10'),/collection paused/);
+ assert.equal(calls,2);
+});
+test('refreshing a still valid cached response preserves it when collection is limited',async()=>{
+ const now=Math.floor(Date.now()/1000),body={sn:9,checkedAt:now-15000,rows:[{n:'BP',p:100}]};
+ let calls=0;
+ const {request}=makeRequest('https://fifagosu.com',{saved:{'/api/prob?sn=9':body},preferFresh:true,refreshAfter:14400,pause:async()=>{},fetcher:async()=>{calls++;return new Response('',{status:429})}});
+ assert.deepEqual(await request('/api/prob?sn=9'),body);assert.equal(calls,1);
 });

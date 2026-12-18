@@ -73,12 +73,13 @@ jobs:
         env:
           PREVIEW: ${{ steps.preview_build.outputs.deployment-url }}
         run: |
-          curl -fsSI --retry 3 --max-time 20 "$PREVIEW/" | grep -i '^x-robots-tag:.*noindex'
-          curl -fsS --max-time 20 "$PREVIEW/sim/cash/" -o "$RUNNER_TEMP/cash.html"
+          fetch_preview() { curl --retry 7 --retry-all-errors --retry-delay 3 --max-time 20 "$@"; }
+          fetch_preview -fsSI "$PREVIEW/" | grep -i '^x-robots-tag:.*noindex'
+          fetch_preview -fsS -w 'cash %{http_code}\n' "$PREVIEW/sim/cash/" -o "$RUNNER_TEMP/cash.html"
           grep -q 'class="cash-row' "$RUNNER_TEMP/cash.html"
-          curl -fsS --max-time 20 "$PREVIEW/sim/pack/" -o "$RUNNER_TEMP/pack.html"
+          fetch_preview -fsS -w 'pack %{http_code}\n' "$PREVIEW/sim/pack/" -o "$RUNNER_TEMP/pack.html"
           grep -q 'class="sim-pack' "$RUNNER_TEMP/pack.html"
-          curl -fsS --max-time 20 "$PREVIEW/board/" -o "$RUNNER_TEMP/board.html"
+          fetch_preview -fsS -w 'board %{http_code}\n' "$PREVIEW/board/" -o "$RUNNER_TEMP/board.html"
           grep -q 'data-initial-board="list"' "$RUNNER_TEMP/board.html"
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$PREVIEW/cards/0/")" = 404
           prob_status=$(curl -sS -o "$RUNNER_TEMP/prob.json" -w '%{http_code}' --max-time 20 "$PREVIEW/api/prob" || true)

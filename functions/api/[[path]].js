@@ -148,10 +148,12 @@ async function prob(url, waitUntil) {
   if (!sn) {
     const items = []; const seen = new Set();
     for (const m of html.matchAll(/href\s*=\s*["\x27](?:https:\/\/iteminfo\.nexon\.com)?\/probability\/fco\?sn=(\d+)["\x27][^>]*>([\s\S]*?)<\/a>/gi)) {
-      if (seen.has(m[1])) continue; seen.add(m[1]);
-      items.push({ sn: +m[1], name: strip(m[2]) });
+      const name = strip(m[2]);
+      if (!name || seen.has(m[1])) continue;
+      seen.add(m[1]);
+      items.push({ sn: +m[1], name });
     }
-    if (!items.length) return json(502, { message: '확률 목록을 읽지 못했어요.' });
+    if (!items.length) return json(502, { code: 'prob_parse', message: '확률 목록을 읽지 못했어요.' }, {'cache-control':'no-store'});
     body = { source: PROB, items };
   } else {
     const name = strip((html.match(/<h3 class="name">([\s\S]*?)<\/h3>/) || [])[1] || '');
@@ -171,7 +173,7 @@ async function prob(url, waitUntil) {
       if (carry && !n.startsWith(carry) && names.length === 1 && /TOP|기준가|순위/.test(n)) n = carry + ' · ' + n;
       rows.push({ n, amt, p: pct });
     }
-    if (!rows.length) return json(502, { message: '확률표를 읽지 못했어요.' });
+    if (!name || !rows.length) return json(502, { code: 'prob_parse', message: '확률표를 읽지 못했어요.' }, {'cache-control':'no-store'});
     body = { source: PROB + '?sn=' + sn, sn: +sn, name, period, rows };
   }
   const res = json(200, body, { 'cache-control': 'public, max-age=21600' });
@@ -244,9 +246,10 @@ export async function onRequest(ctx) {
       const body = await res.clone().json().catch(() => null);
       if (!body || !(body.code || body.message)) return json(502, { code: 'upstream', message: `넥슨 API 응답 오류(${res.status})예요. 잠시 후 다시 시도해 주세요.` });
     }
+    if (res.status >= 500) res.headers.set('cache-control', 'no-store');
     return res;
   } catch (e) {
-    return json(502, { code: 'upstream', message: '넥슨 서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.' });
+    return json(502, { code: 'upstream', message: '넥슨 서버 연결이 불안정해요. 잠시 후 다시 시도해 주세요.' }, {'cache-control':'no-store'});
   }
 }
 

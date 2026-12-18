@@ -25,15 +25,40 @@ async function generate(pool,seasons,shop,items,request,now,date){
  const source='상점 확인 '+stamp+' KST · '+date+' 수집 시세';
  return {date,generated:now,pack:{html:shelfHtml,boxes:boxHtml,label:source+' · 웹 상점 '+shop.length+'개 상품 · 넥슨 확률 공개 아이템 '+list.length+'개',expires:now+21600},cash:{html:nodes.cashOut.innerHTML,label:source+' · '+nodes.cashSrc.textContent+' · 계산 가능 '+count+'/'+shop.length+'건',expires:now+21600,count,total:shop.length}};
 }
+function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+ const deadline = Date.now() + 120000;
+ let budget = 75;
+ const request = async url => {
+  if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
+  for (let attempt = 0; attempt < 2; attempt++) {
+   const timeLeft = deadline - Date.now();
+   if (budget <= 0 || timeLeft <= 0) throw Error(url + ' 공개 데이터 확인 한도');
+   budget--;
+   let r;
+   try {
+    r = await fetcher(origin + url, { signal: AbortSignal.timeout(Math.min(10000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
+   } catch (error) {
+    if (attempt === 1) throw Error(url + ' ' + (error.name || 'fetch error'), {cause: error});
+    await pause(750);
+    continue;
+   }
+   if (r.ok) return r.json();
+   const j = await r.json().catch(() => ({}));
+   const detail = [j.code, j.message].filter(value => typeof value === 'string').join(' ').slice(0, 160);
+   const error = Error([url, 'HTTP', r.status, detail].filter(Boolean).join(' '));
+   if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse') throw error;
+   console.warn('CASH INPUT RETRY', error.message);
+   await pause(750);
+  }
+ };
+ return {request, remaining: () => budget};
+}
 async function main(){
- const [dir,out]=process.argv.slice(2);if(!dir||!out)throw Error('Usage: node tools/build_cash_initial.cjs data /tmp/sim-initial.json');
+ const [dir,out,api='https://fifagosu.com']=process.argv.slice(2);if(!dir||!out)throw Error('Usage: node tools/build_cash_initial.cjs data /tmp/sim-initial.json [api-origin]');
+ const origin = new URL(api).origin;
+ if (origin !== api || !/^https:\/\/(?:fifagosu\.com|[a-z\d-]+\.fifagosu\.pages\.dev)$/.test(origin)) throw Error('지원하지 않는 API 주소');
  const pool=JSON.parse(fs.readFileSync(path.join(dir,'market/pool.json'),'utf8')),seasons=JSON.parse(fs.readFileSync(path.join(dir,'meta/seasonid.json'),'utf8'));
- const deadline=Date.now()+120000;let budget=75;
- async function request(url){
-  if(!/^\/api\/(?:shop|prob)(?:\?(?:pid|sn)=\d+)?$/.test(url)||budget--<=0||Date.now()>=deadline)throw Error('공개 데이터 확인 한도');
-  const r=await fetch('https://fifagosu.com'+url,{signal:AbortSignal.timeout(Math.max(1,Math.min(10000,deadline-Date.now()))),headers:{'User-Agent':'FIFAGOSU-build-validation/1.0','Accept':'application/json'}});
-  if(!r.ok){const j=await r.json().catch(()=>({}));throw Error(url+' HTTP '+r.status+' '+String(j.message||'').slice(0,160))}return r.json();
- }
+ const {request, remaining} = makeRequest(origin);
  const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
  for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
  if(outcomes.some(r=>r.status==='rejected'))throw Error('공개 상점 또는 확률 데이터 확인 실패');
@@ -42,7 +67,7 @@ async function main(){
  const previous=fs.existsSync(out)?JSON.parse(fs.readFileSync(out,'utf8')):{};
  if(previous.date&&previous.date!==snap.date)throw Error('Mismatched market snapshot');
  fs.writeFileSync(out,JSON.stringify({...snap,...previous,pack:snap.pack,cash:snap.cash}));
- console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'remaining request budget',budget);
+ console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'remaining request budget',remaining());
 }
-module.exports={generate};
+module.exports={generate,makeRequest};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1});

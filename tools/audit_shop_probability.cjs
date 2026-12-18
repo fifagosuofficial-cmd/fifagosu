@@ -1,3 +1,4 @@
+const {execFileSync}=require('node:child_process');
 const origin = 'https://fifagosu.com';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => String(s||'').replace(/^★/,'').replace(/\s+/g,'').toLowerCase();
@@ -8,10 +9,20 @@ async function request(path) {
   await sleep(600);
   let result;
   try {
-    const response = await fetch(origin+path,{signal:AbortSignal.timeout(15000),headers:{Accept:'application/json','User-Agent':'FIFAGOSU-build-validation/1.0'}});
-    const body = await response.json().catch(()=>({}));
-    result = {status:response.status, ...body};
-    console.log('ENDPOINT',path,response.status,body.code||'',body.message||'',Array.isArray(body.rows)?'rows='+body.rows.length:'');
+    const url=origin+path+(path.includes('?')?'&':'?')+'fg-test=1';
+    const raw=execFileSync('python3',['-c',`import sys,urllib.request,urllib.error,json
+q=urllib.request.Request(sys.argv[1],headers={"User-Agent":"FIFAGOSU-build-validation/1.0","Cache-Control":"no-cache"})
+try:
+ r=urllib.request.urlopen(q,timeout=15)
+except urllib.error.HTTPError as e:
+ r=e
+with r:
+ print(json.dumps({"status":r.status,"type":r.headers.get("content-type"),"ray":r.headers.get("cf-ray"),"body":r.read().decode("utf-8","replace")}))
+`,url],{encoding:'utf8',maxBuffer:16*1024*1024,timeout:20000});
+    const response=JSON.parse(raw);let body={};
+    try{body=JSON.parse(response.body)}catch{}
+    result={...body,status:response.status};
+    console.log('ENDPOINT',path,response.status,body.code||'',body.message||'',Array.isArray(body.rows)?'rows='+body.rows.length:'',response.status!==200?JSON.stringify({type:response.type,ray:response.ray,body:response.body.slice(0,240)}):'');
   } catch(e) {
     result={status:0, code:e.name}; console.log('ENDPOINT',path,0,e.name);
   }

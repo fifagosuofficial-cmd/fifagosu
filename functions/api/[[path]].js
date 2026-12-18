@@ -149,6 +149,13 @@ async function cachedPublic(cache, key, valid) {
     return null;
   }
 }
+function publicFailure(up, code, label) {
+  if (up?.status === 429) {
+    const retry = up.headers.get('retry-after');
+    return json(429, {code, message: label + ' 요청이 제한되어 잠시 후 다시 시도해 주세요.'}, {'cache-control':'no-store','retry-after':retry || '60'});
+  }
+  return json(502, {code, message: label + ' 응답 오류(' + (up?.status || 'connection') + ')예요.'}, {'cache-control':'no-store'});
+}
 const strip = (h) => h.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 async function prob(url, waitUntil) {
   const sn = url.searchParams.get('sn');
@@ -158,7 +165,7 @@ async function prob(url, waitUntil) {
   const hit = await cachedPublic(cache, key, (b) => sn ? b.sn === +sn && Array.isArray(b.rows) && b.rows.length > 0 : Array.isArray(b.items) && b.items.length > 0);
   if (hit) return hit;
   const up = await publicFetch(PROB + (sn ? '?sn=' + sn : ''), { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-prob/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } });
-  if (!up || !up.ok) return json(502, { code: 'prob_upstream', message: `넥슨 확률 페이지 응답 오류(${up?.status || 'connection'})예요.` }, {'cache-control':'no-store'});
+  if (!up || !up.ok) return publicFailure(up, 'prob_upstream', '넥슨 확률 페이지');
   const html = await up.text();
   let body;
   if (!sn) {
@@ -235,7 +242,7 @@ async function shopParts(pid, waitUntil) {
   const hit = await cachedPublic(cache, key, (b) => b.pid === +pid && Array.isArray(b.parts) && b.parts.length > 0);
   if (hit) return hit;
   const up = await publicFetch('https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } }).catch(() => null);
-  if (!up || !up.ok) return json(502, { message: '넥슨 웹 상점 응답 오류예요.' });
+  if (!up || !up.ok) return publicFailure(up, 'shop_upstream', '넥슨 웹 상점');
   const html = await up.text();
   const list = (html.split('<ul class="product">')[1] || '').split('</ul>')[0];
   const parts = [];

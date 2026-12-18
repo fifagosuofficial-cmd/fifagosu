@@ -85,14 +85,18 @@ function validResponse(url, body){
 function freshResponse(url,body,now=Math.floor(Date.now()/1000)){
  return validResponse(url,body)&&Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=now&&now-body.checkedAt<21600;
 }
-function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0, alternateOrigin = null } = {}) {
- const deadline = Date.now() + 240000;
- let budget = 100, oldest = Math.floor(Date.now()/1000);
+function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0, preferFresh = false, refreshAfter = 21600, cacheOnly = false, maxRequests = 100, maxDuration = 240000 } = {}) {
+ const deadline = Date.now() + maxDuration;
+ let budget = maxRequests, oldest = Math.floor(Date.now()/1000), blocked = null, consecutiveGateways = 0;
  const note=body=>{if(Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=oldest)oldest=body.checkedAt;};
  const request = async url => {
   if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
+  const cached=()=>saved&&freshResponse(url,saved[url])?saved[url]:null;
+  const prior=cached();
+  if(prior&&(cacheOnly||(preferFresh&&Math.floor(Date.now()/1000)-prior.checkedAt<refreshAfter))){note(prior);return prior;}
   try {
-  let targetOrigin=origin;
+  if(cacheOnly)throw Error(url+' verified snapshot missing or expired');
+  if(blocked)throw Error(url+' collection paused: '+blocked);
   for (let attempt = 0; attempt < 2; attempt++) {
    if(pace&&url.includes('?'))await pause(pace);
    const timeLeft = deadline - Date.now();
@@ -100,7 +104,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    budget--;
    let r;
    try {
-    r = await fetcher(targetOrigin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(20000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
+    r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(20000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
    } catch (error) {
     if (attempt === 1) throw Error(url + ' ' + (error.name || 'fetch error'), {cause: error});
     await pause(1500);
@@ -110,7 +114,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
     const body=await r.json();
     if(validate&&!validResponse(url,body))throw Error(url+' invalid public response');
     if(saved&&freshResponse(url,body))saved[url]=body;
-    note(body);return body;
+    consecutiveGateways=0;note(body);return body;
    }
    const text = await r.text().catch(() => '');
    let j = {}; try { j = JSON.parse(text) || {}; } catch {}
@@ -118,13 +122,12 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    // Edge-generated errors are not produced by the site's function; keep the evidence (type, server, Ray ID, body) in the build log.
    const edge = 'non-JSON/undetailed response; ' + [r.headers.get('content-type')||'unknown type', r.headers.get('server') && 'server ' + r.headers.get('server'), r.headers.get('cf-ray') && 'ray ' + r.headers.get('cf-ray'), text && 'body ' + JSON.stringify(text.replace(/\s+/g, ' ').slice(0, 200))].filter(Boolean).join('; ');
    const error = Error([url, 'HTTP', r.status, detail||edge].filter(Boolean).join(' '));
-   if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse' || /\(403\)/.test(detail)) throw error;
+   // Respect explicit upstream rate limits/access denials; stop all further collection in this run.
+   if(r.status===429||r.status===403||/\((429|403)\)/.test(detail)){blocked='upstream access/rate limit';console.warn('CASH COLLECTION PAUSED',error.message);throw error;}
+   // Plain edge gateway failures may hide upstream throttling. Stop rather than hammering it.
+   if([502,503,504].includes(r.status)&&!detail){if(++consecutiveGateways>=2){blocked='repeated gateway failures';console.warn('CASH COLLECTION PAUSED',error.message);throw error;}}
+   if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse') throw error;
    console.warn('CASH INPUT RETRY', error.message);
-   // Only retry a Cloudflare-generated gateway failure via the same site's official Pages hostname.
-   // Never alternate on a Nexon denial or parser error; the same response validation applies.
-   if(alternateOrigin&&r.status===502&&!detail&&!/json/i.test(r.headers.get('content-type')||'')&&/cloudflare/i.test(r.headers.get('server')||'')){
-    targetOrigin=alternateOrigin;console.warn('CASH ALTERNATE ORIGIN',url,targetOrigin);
-   }
    await pause(1500);
   }
   } catch(e) {
@@ -142,8 +145,10 @@ async function main(){
  const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
  let saved={};
  try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
- const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:1000,alternateOrigin:origin==='https://fifagosu.com'?'https://fifagosu.pages.dev':null});
- const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
+ const collector=process.env.FG_PROB_COLLECT==='1',cacheOnly=process.env.FG_PROB_CACHE_ONLY==='1';
+ const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:3000,preferFresh:true,refreshAfter:collector?14400:21600,cacheOnly,maxRequests:collector?40:100,maxDuration:collector?480000:240000});
+ // Sequential list requests ensure a rate limit prevents subsequent outbound calls.
+ const outcomes=[];for(const url of ['/api/shop','/api/prob']){try{outcomes.push({status:'fulfilled',value:await request(url)})}catch(reason){outcomes.push({status:'rejected',reason})}}
  for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
  const [shop,prob]=outcomes.map(r=>r.status==='fulfilled'?r.value.items:[]);
  const now=Math.floor(Date.now()/1000),snap=await generate(pool.items,seasons,shop,prob,request,now,pool.date);

@@ -133,3 +133,15 @@ test('refreshing a still valid cached response preserves it when collection is l
  const {request}=makeRequest('https://fifagosu.com',{saved:{'/api/prob?sn=9':body},preferFresh:true,refreshAfter:14400,pause:async()=>{},fetcher:async()=>{calls++;return new Response('',{status:429})}});
  assert.deepEqual(await request('/api/prob?sn=9'),body);assert.equal(calls,1);
 });
+
+test('Retry-After persists across independent collection runs without blocking fresh verified inputs',async()=>{
+ const now=Math.floor(Date.now()/1000),body={sn:10,checkedAt:now,rows:[{n:'BP',p:100}]},saved={'/api/prob?sn=10':body};
+ let calls=0;
+ const opts={saved,preferFresh:true,pause:async()=>{},fetcher:async()=>{calls++;return new Response('',{status:429,headers:{'retry-after':'7200'}})}};
+ await assert.rejects(makeRequest('https://fifagosu.com',opts).request('/api/prob?sn=9'),/429/);
+ assert.ok(saved.__cooldownUntil>=now+7200);
+ const resumed=makeRequest('https://fifagosu.com',opts);
+ await assert.rejects(resumed.request('/api/prob?sn=11'),/saved upstream cooldown/);
+ assert.deepEqual(await resumed.request('/api/prob?sn=10'),body);
+ assert.equal(calls,1);
+});

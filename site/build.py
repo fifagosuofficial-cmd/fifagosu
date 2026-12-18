@@ -474,6 +474,35 @@ def market_period_views(data_dir, market):
 
 
 
+def initial_market_detail(payload):
+    """Same unfiltered default ordering and duplicate cap as marketRank in app.js."""
+    if not payload:
+        return None
+    items = payload["items"] if payload["ready"] else []
+    fallback = bool(items) and not any(x.get("impact") is not None for x in items)
+    sort = "pct" if fallback else "impact"
+    rank = "rp" if fallback else "ri"
+
+    def rows(direction):
+        ordered = sorted((x for x in items if x["d"] * direction > 0
+                          and (fallback or x.get("impact") is not None)),
+                         key=lambda x: x[rank])
+        counts, result = {}, []
+        for item in ordered:
+            card = item["id"]
+            if not fallback and counts.get(card, 0) >= 2:
+                continue
+            counts[card] = counts.get(card, 0) + 1
+            result.append(item)
+            if len(result) == 100:
+                break
+        return result
+
+    return {**{key: value for key, value in payload.items() if key != "items"},
+            "sort": sort, "fallback": fallback, "count": len(items),
+            "up": rows(1), "down": rows(-1)}
+
+
 def squad_catalog(data_dir, out):
     """Build compact, position-specific recommendation catalogs from real snapshots.
     No external calls. Club career is a candidate eligibility, not verified activation.
@@ -686,6 +715,7 @@ def main(argv=None):
         market["collectedAt"] = run.get("at", "") if run.get("date") == market.get("date") else ""
     market_seasons = {int(s["seasonId"]): s for s in (_load(data_dir / "meta/seasonid.json") or []) if "seasonId" in s}
     market_payloads = market.pop("_rankPayloads", {}) if market else {}
+    market_detail = initial_market_detail(market_payloads.get("1"))
     market_data_dir = out / "market-data"
     market_data_dir.mkdir(parents=True, exist_ok=True)
     for days, payload in market_payloads.items():
@@ -715,7 +745,7 @@ def main(argv=None):
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
         ctx = dict(common, title=title, description=desc, root=root, canonical=url(path),
                    noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
-                   titles=titles, **extra)
+                   titles=titles, market_detail=market_detail if path == "/market/" else None, **extra)
         f = out / fname
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(env.get_template(tpl).render(**ctx), encoding="utf-8")

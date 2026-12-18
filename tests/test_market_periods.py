@@ -161,3 +161,20 @@ def test_daily_gap_uses_latest_real_snapshot_and_reports_actual_days(tmp_path):
     daily = build.market_period_views(tmp_path, market)["periods"]["1"]
     assert daily["ready"] and not daily["dateFallback"] and daily["actualDays"] == 1
     assert daily["prev"] == "2026-12-18" and daily["risers"][0]["c"] == 10
+
+
+def test_initial_market_detail_matches_full_rank_and_caps_only_impact():
+    items = [{"id": i//3+1, "g": i%3+1, "d": 100-i, "impact": 200-i, "ri": i+1, "rp": i+1}
+             for i in range(160)]
+    payload = {"ready": True, "items": items, "actualDays": 2, "prev": "2026-12-16", "date": "2026-12-18"}
+    detail = build.initial_market_detail(payload)
+    assert detail["sort"] == "impact" and detail["actualDays"] == 2
+    assert len(detail["up"]) == 100 and not detail["down"]
+    assert [x["ri"] for x in detail["up"][:4]] == [1, 2, 4, 5]
+    for row in items:
+        row["impact"] = None
+    detail = build.initial_market_detail(payload)
+    assert detail["sort"] == "pct" and detail["fallback"]
+    assert detail["up"] == items[:100]
+    assert build.initial_market_detail({**payload, "ready": False})["up"] == []
+    assert build.initial_market_detail(None) is None

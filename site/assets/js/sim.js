@@ -841,15 +841,30 @@ function evItem(item,depth=1,ancestors=[]){
     return acc;
   })();
 }
+// A fixed BP card is not a random pack. Use only an exact official item name, never a range or a chance label.
+function fixedCashBp(name){
+  const m=String(name||'').normalize('NFKC').trim().match(/^(?:\[마일리지\]\s*)?BP\s*카드\s+([\d,]+(?:\.\d+)?)\s*(억|만)\s*(?:BP)?$/i);
+  if(!m)return 0;
+  const value=Number(m[1].replace(/,/g,''))*(m[2]==='억'?1e8:1e4);
+  return Number.isSafeInteger(value)&&value>0?value:0;
+}
 async function calculateCashProduct(s){
-  const fc=fcOf(s.price),row={s,fc,bp:0,pv:0,miss:0,skip:[],ok:false};
+  const fc=fcOf(s.price),row={s,fc,bp:0,pv:0,miss:0,skip:[],ok:false,valueKnown:false};
   try{
     const it=findItem(s.name);
-    if(it){const e=await evItem(await getItem(it.sn));Object.assign(row,{bp:e.bp,pv:e.pv,miss:e.miss,ok:true})}
+    const fixed=fixedCashBp(s.name);
+    if(it&&fixed){row.bp=fixed}
+    else if(it){const e=await evItem(await getItem(it.sn));Object.assign(row,{bp:e.bp,pv:e.pv,miss:e.miss})}
     else{const parts=await getParts(s.pid);
-      for(const p of parts){if(!p.it){row.skip.push(p.name);continue}try{const e=await evItem(await getItem(p.it.sn));row.bp+=p.count*e.bp;row.pv+=p.count*e.pv;row.miss=Math.max(row.miss,e.miss);row.ok=true}catch{row.skip.push(p.name)}}}
+      for(const p of parts){
+        const guaranteed=fixedCashBp(p.name);
+        if(guaranteed){row.bp+=p.count*guaranteed;continue}
+        if(!p.it){row.skip.push(p.name);continue}
+        try{const e=await evItem(await getItem(p.it.sn));row.bp+=p.count*e.bp;row.pv+=p.count*e.pv;row.miss=Math.max(row.miss,e.miss)}catch{row.skip.push(p.name)}
+      }}
   }catch(e){row.err=e.message}
-  if(!fc||!Number.isFinite(row.bp)||!Number.isFinite(row.pv)||row.bp+row.pv<=0)row.ok=false;
+  row.valueKnown=Number.isFinite(row.bp)&&Number.isFinite(row.pv)&&row.bp+row.pv>0;
+  row.ok=!!fc&&row.valueKnown;
   return row;
 }
 let cashRows=null,cashBusy=false;
@@ -888,7 +903,7 @@ function cashRender(reference=false){
     <span class="cr-rank">${complete(r)?++rank:'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
     <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&(r.miss>0||r.skip.length||r.err)?' · 부분 추정':''}${r.err?' · '+H(r.err):''}</small></span>
     <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>1,000 FC당</small></span>
-    <span class="cr-one"><b>${r.ok?won(r.net):'-'}</b><small>1회 기대 BP</small></span>
+    <span class="cr-one"><b>${r.valueKnown?won(r.net):'-'}</b><small>1회 기대 BP</small></span>
     <span class="er-meter" aria-hidden="true"><i style="width:${r.ok?Math.max(3,r.per/max*100):0}%"></i></span>
   </button>`).join('');
 }

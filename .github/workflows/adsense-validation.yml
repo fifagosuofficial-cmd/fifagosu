@@ -104,3 +104,14 @@ jobs:
         run: |
           echo "::error::Cloudflare Pages deployment token unavailable; preview verification did not run."
           exit 1
+
+      - name: Compare preview and production on desktop, tablet and mobile
+        if: ${{ !cancelled() && steps.preview_build.outcome == 'success' }}
+        env:
+          VERIFIED: ${{ steps.preview_verified.outputs.deployment-url }}
+          PREVIEW: ${{ steps.preview_build.outputs.deployment-url }}
+          PLAYWRIGHT_MODULE: ${{ runner.temp }}/pages-check/node_modules/playwright
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pages-check" playwright@1.57.0
+          "$RUNNER_TEMP/pages-check/node_modules/.bin/playwright" install chromium
+          node tools/verify_pages_preview.cjs "${VERIFIED:-$PREVIEW}"

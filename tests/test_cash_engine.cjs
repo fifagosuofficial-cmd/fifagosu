@@ -72,6 +72,13 @@ test('a rank beyond the collected market is unknown, not the last player price',
   assert.ok(Math.abs(r.maxComponentUnknownProbability - 0.4) < 1e-9);
 });
 
+test("'Top Price ALL' packs rank every card and grade of the listed class", async () => {
+  const w = world({ 1: { name: 'DR Top Price ALL (11강)', rows: top('DR', 3, 100 / 3) } }, [{ pid: 1, name: 'DR Top Price ALL (11강)', price: '100 FC' }]);
+  const r = row(await w.run(), 1);
+  assert.equal(r.status, 'complete');
+  assert.ok(Math.abs(r.playerValueBeforeFee - 200) < 1e-9);
+});
+
 test('invalid sums, cycles and missing tables are data failures, not special rewards', async () => {
   const w = world({
     1: { name: '이상한 상자', rows: [{ n: 'BP · 10000000', amt: '1', p: 60 }, { n: 'BP · 20000000', amt: '1', p: 60 }] },

@@ -2,6 +2,7 @@ const {test} = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const {DatabaseSync} = require("node:sqlite");
 
 const source = fs.readFileSync(path.resolve(__dirname, "../functions/board/index.js"), "utf8");
 const board = import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
@@ -27,20 +28,28 @@ async function run(query, mockPost = post) {
   };
   const {onRequest} = await board;
   let bind;
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec(fs.readFileSync(path.resolve(__dirname, "../community/schema.sql"), "utf8"));
+  sqlite.exec("CREATE TABLE automated_board_accounts (id TEXT PRIMARY KEY, post_id INTEGER, nickname TEXT)");
+  sqlite.prepare("INSERT INTO posts(id,category,prefix,title,body,created,views,hidden) VALUES(?,?,?,?,?,?,?,?)")
+    .run(post.id,"free","normal",post.title,post.body,post.created,post.views,mockPost ? 0 : 1);
   const response = await onRequest({
     request:new Request("https://fifagosu.com/board/" + query),
     env:{COMMUNITY_DB:{prepare(sql) {
       statements.push(sql);
       assert.match(sql, /^SELECT /);
       assert.match(sql, /WHERE p\.hidden=0/);
+      const stmt = sqlite.prepare(sql);
       return {
         bind(id) {bind = id; return this;},
-        async all() {return {results:[post]};},
-        async first() {return mockPost;},
+        async all() {return {results:stmt.all()};},
+        async first() {return stmt.get(bind);},
       };
     }}},
     next:() => new Response("html", {headers:{"Content-Type":"text/html", ETag:"initial"}}),
   });
+  assert.equal(sqlite.prepare('SELECT views FROM posts WHERE id=7').get().views, post.views);
+  sqlite.close();
   return {response, elements, statements, bind};
 }
 

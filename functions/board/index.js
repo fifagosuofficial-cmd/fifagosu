@@ -86,13 +86,17 @@ export async function onRequest({request, env, next}) {
     const canonical = new URL(postLink(post.id), "https://fifagosu.com").href;
     const title = post.title + " | 피파고수 게시판";
     const description = Array.from(post.body.replace(/\s+/g, " ").trim()).slice(0, 150).join("");
+    const metaDescription = {element(el) {el.setAttribute("content", description);}};
+    const hide = {element(el) {el.setAttribute("hidden", "");}};
     return new HTMLRewriter()
       .on("title", {element(el) {el.setInnerContent(title);}})
       .on('link[rel="canonical"]', {element(el) {el.setAttribute("href", canonical);}})
       .on('meta[property="og:url"]', {element(el) {el.setAttribute("content", canonical);}})
       .on('meta[property="og:title"]', {element(el) {el.setAttribute("content", title);}})
-      .on('meta[name="description"],meta[property="og:description"]', {element(el) {el.setAttribute("content", description);}})
-      .on("#fcBoardHeading,#fcBoardList", {element(el) {el.setAttribute("hidden", "");}})
+      .on('meta[name="description"]', metaDescription)
+      .on('meta[property="og:description"]', metaDescription)
+      .on("#fcBoardHeading", hide)
+      .on("#fcBoardList", hide)
       .on("#fcPost", {element(el) {
         el.removeAttribute("hidden").setAttribute("data-initial-board", String(post.id)).setInnerContent(renderPost(post), options);
       }})

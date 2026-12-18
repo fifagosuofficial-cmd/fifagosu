@@ -154,7 +154,7 @@ async function prob(url, waitUntil) {
       items.push({ sn: +m[1], name });
     }
     if (!items.length) return json(502, { code: 'prob_parse', message: '확률 목록을 읽지 못했어요.' }, {'cache-control':'no-store'});
-    body = { source: PROB, items };
+    body = { source: PROB, checkedAt: Math.floor(Date.now()/1000), items };
   } else {
     const name = strip((html.match(/<h3 class="name">([\s\S]*?)<\/h3>/) || [])[1] || '');
     const period = strip((html.match(/판매 or 획득 가능 기간\s*:\s*([^<]*)/) || [])[1] || '');
@@ -174,7 +174,7 @@ async function prob(url, waitUntil) {
       rows.push({ n, amt, p: pct });
     }
     if (!name || !rows.length) return json(502, { code: 'prob_parse', message: '확률표를 읽지 못했어요.' }, {'cache-control':'no-store'});
-    body = { source: PROB + '?sn=' + sn, sn: +sn, name, period, rows };
+    body = { source: PROB + '?sn=' + sn, checkedAt: Math.floor(Date.now()/1000), sn: +sn, name, period, rows };
   }
   const res = json(200, body, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
@@ -205,7 +205,7 @@ async function shop(waitUntil) {
     items.push({ pid: +pid, name, img, price, date });
   }
   if (!items.length) return json(502, { message: '상점 목록을 읽지 못했어요.' });
-  const res = json(200, { source: 'https://shop.fconline.nexon.com/', items }, { 'cache-control': 'public, max-age=21600' });
+  const res = json(200, { source: 'https://shop.fconline.nexon.com/', checkedAt: Math.floor(Date.now()/1000), items }, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
 }
@@ -232,7 +232,7 @@ async function shopParts(pid, waitUntil) {
     parts.push({ name, count: Math.max(1, Math.min(100, count)), img });
   }
   if (!parts.length) return json(404, { message: '구성품 정보를 찾지 못했어요.' });
-  const res = json(200, { pid: +pid, source: 'https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, parts }, { 'cache-control': 'public, max-age=21600' });
+  const res = json(200, { pid: +pid, source: 'https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, checkedAt: Math.floor(Date.now()/1000), parts }, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
 }

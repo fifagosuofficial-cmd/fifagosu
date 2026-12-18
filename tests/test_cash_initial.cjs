@@ -1,5 +1,5 @@
 const test=require('node:test'),assert=require('node:assert/strict');
-const {generate,makeRequest}=require('../tools/build_cash_initial.cjs');
+const {generate,makeRequest,freshResponse}=require('../tools/build_cash_initial.cjs');
 test('real calculation path retains unknown values and refuses fully unvalued products',async()=>{
  const pool=[[100004000,'선수',120,[1000000,2000000]]],seasons=[{seasonId:100,className:'ICON'}];
  const shop=[{pid:1,name:'BP팩',price:'1,000 FC',img:'https://ssl.nexon.com/a.png'},{pid:2,name:'미확인',price:'1,000 FC',img:'javascript:bad'}];
@@ -22,7 +22,7 @@ test('build retries gateway failures and preserves the upstream error when they 
  });
  assert.deepEqual(await request('/api/prob'), {items:[{sn:25982}]});
  assert.equal(requests.length, 2);
- assert.equal(remaining(), 73);
+ assert.equal(remaining(), 98);
  const offline = makeRequest('https://fifagosu.com', {
   fetcher: async () => Response.json({code:'prob_parse',message:'bad table'}, {status:502}),
   pause: async () => {assert.fail('parse errors must not be retried');},
@@ -52,4 +52,30 @@ test('an unavailable shop is shown only as a dated reference',async()=>{
  assert.equal(x.pack.mode,'reference');
  assert.equal(x.cash.mode,'reference');
  assert.match(x.pack.label,/2026-12-18 판매 당시 참고 자료/);
+});
+
+
+test('only validated official responses within six hours are eligible for build fallback',async()=>{
+ const url='/api/prob?sn=9',now=Math.floor(Date.now()/1000);
+ const body={checkedAt:now-60,sn:9,name:'팩',rows:[{n:'BP',amt:'1',p:100}]};
+ assert.equal(freshResponse(url,body,now),true);
+ assert.equal(freshResponse(url,{...body,checkedAt:now-21600},now),false);
+ assert.equal(freshResponse(url,{...body,sn:10},now),false);
+ assert.equal(freshResponse(url,{...body,rows:[{n:'BP',p:-1}]},now),false);
+ const saved={[url]:body};
+ const {request,oldest}=makeRequest('https://fifagosu.com',{saved,validate:true,pause:async()=>{},fetcher:async()=>new Response('error code: 502',{status:502})});
+ assert.deepEqual(await request(url),body);
+ assert.equal(oldest(),body.checkedAt);
+ saved[url]={...body,checkedAt:now-21600};
+ await assert.rejects(request(url),/HTTP 502/);
+});
+test('successful responses are validated before saving; upstream 403 does not cause repeated requests',async()=>{
+ const now=Math.floor(Date.now()/1000),url='/api/prob?sn=9',saved={};
+ const good={checkedAt:now,sn:9,rows:[{n:'BP',p:100}]};
+ let calls=0;
+ const r=makeRequest('https://fifagosu.com',{saved,validate:true,pause:async()=>{},fetcher:async()=>{calls++;return Response.json(calls===1?good:{code:'prob_upstream',message:'넥슨 확률 페이지 응답 오류(403)예요.'},{status:calls===1?200:502})}});
+ assert.deepEqual(await r.request(url),good);
+ assert.deepEqual(saved[url],good);
+ await assert.rejects(r.request('/api/prob?sn=10'),/403/);
+ assert.equal(calls,2);
 });

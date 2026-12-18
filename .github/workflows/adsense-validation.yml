@@ -1,7 +1,7 @@
 name: AdSense public HTML validation and branch preview
 on:
   push:
-    branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218]
+    branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218, fix/adsense-final-review-20261218]
 permissions:
   contents: write
 concurrency:

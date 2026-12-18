@@ -38,6 +38,7 @@ jobs:
         run: |
           cp -r functions dist/
           cp -r data dist/
+          rm -rf dist/data/prob
           rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json dist/data/market/summary.json
           rm -rf dist/data/weekly
           python - <<'PY'

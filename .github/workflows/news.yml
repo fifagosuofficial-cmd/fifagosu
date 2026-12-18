@@ -54,15 +54,6 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Restore verified public probability cache
-        uses: actions/cache@v4
-        with:
-          path: .cache/cash-probability.json
-          key: cash-prob-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            cash-prob-v2-collect-${{ github.ref_name }}-
-            cash-prob-v1-${{ github.ref_name }}-
-
       - name: Build site
         run: |
           git fetch -q --depth=1 origin main
@@ -73,6 +64,7 @@ jobs:
           bash tools/build_static_site.sh
           cp -r functions dist/
           cp -r data dist/
+          rm -rf dist/data/prob
           rm -f dist/data/weekly-samples.json dist/data/meta-lab-samples.json
           rm -rf dist/data/weekly
           rm -f dist/data/state.json

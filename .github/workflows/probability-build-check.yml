@@ -1,9 +1,13 @@
 name: Validate real probability build
+# Read-only: calculates every product currently on the official web shop from the verified store in the
+# data branch (no upstream requests) and fails unless every product is processed without data errors.
 on:
-  # Read-only real-data validation; never deploys or uses production secrets.
   workflow_dispatch:
+  workflow_run:
+    workflows: ['Collect verified shop probabilities']
+    types: [completed]
   pull_request:
-    paths: ['tools/build_cash_initial.cjs', 'tests/test_cash_initial.cjs', '.github/workflows/probability-build-check.yml']
+    paths: ['site/assets/js/sim.js', 'tools/build_cash_initial.cjs', 'tools/prob_store.cjs', 'tools/collect_probability.cjs', 'tests/test_cash_*.cjs', '.github/workflows/probability-build-check.yml']
 permissions:
   contents: read
 concurrency:
@@ -18,27 +22,25 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Test fresh cache handling
-        run: node --test tests/test_cash_initial.cjs
-      - name: Read market snapshot
+      - name: Unit tests
+        run: node --test tests/test_cash_initial.cjs tests/test_cash_named.cjs tests/test_cash_engine.cjs
+      - name: Read market snapshot and verified probability store
         run: |
           git fetch --depth=1 origin data:refs/remotes/origin/data
           git checkout origin/data -- data/market/pool.json data/meta/seasonid.json
-      - name: Restore previously verified inputs without writing production cache
-        uses: actions/cache/restore@v4
-        with:
-          path: .cache/cash-probability.json
-          key: cash-prob-v2-audit-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            cash-prob-v2-collect-main-
-            cash-prob-v1-main-
-      - name: Calculate from actual public data using validated HTTP transport
-        env:
-          # PR checks never add load to the upstream service. Manual audits may collect within the rate limit.
-          FG_PROB_CACHE_ONLY: ${{ github.event_name == 'pull_request' && '1' || '0' }}
+          git checkout origin/data -- data/prob 2>/dev/null || echo "::warning::No verified probability store yet"
+      - name: Calculate every current product from real official data
         run: |
           node tools/build_cash_initial.cjs data "$RUNNER_TEMP/cash.json"
-          node -e 'const s=require(process.argv[1]);const c=s.cash;console.log("ACTUAL CASH",c.mode,c.count,c.total,"FC COMPLETE",c.complete,"PARTIAL",c.partial,"UNAVAILABLE",c.unavailable,"MP",c.nonFc,"MP VALUED",c.nonFcValued,"PACK",s.pack.mode,s.pack.total);if(c.mode!=="live"||c.complete!==c.total-c.nonFc||c.nonFcValued!==c.nonFc||s.pack.mode!=="live")process.exitCode=1' "$RUNNER_TEMP/cash.json"
+          node -e '
+          const s=require(process.argv[1]),c=s.cash;
+          console.log("ACTUAL CASH",JSON.stringify({mode:c.mode,total:c.total,fc:c.fcTotal,complete:c.complete,partial:c.partial,special:c.special,unavailable:c.unavailable,mp:c.nonFc,mpComplete:c.nonFcComplete,mpPartial:c.nonFcPartial,failures:c.failures,pack:s.pack.mode}));
+          const bad=[];
+          if(c.mode!=="live")bad.push("verified store unavailable or expired");
+          if(s.pack.mode!=="live")bad.push("pack shelf not live");
+          if(c.failures)bad.push(c.failures+" product(s) with data collection/format failures");
+          if(c.unavailable)bad.push(c.unavailable+" FC product(s) unavailable");
+          for(const r of c.coverage)if(r.status==="special"&&!Object.keys(r.special).length)bad.push("special without reward list: "+r.name);
+          for(const r of c.coverage)if(r.status!=="complete")console.log("::notice::"+r.status+" "+r.name+" unknown="+r.maxComponentUnknownProbability+" fail="+r.dataFailureProbability+" special="+JSON.stringify(r.special));
+          if(bad.length){console.log("::error::"+bad.join("; "));process.exitCode=1}
+          ' "$RUNNER_TEMP/cash.json"

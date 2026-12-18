@@ -48,8 +48,10 @@ async function calculateRows(pool,seasons,shop,list,request,now,date,archived=fa
  for(const s of shop){rows.push(await c.calculateCashProduct(s))}
  c.rows=rows;c.archived=archived;vm.runInContext('cashRows=rows;cashRender(archived)',c);
  const count=rows.filter(r=>r.ok).length;
+ const complete=archived?0:rows.filter(r=>r.ok&&r.miss<=1e-9&&!r.skip.length&&!r.err).length;
+ const coverage=rows.map(r=>({pid:r.s.pid,name:r.s.name,status:!r.ok?'unavailable':!archived&&r.miss<=1e-9&&!r.skip.length&&!r.err?'complete':'partial',unknownProbability:r.miss,excluded:r.skip,error:r.err||null}));
  const label=archived?`${date} 판매 당시 확인한 넥슨 확률표 기준 · BP 보상만 계산 · 전체 상품 순위 미집계`:`상점 확인 ${stamp(now)} · ${date} 수집 시세 · ${nodes.cashSrc.textContent} · 계산 가능 ${count}/${shop.length}건`;
- return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,total:shop.length,mode:archived?'reference':'live'};
+ return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,complete,partial:count-complete,unavailable:shop.length-count,coverage,total:shop.length,mode:archived?'reference':'live'};
 }
 // Use the same standard HTTP client as the successful public coverage audit.
 // Only the site's own public read-only endpoints are contacted.
@@ -83,13 +85,14 @@ function validResponse(url, body){
 function freshResponse(url,body,now=Math.floor(Date.now()/1000)){
  return validResponse(url,body)&&Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=now&&now-body.checkedAt<21600;
 }
-function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0 } = {}) {
+function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0, alternateOrigin = null } = {}) {
  const deadline = Date.now() + 240000;
  let budget = 100, oldest = Math.floor(Date.now()/1000);
  const note=body=>{if(Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=oldest)oldest=body.checkedAt;};
  const request = async url => {
   if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
   try {
+  let targetOrigin=origin;
   for (let attempt = 0; attempt < 2; attempt++) {
    if(pace&&url.includes('?'))await pause(pace);
    const timeLeft = deadline - Date.now();
@@ -97,7 +100,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    budget--;
    let r;
    try {
-    r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(20000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
+    r = await fetcher(targetOrigin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(20000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
    } catch (error) {
     if (attempt === 1) throw Error(url + ' ' + (error.name || 'fetch error'), {cause: error});
     await pause(1500);
@@ -117,6 +120,11 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
    const error = Error([url, 'HTTP', r.status, detail||edge].filter(Boolean).join(' '));
    if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse' || /\(403\)/.test(detail)) throw error;
    console.warn('CASH INPUT RETRY', error.message);
+   // Only retry a Cloudflare-generated gateway failure via the same site's official Pages hostname.
+   // Never alternate on a Nexon denial or parser error; the same response validation applies.
+   if(alternateOrigin&&r.status===502&&!detail&&!/json/i.test(r.headers.get('content-type')||'')&&/cloudflare/i.test(r.headers.get('server')||'')){
+    targetOrigin=alternateOrigin;console.warn('CASH ALTERNATE ORIGIN',url,targetOrigin);
+   }
    await pause(1500);
   }
   } catch(e) {
@@ -134,7 +142,7 @@ async function main(){
  const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
  let saved={};
  try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
- const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:1000});
+ const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:1000,alternateOrigin:origin==='https://fifagosu.com'?'https://fifagosu.pages.dev':null});
  const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
  for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
  const [shop,prob]=outcomes.map(r=>r.status==='fulfilled'?r.value.items:[]);
@@ -145,7 +153,8 @@ async function main(){
  const previous=fs.existsSync(out)?JSON.parse(fs.readFileSync(out,'utf8')):{};
  if(previous.date&&previous.date!==snap.date)throw Error('Mismatched market snapshot');
  fs.writeFileSync(out,JSON.stringify({...snap,...previous,pack:snap.pack,cash:snap.cash}));
- console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'cash mode',snap.cash.mode,'pack mode',snap.pack.mode,'remaining request budget',remaining());
+ console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'complete',snap.cash.complete,'partial',snap.cash.partial,'unavailable',snap.cash.unavailable,'cash mode',snap.cash.mode,'pack mode',snap.pack.mode,'remaining request budget',remaining());
+ for(const row of snap.cash.coverage)console.log('CASH PRODUCT',JSON.stringify(row));
 }
 module.exports={generate,makeRequest,validResponse,freshResponse};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1});

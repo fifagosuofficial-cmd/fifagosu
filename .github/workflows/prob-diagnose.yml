@@ -1,0 +1,47 @@
+name: Diagnose probability 502
+on:
+  push:
+    branches: [diag/prob-502-20261218]
+    paths: ['.github/workflows/prob-diagnose.yml']
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Edge vs direct probability requests
+        shell: python
+        run: |
+          import json, time, urllib.request, urllib.error, random
+          def get(url, accept=None, timeout=20):
+              h = {"User-Agent": "FIFAGOSU-build-validation/1.0", "Cache-Control": "no-cache"}
+              if accept: h["Accept"] = accept
+              t = time.time()
+              try:
+                  r = urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout)
+              except urllib.error.HTTPError as e:
+                  r = e
+              except Exception as e:
+                  return {"err": repr(e), "ms": int((time.time()-t)*1000)}
+              with r:
+                  b = r.read(4000).decode("utf-8", "replace")
+                  hd = {k.lower(): v for k, v in r.headers.items() if k.lower() in ("content-type","cf-ray","server","cf-cache-status","x-served-by","age","cache-control")}
+                  return {"status": r.status, "ms": int((time.time()-t)*1000), "h": hd, "body": b[:500]}
+          lst = json.loads(urllib.request.urlopen(urllib.request.Request("https://fifagosu.com/api/prob?fg-test=1", headers={"User-Agent":"FIFAGOSU-build-validation/1.0"}), timeout=20).read())
+          sns = [x["sn"] for x in lst["items"]]
+          random.seed(int(time.time()))
+          pick = random.sample(sns[40:], 8)
+          print("LIST", len(sns), "PICK", pick)
+          for sn in pick:
+              a = get(f"https://fifagosu.com/api/prob?sn={sn}&fg-test=1")
+              print("EDGE1", sn, json.dumps(a, ensure_ascii=False))
+              time.sleep(1.5)
+              b = get(f"https://fifagosu.com/api/prob?sn={sn}&fg-test=1", accept="application/json")
+              print("EDGE2", sn, json.dumps({k: (v if k != "body" else v[:120]) for k, v in b.items()}, ensure_ascii=False))
+              time.sleep(1)
+          for sn in pick[:3]:
+              d = get(f"https://iteminfo.nexon.com/probability/fco?sn={sn}")
+              print("DIRECT", sn, d.get("status"), d.get("ms"), d.get("err",""), d.get("h"), len(d.get("body","")))
+              time.sleep(1)
+          print("TRACE", get("https://fifagosu.com/cdn-cgi/trace").get("body","")[:300])

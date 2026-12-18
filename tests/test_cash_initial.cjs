@@ -6,7 +6,7 @@ test('real calculation path retains unknown values and refuses fully unvalued pr
  const list=[{sn:1,name:'BP팩'},{sn:2,name:'미확인'}];
  const response=async u=>u.endsWith('=1')?{sn:1,name:'BP팩',rows:[{n:'BP · 1000000',amt:'1',p:50},{n:'모르는 보상',amt:'1',p:50}]}:{sn:2,name:'미확인',rows:[{n:'미확인 보상',amt:'1',p:100}]};
  const x=await generate(pool,seasons,shop,list,response,1800000000,'2026-12-18');
- assert.equal(x.cash.count,1);assert.equal(x.cash.total,2);assert.match(x.cash.html,/50만/);assert.match(x.cash.html,/부분 추정/);assert.match(x.cash.html,/cash-row partial[^]*?cr-rank">-/);assert.match(x.cash.html,/cash-row off/);assert.doesNotMatch(x.pack.html,/javascript:/);assert.match(x.pack.html,/disabled/);
+ assert.equal(x.cash.count,1);assert.equal(x.cash.total,2);assert.equal(x.cash.complete,0);assert.equal(x.cash.partial,1);assert.equal(x.cash.unavailable,1);assert.deepEqual(x.cash.coverage.map(r=>r.status),['partial','unavailable']);assert.match(x.cash.html,/50만/);assert.match(x.cash.html,/부분 추정/);assert.match(x.cash.html,/cash-row partial[^]*?cr-rank">-/);assert.match(x.cash.html,/cash-row off/);assert.doesNotMatch(x.pack.html,/javascript:/);assert.match(x.pack.html,/disabled/);
 });
 
 test('build retries gateway failures and preserves the upstream error when they persist', async () => {
@@ -100,4 +100,19 @@ test('failed live inputs show a short public reason, not request internals', asy
   assert.doesNotMatch(x.cash.html,/HTTP|api\/prob|ray|non-JSON/);
   assert.ok(logged.some(l=>/CASH INPUT UNAVAILABLE \/api\/prob\?sn=2 HTTP 502/.test(l)));
  }finally{console.warn=warn}
+});
+
+test('edge retry may use the official alternate Pages origin with validation',async()=>{
+ const calls=[],saved={},now=Math.floor(Date.now()/1000);
+ const body={sn:9,checkedAt:now,rows:[{n:'BP',p:100}]};
+ const {request}=makeRequest('https://fifagosu.com',{alternateOrigin:'https://fifagosu.pages.dev',saved,validate:true,pause:async()=>{},fetcher:async u=>{calls.push(u);return calls.length===1?new Response('error code: 502',{status:502,headers:{server:'cloudflare','content-type':'text/plain'}}):Response.json(body)}});
+ assert.deepEqual(await request('/api/prob?sn=9'),body);
+ assert.deepEqual(calls,['https://fifagosu.com/api/prob?sn=9&fg-test=1','https://fifagosu.pages.dev/api/prob?sn=9&fg-test=1']);
+ assert.deepEqual(saved['/api/prob?sn=9'],body);
+});
+test('official access denial never triggers alternate origin',async()=>{
+ const calls=[];
+ const {request}=makeRequest('https://fifagosu.com',{alternateOrigin:'https://fifagosu.pages.dev',pause:async()=>{},fetcher:async u=>{calls.push(u);return Response.json({code:'prob_upstream',message:'넥슨 확률 페이지 응답 오류(403)예요.'},{status:502})}});
+ await assert.rejects(request('/api/prob?sn=9'),/403/);
+ assert.equal(calls.length,1);
 });

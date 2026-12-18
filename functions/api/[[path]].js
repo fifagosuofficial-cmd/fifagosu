@@ -135,14 +135,16 @@ async function publicFetch(url, options) {
 }
 /* Cache API hits are re-read and re-sent as a new response. A stored entry that cannot be read completely,
    is not the expected JSON, or predates the verification timestamp is evicted and fetched again from the official page.
-   (Returning stored responses directly produced edge "error code: 502" for some entries at some data centers.) */
+   (Returning stored responses directly produced edge "error code: 502" for some entries at some data centers.)
+   Large tables (up to ~2.5 MB for 6,530 rows) are checked by their fixed JSON header and closing bracket instead of a
+   full JSON.parse on every hit, which keeps each hit within the Functions CPU limit. */
+const shape = (text, head) => text.length > 20 && head.test(text.slice(0, 600)) && text.endsWith(']}');
 async function cachedPublic(cache, key, valid) {
   const hit = await cache.match(key);
   if (!hit) return null;
   try {
     const text = await hit.text();
-    const body = JSON.parse(text);
-    if (!body || !Number.isSafeInteger(body.checkedAt) || !valid(body)) throw Error('stale cache entry');
+    if (!valid(text)) throw Error('stale cache entry');
     return new Response(text, { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=21600', 'x-fg-cache': 'hit' } });
   } catch {
     await cache.delete(key).catch(() => false);
@@ -162,7 +164,7 @@ async function prob(url, waitUntil) {
   if (sn && !/^\d{1,8}$/.test(sn)) return json(400, { message: '잘못된 아이템 번호예요.' });
   const cache = caches.default;
   const key = new Request('https://fifagosu.cache/prob/' + (sn || 'list'));
-  const hit = await cachedPublic(cache, key, (b) => sn ? b.sn === +sn && Array.isArray(b.rows) && b.rows.length > 0 : Array.isArray(b.items) && b.items.length > 0);
+  const hit = await cachedPublic(cache, key, (t) => sn ? shape(t, new RegExp('^\\{"source":"[^"]{1,300}","checkedAt":\\d{9,11},"sn":' + (+sn) + ',"name":"[^]*?"rows":\\[\\{"n":')) : shape(t, /^\{"source":"[^"]{1,300}","checkedAt":\d{9,11},"items":\[\{"sn":\d/));
   if (hit) return hit;
   const up = await publicFetch(PROB + (sn ? '?sn=' + sn : ''), { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-prob/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } });
   if (!up || !up.ok) return publicFailure(up, 'prob_upstream', '넥슨 확률 페이지');
@@ -208,7 +210,7 @@ async function prob(url, waitUntil) {
 async function shop(waitUntil) {
   const cache = caches.default;
   const key = new Request('https://fifagosu.cache/shop/list');
-  const hit = await cachedPublic(cache, key, (b) => Array.isArray(b.items) && b.items.length > 0);
+  const hit = await cachedPublic(cache, key, (t) => shape(t, /^\{"source":"[^"]{1,300}","checkedAt":\d{9,11},"items":\[\{"pid":\d/));
   if (hit) return hit;
   // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 기타)으로 따로 내려와요. 탭 2(마일리지)는 제외.
   const hdr = { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9', 'x-requested-with': 'XMLHttpRequest' } };
@@ -239,7 +241,7 @@ async function shopParts(pid, waitUntil) {
   if (!/^\d{1,9}$/.test(pid)) return json(400, { message: '상품 번호를 확인해 주세요.' });
   const cache = caches.default;
   const key = new Request('https://fifagosu.cache/shop/view/' + pid);
-  const hit = await cachedPublic(cache, key, (b) => b.pid === +pid && Array.isArray(b.parts) && b.parts.length > 0);
+  const hit = await cachedPublic(cache, key, (t) => shape(t, new RegExp('^\\{"pid":' + (+pid) + ',"source":"[^"]{1,300}","checkedAt":\\d{9,11},"parts":\\[\\{"name":')));
   if (hit) return hit;
   const up = await publicFetch('https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } }).catch(() => null);
   if (!up || !up.ok) return publicFailure(up, 'shop_upstream', '넥슨 웹 상점');

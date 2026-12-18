@@ -60,14 +60,15 @@ function validResponse(url, body){
 function freshResponse(url,body,now=Math.floor(Date.now()/1000)){
  return validResponse(url,body)&&Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=now&&now-body.checkedAt<21600;
 }
-function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false } = {}) {
- const deadline = Date.now() + 120000;
- let budget = 75, oldest = Math.floor(Date.now()/1000);
+function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0 } = {}) {
+ const deadline = Date.now() + 240000;
+ let budget = 100, oldest = Math.floor(Date.now()/1000);
  const note=body=>{if(Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=oldest)oldest=body.checkedAt;};
  const request = async url => {
   if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
   try {
   for (let attempt = 0; attempt < 2; attempt++) {
+   if(pace&&url.includes('?'))await pause(pace);
    const timeLeft = deadline - Date.now();
    if (budget <= 0 || timeLeft <= 0) throw Error(url + ' 공개 데이터 확인 한도');
    budget--;
@@ -76,7 +77,7 @@ function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolv
     r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(10000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
    } catch (error) {
     if (attempt === 1) throw Error(url + ' ' + (error.name || 'fetch error'), {cause: error});
-    await pause(750);
+    await pause(1500);
     continue;
    }
    if (r.ok) {
@@ -107,7 +108,7 @@ async function main(){
  const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
  let saved={};
  try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
- const {request, remaining, oldest} = makeRequest(origin,{saved,validate:true});
+ const {request, remaining, oldest} = makeRequest(origin,{saved,validate:true,pace:1000});
  const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
  for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
  const [shop,prob]=outcomes.map(r=>r.status==='fulfilled'?r.value.items:[]);

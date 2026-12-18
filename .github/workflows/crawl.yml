@@ -107,6 +107,14 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Restore verified public probability cache
+        uses: actions/cache@v4
+        with:
+          path: .cache/cash-probability.json
+          key: cash-prob-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cash-prob-v1-${{ github.ref_name }}-
+
       - name: 배포 폴더 만들기
         if: env.CF_TOKEN != ''
         run: |

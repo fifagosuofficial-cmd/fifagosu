@@ -49,48 +49,101 @@ async function calculateRows(pool,seasons,shop,list,request,now,date,archived=fa
  const label=archived?`${date} 판매 당시 확인한 넥슨 확률표 기준 · BP 보상만 계산 · 전체 상품 순위 미집계`:`상점 확인 ${stamp(now)} · ${date} 수집 시세 · ${nodes.cashSrc.textContent} · 계산 가능 ${count}/${shop.length}건`;
  return {html:nodes.cashOut.innerHTML,label,expires:now+21600,count,total:shop.length,mode:archived?'reference':'live'};
 }
-function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
- const deadline = Date.now() + 120000;
- let budget = 75;
+// Use the same standard HTTP client as the successful public coverage audit.
+// Only the site's own public read-only endpoints are contacted.
+const {execFile}=require('node:child_process');
+const {promisify}=require('node:util');
+const runFile=promisify(execFile);
+async function buildFetch(url,{signal}={}){
+ const script=`import sys,json,urllib.request,urllib.error
+req=urllib.request.Request(sys.argv[1],headers={"User-Agent":"FIFAGOSU-build-validation/1.0","Cache-Control":"no-cache"})
+try:
+ r=urllib.request.urlopen(req,timeout=18)
+except urllib.error.HTTPError as e:
+ r=e
+with r:
+ body=r.read(16*1024*1024+1)
+ if len(body)>16*1024*1024: raise ValueError("response too large")
+ print(json.dumps({"status":r.status,"type":r.headers.get("Content-Type",""),"ray":r.headers.get("CF-Ray",""),"server":r.headers.get("Server",""),"body":body.decode("utf-8","replace")}))
+`;
+ const {stdout}=await runFile('python3',['-c',script,url],{signal,timeout:20000,maxBuffer:24*1024*1024,encoding:'utf8'});
+ const result=JSON.parse(stdout);
+ return new Response(result.body,{status:result.status,headers:{'content-type':result.type,'cf-ray':result.ray||'','server':result.server||''}});
+}
+function validResponse(url, body){
+ if(!body||typeof body!=='object')return false;
+ if(url==='/api/shop')return Array.isArray(body.items)&&body.items.length>0&&body.items.every(x=>Number.isSafeInteger(x.pid)&&x.pid>0&&typeof x.name==='string');
+ if(url==='/api/prob')return Array.isArray(body.items)&&body.items.length>0&&body.items.every(x=>Number.isSafeInteger(x.sn)&&x.sn>0&&typeof x.name==='string');
+ const id=Number(url.split('=')[1]);
+ if(url.startsWith('/api/shop?'))return body.pid===id&&Array.isArray(body.parts)&&body.parts.length>0&&body.parts.every(x=>typeof x.name==='string'&&Number.isSafeInteger(x.count)&&x.count>0);
+ return body.sn===id&&Array.isArray(body.rows)&&body.rows.length>0&&body.rows.every(x=>typeof x.n==='string'&&Number.isFinite(x.p)&&x.p>=0&&x.p<=100)&&body.rows.some(x=>x.p>0);
+}
+function freshResponse(url,body,now=Math.floor(Date.now()/1000)){
+ return validResponse(url,body)&&Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=now&&now-body.checkedAt<21600;
+}
+function makeRequest(origin, { fetcher = fetch, pause = ms => new Promise(resolve => setTimeout(resolve, ms)), saved = null, validate = false, pace = 0 } = {}) {
+ const deadline = Date.now() + 240000;
+ let budget = 100, oldest = Math.floor(Date.now()/1000);
+ const note=body=>{if(Number.isSafeInteger(body.checkedAt)&&body.checkedAt<=oldest)oldest=body.checkedAt;};
  const request = async url => {
   if (!/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)) throw Error('잘못된 공개 데이터 경로');
+  try {
   for (let attempt = 0; attempt < 2; attempt++) {
+   if(pace&&url.includes('?'))await pause(pace);
    const timeLeft = deadline - Date.now();
    if (budget <= 0 || timeLeft <= 0) throw Error(url + ' 공개 데이터 확인 한도');
    budget--;
    let r;
    try {
-    r = await fetcher(origin + url, { signal: AbortSignal.timeout(Math.min(10000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
+    r = await fetcher(origin + url + (url.includes('?')?'&':'?') + 'fg-test=1', { signal: AbortSignal.timeout(Math.min(20000, timeLeft)), headers: { 'User-Agent': 'FIFAGOSU-build-validation/1.0', Accept: 'application/json' } });
    } catch (error) {
     if (attempt === 1) throw Error(url + ' ' + (error.name || 'fetch error'), {cause: error});
-    await pause(750);
+    await pause(1500);
     continue;
    }
-   if (r.ok) return r.json();
-   const j = await r.json().catch(() => ({}));
-   const detail = [j.code, j.message].filter(value => typeof value === 'string').join(' ').slice(0, 160);
-   const error = Error([url, 'HTTP', r.status, detail].filter(Boolean).join(' '));
-   if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse') throw error;
+   if (r.ok) {
+    const body=await r.json();
+    if(validate&&!validResponse(url,body))throw Error(url+' invalid public response');
+    if(saved&&freshResponse(url,body))saved[url]=body;
+    note(body);return body;
+   }
+   const text = await r.text().catch(() => '');
+   let j = {}; try { j = JSON.parse(text) || {}; } catch {}
+   const detail = [j.code, j.message, j.error].filter(value => typeof value === 'string').join(' ').slice(0, 160);
+   // Edge-generated errors are not produced by the site's function; keep the evidence (type, server, Ray ID, body) in the build log.
+   const edge = 'non-JSON/undetailed response; ' + [r.headers.get('content-type')||'unknown type', r.headers.get('server') && 'server ' + r.headers.get('server'), r.headers.get('cf-ray') && 'ray ' + r.headers.get('cf-ray'), text && 'body ' + JSON.stringify(text.replace(/\s+/g, ' ').slice(0, 200))].filter(Boolean).join('; ');
+   const error = Error([url, 'HTTP', r.status, detail||edge].filter(Boolean).join(' '));
+   if (attempt === 1 || ![502, 503, 504].includes(r.status) || j.code === 'prob_parse' || /\(403\)/.test(detail)) throw error;
    console.warn('CASH INPUT RETRY', error.message);
-   await pause(750);
+   await pause(1500);
+  }
+  } catch(e) {
+   if(saved&&freshResponse(url,saved[url])){console.warn('CASH FRESH CACHE',url,stamp(saved[url].checkedAt));note(saved[url]);return saved[url];}
+   throw e;
   }
  };
- return {request, remaining: () => budget};
+ return {request, remaining: () => budget, oldest: () => oldest};
 }
 async function main(){
  const [dir,out,api='https://fifagosu.com']=process.argv.slice(2);if(!dir||!out)throw Error('Usage: node tools/build_cash_initial.cjs data /tmp/sim-initial.json [api-origin]');
  const origin = new URL(api).origin;
  if (origin !== api || !/^https:\/\/(?:fifagosu\.com|[a-z\d-]+\.fifagosu\.pages\.dev)$/.test(origin)) throw Error('지원하지 않는 API 주소');
  const pool=JSON.parse(fs.readFileSync(path.join(dir,'market/pool.json'),'utf8')),seasons=JSON.parse(fs.readFileSync(path.join(dir,'meta/seasonid.json'),'utf8'));
- const {request, remaining} = makeRequest(origin);
+ const cachePath=process.env.FG_PROB_CACHE||'.cache/cash-probability.json';
+ let saved={};
+ try{const old=JSON.parse(fs.readFileSync(cachePath,'utf8'));for(const [url,body] of Object.entries(old)){if(/^\/api\/(?:shop(?:\?pid=\d+)?|prob(?:\?sn=\d+)?)$/.test(url)&&freshResponse(url,body))saved[url]=body;}}catch{}
+ const {request, remaining, oldest} = makeRequest(origin,{fetcher:buildFetch,saved,validate:true,pace:1000});
  const outcomes=await Promise.allSettled([request('/api/shop'),request('/api/prob')]);
  for(const [i,r] of outcomes.entries())if(r.status==='rejected')console.warn('CASH INPUT UNAVAILABLE',i===0?'/api/shop':'/api/prob',r.reason.message);
  const [shop,prob]=outcomes.map(r=>r.status==='fulfilled'?r.value.items:[]);
  const now=Math.floor(Date.now()/1000),snap=await generate(pool.items,seasons,shop,prob,request,now,pool.date);
+ for(const entry of [snap.pack,snap.cash])if(entry.mode!=='reference'){entry.expires=Math.min(entry.expires,oldest()+21600);entry.label+=' · 원본 확인 '+stamp(oldest());}
+ fs.mkdirSync(path.dirname(cachePath),{recursive:true});
+ const temp=cachePath+'.tmp';fs.writeFileSync(temp,JSON.stringify(saved));fs.renameSync(temp,cachePath);
  const previous=fs.existsSync(out)?JSON.parse(fs.readFileSync(out,'utf8')):{};
  if(previous.date&&previous.date!==snap.date)throw Error('Mismatched market snapshot');
  fs.writeFileSync(out,JSON.stringify({...snap,...previous,pack:snap.pack,cash:snap.cash}));
  console.log('CASH SNAPSHOT',snap.date,'products',snap.cash.total,'valued',snap.cash.count,'cash mode',snap.cash.mode,'pack mode',snap.pack.mode,'remaining request budget',remaining());
 }
-module.exports={generate,makeRequest};
+module.exports={generate,makeRequest,validResponse,freshResponse};
 if(require.main===module)main().catch(e=>{console.error(e.message);process.exitCode=1});

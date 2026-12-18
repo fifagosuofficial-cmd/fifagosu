@@ -246,6 +246,11 @@ def test_kickkick_ad_layout_and_nav_icon(tmp_path):
     assert "const ADS=" not in html and "adsbygoogle.js?client=" not in html
     assert "center.hidden=!show" in html
     assert "fun-center" in html and "FG_AD_CONFIG" in html
+    # Without JavaScript the hub still lists the real tests (the app re-renders the same hub on load).
+    tiles = doc.select('#app .grid a.tile[href^="#/"]')
+    assert len(tiles) == 8 and doc.select_one("#app .hub-hero h1")
+    assert all(t.b.get_text(strip=True) and t.span.get_text(strip=True) for t in tiles)
+    assert doc.select_one('#adBot[hidden]')
 
 def test_admin_traffic_integration():
     from pathlib import Path

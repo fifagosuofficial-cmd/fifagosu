@@ -1,0 +1,19 @@
+name: Verify official shop probability coverage
+on:
+  # Manual audit only: it reads the public shop/probability endpoints and never deploys.
+  workflow_dispatch:
+concurrency:
+  group: probability-coverage-audit
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tools/audit_shop_probability.cjs

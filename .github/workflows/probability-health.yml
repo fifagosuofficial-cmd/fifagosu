@@ -2,6 +2,10 @@ name: Verify official shop probability coverage
 on:
   push:
     branches: [fix/probability-health-20261218]
+    paths: ['tools/audit_shop_probability.cjs', '.github/workflows/probability-health.yml']
+concurrency:
+  group: probability-coverage-audit
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

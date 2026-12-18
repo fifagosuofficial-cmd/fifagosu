@@ -64,7 +64,7 @@ export async function onRequest({request, env, next}) {
   if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) return page;
   if (q.has("write") || q.has("edit") || q.has("compose")) return pageResponse(page, 200, true);
   const rawID = q.get("id");
-  if (rawID === null && ["category", "q", "search", "page", "card"].some(key => q.has(key))) return page;
+  if (rawID === null && ["category", "q", "search", "page", "card"].some(key => q.has(key))) return pageResponse(page, 200, true);
   const id = Number(rawID);
   const db = env.COMMUNITY_DB;
   const previewDb = isBoardPreview(url) ? env.PREVIEW_COMMUNITY_DB : undefined;
@@ -79,7 +79,7 @@ export async function onRequest({request, env, next}) {
       const markup = renderList(rows);
       return new HTMLRewriter().on("#fcPosts", {element(el) {
         el.setAttribute("data-initial-board", "list").setInnerContent(markup, options);
-      }}).transform(pageResponse(page, 200));
+      }}).transform(pageResponse(page, 200, true));
     }
     let post = null;
     if (/^\d+$/.test(rawID) && Number.isSafeInteger(id) && id > 0) {
@@ -100,7 +100,9 @@ export async function onRequest({request, env, next}) {
     const description = Array.from(post.body.replace(/\s+/g, " ").trim()).slice(0, 150).join("");
     const metaDescription = {element(el) {el.setAttribute("content", description);}};
     const hide = {element(el) {el.setAttribute("hidden", "");}};
-    return new HTMLRewriter()
+    const rewriter = new HTMLRewriter();
+    if (!post.automated && description) rewriter.on('meta[name="robots"]', {element(el) {el.remove();}});
+    return rewriter
       .on("title", {element(el) {el.setInnerContent(title);}})
       .on('link[rel="canonical"]', {element(el) {el.setAttribute("href", canonical);}})
       .on('meta[property="og:url"]', {element(el) {el.setAttribute("content", canonical);}})
@@ -112,7 +114,7 @@ export async function onRequest({request, env, next}) {
       .on("#fcPost", {element(el) {
         el.removeAttribute("hidden").setAttribute("data-initial-board", String(post.id)).setInnerContent(renderPost(post), options);
       }})
-      .transform(pageResponse(page, 200));
+      .transform(pageResponse(page, 200, Boolean(post.automated || !description)));
   } catch (error) {
     console.error("Public board HTML query failed", error.name);
     return pageResponse(page, 503, true);

@@ -15,14 +15,14 @@ const fun=activeView()==="fun";
 const rail=el=>el.classList.contains("fg-ad-rail");
 const slotID=el=>String(ids[el.dataset.adSlot]||(el.dataset.adSlot.startsWith("sim-")?ids["sim-1"]:"")||(el.dataset.adSlot==="fun-left"?ids["side-left"]:el.dataset.adSlot==="fun-right"?ids["side-right"]:"")||(rail(el)?"":ids.center)||"");
 const allowed=()=>{const path=location.pathname,view=activeView();
- if(layout.dataset.adScreen==="error")return false;
+ if(layout.dataset.adScreen==="error"||view==="trade")return false;
  if(view==="sim"){
   const panel=document.querySelector("[data-sim][aria-selected='true']")?.dataset.sim;
   if(panel==="cash"&&!document.querySelector("#cashOut .cash-row:not(.off):not(:disabled)"))return false;
   if(panel==="pack"&&!document.querySelector("#smPShelf .sim-pack:not(:disabled)"))return false;
  }
  if(view==="board"&&(cfg.allow_community!==true||new URLSearchParams(location.search).has("write")||new URLSearchParams(location.search).has("edit")||new URLSearchParams(location.search).has("compose")))return false;
- if((path.startsWith("/press")||path.startsWith("/news/")&&path!=="/news/")&&cfg.allow_syndicated_news!==true)return false;
+ if(/^\/(?:press|news|patch)(?:\/|$)/.test(path)&&cfg.allow_syndicated_news!==true)return false;
  return true};
 // The outer wrapper may be much wider than its actual visible content.
 function fits(){const main=[...layout.querySelectorAll(":scope > main")].find(el=>!el.hidden&&el.getClientRects().length);const outer=layout.getBoundingClientRect(),r=(main||layout).getBoundingClientRect(),w=document.documentElement.clientWidth;

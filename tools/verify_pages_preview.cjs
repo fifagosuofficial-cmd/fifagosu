@@ -29,6 +29,78 @@ async function inspect(page, origin, route, width) {
   return {...result,status:response.status(),robots:response.headers()["x-robots-tag"]};
 }
 
+
+async function crawlPublicHtml(origin, failures) {
+  const agent = "FIFAGOSU-Public-Audit/1.0 bot";
+  const request = (url, userAgent = agent) => fetch(url, {
+    headers: {"User-Agent": userAgent}, signal: AbortSignal.timeout(20000)
+  });
+  const resources = await Promise.all(["/sitemap.xml", "/robots.txt", "/ads.txt"].map(path => request(new URL(path, origin))));
+  for (const response of resources) assert.equal(response.status, 200, response.url);
+  const [xml, robots, ads] = await Promise.all(resources.map(response => response.text()));
+  assert(robots.includes("Sitemap: " + live + "/sitemap.xml"));
+  assert.match(ads, /^google\.com, pub-\d+, DIRECT, f08c47fec0942fa0/m);
+  const sitemap = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match => new URL(match[1]));
+  assert(sitemap.length > 0 && sitemap.every(url => url.origin === live));
+  const paths = new Set(sitemap.map(url => url.pathname));
+  const links = new Set();
+  const totals = {sitemap: paths.size, linked: 0, notices: 0};
+  async function visit(path, inSitemap) {
+    try {
+      const response = await request(new URL(path, origin));
+      const html = await response.text();
+      if (response.status !== 200 || !response.headers.get("content-type")?.includes("text/html")) {
+        failures.push({origin,path,status:response.status,inSitemap});
+        return;
+      }
+      const notice = /id="(?:notice|fcPreviewHint)"|preview\/data\.js/.test(html);
+      if (notice) totals.notices++;
+      if (inSitemap) {
+        const canonical = html.match(/<link rel="canonical" href="([^"]+)"/i)?.[1];
+        const title = /<title>[^<]+<\/title>/i.test(html);
+        const h1 = /<h1(?:\s|>)/i.test(html);
+        const description = /<meta name="description" content="[^"]+"/i.test(html);
+        const noindex = /<meta name="robots" content="[^"]*noindex/i.test(html);
+        if (canonical !== live + path || !title || !h1 || !description || noindex) {
+          failures.push({origin,path,canonical,title,h1,description,noindex});
+        }
+        for (const match of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
+          try {
+            const url = new URL(match[1], new URL(path, live));
+            if (url.origin === live && !url.search && !paths.has(url.pathname)) links.add(url.pathname);
+          } catch { /* Ignore non-URL links. */ }
+        }
+      }
+    } catch (error) {
+      failures.push({origin,path,error: error.message});
+    }
+  }
+  async function run(items, inSitemap) {
+    const queue = [...items];
+    await Promise.all(Array.from({length: 5}, async () => {
+      while (queue.length) await visit(queue.shift(), inSitemap);
+    }));
+  }
+  await run(paths, true);
+  totals.linked = links.size;
+  await run(links, false);
+  const probes = [
+    ["browser", "Mozilla/5.0"],
+    ["Googlebot UA", "Googlebot/2.1 (+http://www.google.com/bot.html)"],
+    ["AdSense UA", "Mediapartners-Google"]
+  ];
+  for (const [label, userAgent] of probes) {
+    for (const path of ["/", "/diag", "/sim/pack/", "/sim/cash/"]) {
+      const response = await request(new URL(path, origin), userAgent);
+      const html = await response.text();
+      console.log("UA", origin, label, path, response.status);
+      if (response.status !== 200 || !/<h1(?:\s|>)/i.test(html)) failures.push({origin,path,label,status:response.status});
+    }
+  }
+  if (origin === preview && totals.notices) failures.push({origin,previewNotices:totals.notices});
+  console.log("PUBLIC HTML CRAWL", origin, JSON.stringify(totals));
+}
+
 async function main() {
   const browser = await chromium.launch({headless:true});
   const failures = [];
@@ -95,6 +167,12 @@ async function main() {
     await context.close();
   } finally {
     await browser.close();
+  }
+  if (process.env.GITHUB_REF_NAME === "fix/adsense-final-review-20261218") {
+    const observations = [];
+    await crawlPublicHtml(live, observations);
+    await crawlPublicHtml(preview, observations);
+    console.log("PUBLIC HTML CRAWL OBSERVATIONS", JSON.stringify(observations));
   }
   if (failures.length) {
     console.error(JSON.stringify(failures,null,2));

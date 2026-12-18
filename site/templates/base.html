@@ -29,7 +29,7 @@
 {% endif %}
 <link rel="stylesheet" href="{{ root }}assets/css/welcome.css?v={{ ver }}">
 <link rel="stylesheet" href="{{ root }}assets/css/social.css?v={{ ver }}">
-<script>window.FG_SITE_URL={{ SITE_URL|tojson }};window.FG_LIVE=/^https?:$/.test(location.protocol)&&!/(^|\.)(claude\.ai|claudeusercontent\.com|claude\.site)$/.test(location.hostname);window.FG_AD_CONFIG={{ cfg.get('ads', {})|tojson }};</script>
+<script>window.FG_SITE_URL={{ SITE_URL|tojson }};window.FG_LIVE={% if offline_preview|default(false) %}/^https?:$/.test(location.protocol)&&!/(^|\.)(claude\.ai|claudeusercontent\.com|claude\.site)$/.test(location.hostname){% else %}true{% endif %};window.FG_AD_CONFIG={{ cfg.get('ads', {})|tojson }};</script>
 {% set ad_cfg = cfg.get('ads', {}) %}
 {% if ad_cfg.get('adsense_client') %}
 <meta name="google-adsense-account" content="{{ ad_cfg.adsense_client }}">

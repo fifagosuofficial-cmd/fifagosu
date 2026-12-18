@@ -28,12 +28,12 @@ def test_community_pages_and_seo(tmp_path):
         html = (out / name / "index.html").read_text("utf-8")
         assert 'data-screen="'+name+'"' in html
         assert "community.js" in html
-        if name != "board":
-            assert 'name="robots" content="noindex"' in html
+        assert 'name="robots" content="noindex"' in html
     home = (out / "index.html").read_text("utf-8")
     assert "선수 거래소" in home and 'href="/board/"' in home
     sm = (out / "sitemap.xml").read_text("utf-8")
-    assert "https://fifagosu.com/board/" in sm and "https://fifagosu.com/admin/" not in sm
+    for name in ("board", "trade", "mypage", "admin"):
+        assert f"https://fifagosu.com/{name}/" not in sm
 
 def test_board_compact_columns_and_view_counter(tmp_path):
     db = sqlite3.connect(":memory:")
@@ -48,7 +48,7 @@ def test_board_compact_columns_and_view_counter(tmp_path):
     for col in ("분류", "제목", "글쓴이", "날짜", "조회", "추천"):
         assert f'<th scope="col">{col}</th>' in html
     assert '<tbody id="fcPosts">' in html
-    assert 'id="fcPreviewHint"' in html
+    assert 'id="fcPreviewHint"' not in html
     assert 'id="fcBoardList"' in html
     assert 'id="fcComposer"' in html
     assert 'id="fcSearchMode"' in html
@@ -172,11 +172,16 @@ def test_live_beta_notice_removed_but_offline_preview_retained(tmp_path):
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
     doc = BeautifulSoup((out / "diag.html").read_text("utf-8"), "html.parser")
-    assert doc.select_one("#notice[hidden]")
+    assert not doc.select_one("#notice")
+    assert "preview/data.js" not in str(doc)
+    assert not (out / "preview").exists()
     assert "Data based on NEXON Open API" in doc.footer.get_text()
     js = (out / "assets/js/app.js").read_text("utf-8")
     assert "<b>베타</b>" not in js
-    assert "$('notice').hidden=true" in js and "$('notice').hidden=false" in js
+    build.main(["--data", str(tmp_path / "missing"), "--out", str(out), "--offline-preview"])
+    doc = BeautifulSoup((out / "diag.html").read_text("utf-8"), "html.parser")
+    assert doc.select_one("#notice[hidden]")
+    assert (out / "preview/data.js").is_file()
 
 
 def test_search_engine_verification_in_static_head(tmp_path):

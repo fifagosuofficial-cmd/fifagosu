@@ -6,6 +6,9 @@ on:
     paths: ['tools/build_cash_initial.cjs', 'tests/test_cash_initial.cjs', '.github/workflows/probability-build-check.yml']
 permissions:
   contents: read
+concurrency:
+  group: probability-real-audit-${{ github.event.pull_request.number || github.ref_name }}
+  cancel-in-progress: true
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -24,6 +27,14 @@ jobs:
         run: |
           git fetch --depth=1 origin data:refs/remotes/origin/data
           git checkout origin/data -- data/market/pool.json data/meta/seasonid.json
+      - name: Restore previously verified inputs without writing production cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/cash-probability.json
+          key: cash-prob-v2-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            cash-prob-v2-collect-main-
+            cash-prob-v1-main-
       - name: Calculate from actual public data using validated HTTP transport
         run: |
           node tools/build_cash_initial.cjs data "$RUNNER_TEMP/cash.json"

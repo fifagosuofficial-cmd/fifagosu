@@ -87,3 +87,17 @@ test('edge-generated gateway errors keep their Ray ID and body in the build log'
  });
  await assert.rejects(edge.request('/api/prob?sn=9'), err => /HTTP 502 non-JSON\/undetailed response; text\/plain; charset=UTF-8; server cloudflare; ray abc123-IAD; body "error code: 502"/.test(err.message));
 });
+
+test('failed live inputs show a short public reason, not request internals', async () => {
+ const pool=[[100004000,'선수',120,[1000000,2000000]]],seasons=[{seasonId:100,className:'ICON'}];
+ const shop=[{pid:1,name:'BP팩',price:'1,000 FC',img:''},{pid:2,name:'다른팩',price:'1,000 FC',img:''}];
+ const list=[{sn:1,name:'BP팩'},{sn:2,name:'다른팩'}];
+ const warn=console.warn;const logged=[];console.warn=(...a)=>logged.push(a.join(' '));
+ try{
+  const x=await generate(pool,seasons,shop,list,async u=>{if(u.endsWith('=2'))throw Error(u+' HTTP 502 non-JSON/undetailed response; text/plain; ray abc-IAD');return {sn:1,name:'BP팩',rows:[{n:'BP · 1000000',amt:'1',p:100}]}},1800000000,'2026-12-18');
+  assert.equal(x.cash.mode,'live');assert.equal(x.cash.count,1);
+  assert.match(x.cash.html,/넥슨 확률표를 확인하지 못했어요/);
+  assert.doesNotMatch(x.cash.html,/HTTP|api\/prob|ray|non-JSON/);
+  assert.ok(logged.some(l=>/CASH INPUT UNAVAILABLE \/api\/prob\?sn=2 HTTP 502/.test(l)));
+ }finally{console.warn=warn}
+});

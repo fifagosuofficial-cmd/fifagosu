@@ -113,6 +113,7 @@ jobs:
           path: .cache/cash-probability.json
           key: cash-prob-v1-${{ github.ref_name }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
+            cash-prob-v2-collect-${{ github.ref_name }}-
             cash-prob-v1-${{ github.ref_name }}-
 
       - name: 배포 폴더 만들기

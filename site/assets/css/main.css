@@ -1114,7 +1114,7 @@ a.mk-tile:hover{border-color:var(--accent)}
 .cmp2 b{font:700 11px var(--f-data);color:var(--fg);min-width:38px;text-align:right}
 .wr-hi{color:var(--good);font-weight:700}.wr-lo{color:var(--crit);font-weight:700}
 .rk-low{position:relative;color:var(--crit);font-weight:800;cursor:help;white-space:nowrap}
-.rk-ic{display:inline-grid;place-items:center;width:13px;height:13px;margin-left:2px;border-radius:50%;background:var(--crit);color:#fff;font:800 9px/1 var(--f-body);vertical-align:1px}
+.rk-ic,.dps-table .rc-flag{display:inline-grid;place-items:center;width:13px;height:13px;margin-left:2px;border-radius:50%;background:var(--crit);color:#fff;font:800 9px/1 var(--f-body);vertical-align:1px}
 .rk-low[data-tip]:hover::after,.rk-low[data-tip]:focus::after{content:attr(data-tip);position:absolute;z-index:30;right:0;bottom:calc(100% + 6px);width:220px;white-space:normal;text-align:left;padding:7px 9px;border-radius:8px;background:var(--fg);color:var(--surface);font:500 11px/1.45 var(--f-body);box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .pst td{padding-top:7px;padding-bottom:7px}
 .dall{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
@@ -1134,6 +1134,7 @@ nav.menu a.core:not([aria-current]){color:#12674f;font-weight:700;background:tra
 nav.menu a.core:not([aria-current]):hover{color:#0b8b63;text-decoration:underline;text-underline-offset:5px}
 /* 전적 진단: 이름 옆 '!' → 같은 포지션·같은 가격대 대체 추천 */
 .rc-flag{position:relative;display:inline-grid;place-items:center;width:18px;height:18px;margin:0 3px 0 4px;padding:0;border:0;border-radius:50%;background:var(--crit);color:#fff;font:800 11px/1 var(--f-body);vertical-align:1px;cursor:pointer;flex:none}
+.dps-table .rc-flag{min-width:0;min-height:0;margin:0}
 .rc-flag:hover{filter:brightness(1.12)}.rc-flag:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 .rc-flag[data-tip]:hover::after,.rc-flag[data-tip]:focus-visible::after{content:attr(data-tip);position:absolute;z-index:30;left:-4px;top:calc(100% + 6px);width:230px;white-space:normal;text-align:left;padding:7px 9px;border-radius:8px;background:var(--fg);color:var(--surface);font:500 11px/1.45 var(--f-body);box-shadow:0 6px 18px rgba(0,0,0,.18)}
 .rc-pop{position:fixed;inset:0;z-index:19;background:rgba(5,8,7,.5);display:grid;place-items:center;padding:16px}
@@ -1388,11 +1389,11 @@ nav.menu a.nav-fun{display:inline-flex;align-items:center;gap:5px}.fg-fun-icon{f
   .dps-player-meta .pos{font-size:9px;margin:0}.dps-player-meta .ssnimg{height:10px;margin:0;max-width:22px;object-fit:contain}
   .dps-player-meta .ssn{font-size:9px;max-width:24px;overflow:hidden;text-overflow:ellipsis}
   .dps-player-meta .grade{font-size:8px;padding:1px 3px;margin:0;vertical-align:0}
-  .dps-player-meta .rc-flag{width:13px;height:13px;min-width:13px;padding:0;margin:0;font-size:9px}
   .dps-player-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;line-height:14px}
   .dps-table .dps-value{font-weight:600;color:var(--fg);font-size:11px}
   .dps-table .why{display:none}
-  .dps-table .rk-ic{width:9px;height:9px;font-size:7px;margin:0 0 0 1px}
+  .dps-table .rk-ic,.dps-table .rc-flag{width:9px;height:9px;font-size:7px}
+  .dps-table .rk-ic{margin:0 0 0 1px}
   .dps-table .ev{min-width:0;font-size:10px;padding:2px 3px}
   .dps-table .duel-rate{display:block}.dps-table .duel-count{display:block;font-size:9px;font-weight:400;color:var(--muted);white-space:nowrap}
   .dps-table .act{font-size:10px;white-space:normal;word-break:keep-all}

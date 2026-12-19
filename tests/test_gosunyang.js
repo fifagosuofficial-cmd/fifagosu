@@ -1,6 +1,6 @@
 "use strict";
 const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("node:vm"),crypto=require("node:crypto"),path=require("node:path");
-class FakeImage {set src(v){this.url=v;this.complete=true;this.naturalWidth=2880;this.naturalHeight=2240;this.onload?.()}}
+class FakeImage {set src(v){this.url=v;this.complete=true;const newArt=v.includes("stadium-v2-");this.naturalWidth=newArt?768:2880;this.naturalHeight=newArt?768:2240;this.onload?.()}}
 global.Image=FakeImage;
 const M=require("../site/assets/js/gosunyang.js");
 assert.equal(M.isReady(),true);
@@ -41,3 +41,26 @@ const sandbox={module:{exports:{}},Image:PixelImage};
 vm.runInNewContext(reportSource.replace("const pixelEnabled=false;","const pixelEnabled=true;"),sandbox);
 const PM=sandbox.module.exports;assert.equal(PM.isReady(),true);
 for(let i=0;i<42;i++){const id=PM.memeTypes[i],src=PM.sceneSource(id);assert.equal(src.kind,"pixel");assert.equal(src.tile,i);assert.equal(src.sx,i%7*264);assert.equal(src.sy,Math.floor(i/7)*264)}
+
+
+const V2=require("../site/assets/js/match-diagnosis.js");
+const mapped=V2.catalog.styles.map(x=>M.typeTiles[x.id]?.join(":")||x.art);
+assert.ok(V2.catalog.styles.every(x=>M.typeTiles[x.id]||M.memeTypes.includes(x.art)));
+assert.equal(new Set(mapped).size,V2.catalog.styles.length);
+const winner=V2.catalog.styles.find(x=>x.id==="tackle-master");
+M.loadTypeArt(winner.id);
+const view=M.typeArtSource(winner.id);
+assert.equal(view.sw,192);
+assert.equal(view.sh,192);
+assert.ok(view.src.url.includes("stadium-v2-0.png"));
+const rendered=[];
+ctx.fillText=s=>rendered.push(s);
+const capture=ctx;
+const diag={n:30,confidence:"높음",style:{...winner,n:30,score:80,short:"태클 성공률 74%",secondary:[]},
+ profile:{axes:M.profile({health:base}).axes,overall:70,coverage:10,basis:"같은 경기 상대"},
+ weak:[{weak:"박스 안 슈팅 허용"}],strong:[{strong:"태클 성공률 우세"}],recommendation:"수비 간격을 점검해 보세요."};
+M.draw({getContext:()=>capture},{diagnosis:diag,n:30,win:30,mode:"공식경기",gf:1.2,ga:2,lines:[]});
+assert.ok(rendered.includes(winner.name));
+assert.ok(rendered.includes(diag.weak[0].weak));
+assert.ok(rendered.includes(diag.strong[0].strong));
+assert.ok(draws.at(-1)[0].url.includes("stadium-v2-0.png"));

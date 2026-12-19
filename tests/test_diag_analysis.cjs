@@ -250,20 +250,25 @@ test("diagnosis profile omits the duplicate record strip while retaining ranks a
 test('GK uses unified grade, bounded team context and repeated personal rating for replacement',()=>{const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),s=fs.readFileSync(path.join(__dirname,'../site/assets/js/app.js'),'utf8'),g={};vm.createContext(g);vm.runInContext(s.slice(s.indexOf('function dPerfPair('),s.indexOf('function dTeamDiagnosis(')),g);const ref={avg:6.5,n:50},a={performance:{roles:{GK:{rating:ref,against:{avg:1,n:50},clean:{avg:.4,n:50}}}},perfRef:{groups:{GK:{metrics:{rating:ref}}}}};const x={roleApps:20,roleRaw:{rating:[130,20,20]},gkMatches:20,gkAgainst:20,gkClean:8,r:Array(20).fill(6.5)};const q=g.dKeeperScore(x,a);assert.equal(q.value,75);assert.equal(q.grade,'B');assert.equal(g.dPlayerAction(x,q,{}),'유지');const bad={...x,roleRaw:{rating:[110,20,20]},r:Array(20).fill(5.5)};const b=g.dKeeperScore(bad,a);assert.ok(b.confirmed);assert.equal(g.dPlayerAction(bad,b,{}),'우선 보강');const mid={...x,roleRaw:{rating:[116,20,20]},r:Array(20).fill(5.8)};assert.equal(g.dPlayerAction(mid,g.dKeeperScore(mid,a),{}),'교체 검토');const teamOnly={...x,gkAgainst:200,gkClean:0};const t=g.dKeeperScore(teamOnly,a);assert.equal(t.confirmed,false);assert.notEqual(g.dPlayerAction(teamOnly,t,{}),'교체 검토');assert.equal(g.dPerfPair(5,undefined),null);assert.equal(g.dKeeperScore({...x,roleApps:4},a),null);assert.ok(!s.includes("x.keeperRef?' 참고'"));});
 
 test('playstyle uses observed match records and refuses inadequate or synthetic samples',()=>{
- const i=src.indexOf('function dPlayStyle('),e=src.indexOf('function dRenderReport(',i);vm.runInContext(src.slice(i,e),ctx);
- const row=(pos=50,shots=10,out=2,opp=10,lp=5,tp=5)=>({matchInfo:[{matchDetail:{possession:pos,matchEndType:0},shoot:{shootTotal:shots,shootOutPenalty:out},pass:{passTry:100,longPassTry:lp,throughPassTry:tp}},{matchDetail:{possession:100-pos},shoot:{shootTotal:opp,shootOutPenalty:0}}]});
- const rows=(...a)=>Array.from({length:10},()=>row(...a));
- assert.equal(ctx.dPlayStyle(rows(58)).name,'점유형');
- assert.equal(ctx.dPlayStyle(rows(40,10,2,10)).name,'역습 성향');
- assert.equal(ctx.dPlayStyle(rows(40,4,1,12)).name,'수세형');
- assert.equal(ctx.dPlayStyle(rows(50,10,5)).name,'중거리형');
- assert.equal(ctx.dPlayStyle(rows(50,10,2,10,22)).name,'롱패스형');
- assert.equal(ctx.dPlayStyle(rows(50,10,2,10,5,20)).name,'침투패스형');
- assert.equal(ctx.dPlayStyle(rows()).name,'균형형');
- assert.equal(ctx.dPlayStyle(rows().slice(0,9)).name,'분석 보류');
- assert.equal(ctx.dPlayStyle(rows(),true).name,'분석 보류');
- assert.equal(ctx.dPlayStyle(rows().map(m=>({...m,matchInfo:[{...m.matchInfo[0],matchDetail:{possession:null}},m.matchInfo[1]]}))).name,'분석 보류');
- assert.match(ctx.dPlayStyle(rows(58)).detail,/유효 10경기/);
+ const {analyze,catalog}=require('../site/assets/js/match-diagnosis.js');
+ const side=(r,pos,shots,out,lp,tp)=>({matchDetail:{matchResult:r,matchEndType:0,possession:pos},
+   shoot:{goalTotal:0,shootTotal:shots,shootOutPenalty:out,effectiveShootTotal:Math.floor(shots/2)},
+   shootDetail:[],pass:{passTry:100,longPassTry:lp,throughPassTry:tp}});
+ const rows=(pos=50,shots=10,out=2,opp=10,lp=5,tp=5)=>Array.from({length:10},(_,i)=>({
+   matchId:String(i),matchType:50,matchInfo:[side(i%2?'승':'패',pos,shots,out,lp,tp),side(i%2?'패':'승',100-pos,opp,2,5,5)]}));
+ const style=(rows,sample=false)=>analyze(rows,'50',sample).style;
+ assert.equal(style(rows(58)).id,'possession');
+ assert.equal(style(rows(40,4,1,12)).id,'pinned-back');
+ assert.equal(style(rows(50,10,5)).id,'longshots');
+ assert.equal(style(rows(50,10,2,10,22)).id,'long-ball');
+ assert.equal(style(rows(50,10,2,10,5,20)).id,'through');
+ assert.equal(style(rows()).id,'balanced');
+ assert.equal(style(rows().slice(0,9)).id,'pending');
+ assert.equal(style(rows(),true).id,'pending');
+ assert.equal(style(rows().map(m=>({...m,matchType:52}))).id,'pending');
+ assert.match(style(rows(58)).detail,/10경기/);
+ assert.ok(catalog.styles.length>=60);
+ assert.equal(new Set(catalog.styles.map(x=>x.id)).size,catalog.styles.length);
  const css=fs.readFileSync(path.join(__dirname,'../site/assets/css/main.css'),'utf8');
  assert.match(css,/\.diag-intro>#dBoard\{grid-template-columns:minmax\(0,1fr\) auto;gap:8px\}/);
  assert.match(css,/\.diag-report-shell \.dr-insights\{grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
@@ -315,4 +320,34 @@ test('market trends resolve high grades exactly and support old representative-g
   const legacy={cards:{100000001:[null,[500,0,2,null,1,7,null],null]}};
   assert.equal(ctx.dMarketRow(legacy,100000001,5).p1,0);
   assert.equal(ctx.dMarketRow(legacy,100000001,11),null);
+});
+
+test('diagnosis handles repeated weak finishes, ample draws, duplicates and invalid records',()=>{
+ const {analyze}=require('../site/assets/js/match-diagnosis.js');
+ const row=(i,final='패')=>{
+   const goals=final==='승'?[2,1]:final==='무'?[1,1]:[0,2];
+   const make=(result,g,mine)=>({matchDetail:{matchEndType:0,matchResult:result,possession:50},
+     shoot:{goalTotal:g,shootTotal:mine?13:8,effectiveShootTotal:mine?8:4,shootOutPenalty:2,goalOutPenalty:0},
+     defence:{tackleTry:mine?25:12,tackleSuccess:mine?6:8},
+     pass:{passTry:70,passSuccess:55},shootDetail:Array.from({length:g},(_,k)=>({result:3,goalTime:(k+1)*600+(mine?20:0)}))});
+   return {matchId:String(i),matchDate:new Date(1785000000000+i*7200000).toISOString(),matchType:52,
+     matchInfo:[make(final,goals[0],true),make(({승:'패',무:'무',패:'승'})[final],goals[1],false)]};
+ };
+ const matches=Array.from({length:30},(_,i)=>row(i,i<7?'승':i<17?'무':'패'));
+ const first=analyze(matches,'52'),second=analyze([...matches].reverse(),'52');
+ assert.equal(first.n,30);
+ assert.equal(first.record.w,7);
+ assert.equal(first.lowResult,true);
+ assert.equal(first.style.id,second.style.id);
+ assert.deepEqual(first.weak.map(x=>x.id),second.weak.map(x=>x.id));
+ assert.ok(first.weak.some(x=>x.signals.includes('onFinish')));
+ assert.ok(first.weak.some(x=>x.signals.includes('tackle')));
+ assert.equal(first.profile.axes.length,10);
+ const altered=[...matches,matches[0],{...row(40),matchType:50}, {...row(41),matchInfo:[{matchDetail:{matchResult:'패'}},null]}];
+ assert.equal(analyze(altered,'52').n,30);
+ const baseline=analyze(matches.map(x=>({...x,matchInfo:x.matchInfo.map(y=>({matchDetail:y.matchDetail}))})),'52');
+ assert.equal(baseline.lowResult,true);
+ assert.equal(baseline.weak.length,0);
+ assert.match(baseline.note,/개선이 필요/);
+ assert.equal(analyze(matches.map((_,i)=>row(i,'무')),'52').lowResult,false);
 });

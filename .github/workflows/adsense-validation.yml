@@ -1,7 +1,7 @@
 name: AdSense public HTML validation and branch preview
 on:
   push:
-    branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218, fix/adsense-final-review-20261218]
+    branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218, fix/adsense-final-review-20261218, feature/diag-v2-20261219]
 permissions:
   contents: write
 concurrency:
@@ -39,6 +39,11 @@ jobs:
           node tools/build_sim_initial.cjs data "$RUNNER_TEMP/sim-initial.json"
           node --test tests/test_cash_initial.cjs tests/test_board_html.cjs
           node tools/build_cash_initial.cjs data "$RUNNER_TEMP/sim-initial.json"
+      - name: Verify match-diagnosis changes
+        if: github.ref == 'refs/heads/feature/diag-v2-20261219'
+        run: |
+          node --check site/assets/js/match-diagnosis.js
+          node --test tests/test_diag_analysis.cjs tests/test_diag_tools.cjs tests/test_gosunyang.js
       - name: Build without deploying
         run: |
           pip install -q -r crawler/requirements.txt -r site/requirements.txt
@@ -61,7 +66,7 @@ jobs:
 
       - name: Deploy only to the AdSense preview branch
         id: preview_build
-        if: startsWith(github.ref, 'refs/heads/fix/') && env.CF_TOKEN != ''
+        if: (startsWith(github.ref, 'refs/heads/fix/') || github.ref == 'refs/heads/feature/diag-v2-20261219') && env.CF_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -69,7 +74,7 @@ jobs:
           workingDirectory: dist
           command: pages deploy . --project-name=fifagosu --branch=${{ github.ref_name }}
       - name: Verify deployed HTML and report the live API health separately
-        if: startsWith(github.ref, 'refs/heads/fix/') && env.CF_TOKEN != ''
+        if: (startsWith(github.ref, 'refs/heads/fix/') || github.ref == 'refs/heads/feature/diag-v2-20261219') && env.CF_TOKEN != ''
         env:
           PREVIEW: ${{ steps.preview_build.outputs.deployment-url }}
         run: |
@@ -110,3 +115,4 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/pages-check" playwright@1.57.0
           "$RUNNER_TEMP/pages-check/node_modules/.bin/playwright" install chromium
           node tools/verify_pages_preview.cjs "$PREVIEW"
+          if [ "$GITHUB_REF_NAME" = feature/diag-v2-20261219 ]; then node tools/verify_diag_v2_preview.cjs "$PREVIEW"; fi

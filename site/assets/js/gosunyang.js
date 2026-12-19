@@ -193,12 +193,44 @@ const ready=typeof Image==="undefined"?Promise.resolve(false):new Promise(resolv
 });
 const isReady=()=>loaded;
 function sceneSource(id){const tile=Math.max(0,memeTypes.indexOf(id));const cols=pixel?7:6,sw=pixel?264:480,sh=pixel?264:320;return {src:atlas,tile,sw,sh,sx:tile%cols*sw,sy:Math.floor(tile/cols)*sh,kind:pixel?"pixel":"football"}}
-function heroScene(c,id,x,y,w,h){
+function heroScene(c,id,x,y,w,h,newArt=null){
  c.save();c.beginPath();if(c.roundRect)c.roundRect(x,y,w,h,18);else c.rect(x,y,w,h);c.clip();
  c.fillStyle="#173b31";c.fillRect(x,y,w,h);
- if(loaded){const {src,sx,sy,sw,sh}=sceneSource(id);const aw=pixel?Math.min(w*.58,h*sw/sh):w*.58;c.imageSmoothingEnabled=!pixel;c.drawImage(src,sx,sy,sw,sh,x+w-aw,y,aw,h);}
- const shade=c.createLinearGradient(x,y,x+w,y);shade.addColorStop(0,"#142d2b");shade.addColorStop(.40,"#142d2b");shade.addColorStop(.54,"rgba(20,45,43,.75)");shade.addColorStop(pixel?.63:.68,"rgba(20,45,43,0)");c.fillStyle=shade;c.fillRect(x,y,w,h);c.restore();return loaded;
+ const pixelScene=!!newArt||pixel;
+ if(newArt||loaded){const {src,sx,sy,sw,sh}=newArt||sceneSource(id);const aw=pixelScene?Math.min(w*.58,h*sw/sh):w*.58;c.imageSmoothingEnabled=!pixelScene;c.drawImage(src,sx,sy,sw,sh,x+w-aw,y,aw,h);}
+ const shade=c.createLinearGradient(x,y,x+w,y);shade.addColorStop(0,"#142d2b");shade.addColorStop(.40,"#142d2b");shade.addColorStop(.54,"rgba(20,45,43,.75)");shade.addColorStop(pixelScene?.63:.68,"rgba(20,45,43,0)");c.fillStyle=shade;c.fillRect(x,y,w,h);c.restore();return loaded||!!newArt;
 }
+
+const typeTiles=Object.freeze({"tackle-master":[0,0],"tackle-selective":[0,1],"tackle-shy":[0,2],"body-block":[0,3],"intercepts":[0,4],"leaky-box":[0,5],"red":[0,6],"offside":[0,7],"sniper":[0,8],"finisher":[0,9],"headed":[0,10],"finishing-gap":[0,11],"goalless":[0,12],"box-scorer":[0,13],"box-chances":[0,14],"possession":[0,15],"long-ball-master":[1,0],"through-master":[1,1],"lob":[1,2],"driven":[1,3],"driven-master":[1,4],"dribble-spam":[1,5],"dribble-master":[1,6],"dribble-efficient":[1,7],"duel-weak":[1,8],"aerial-master":[1,9],"aerial-weak":[1,10],"header-shield":[1,11],"second-start":[1,12],"fast-start":[1,13],"late-loser":[1,14],"second-wind":[1,15],"close-loss":[2,0],"attack-only":[2,1],"defence-only":[2,2],"low-possession":[2,3],"pinned-back":[2,4],"clear-winning":[2,5],"scoring-balance":[2,6]});
+const typeSheets=new Map();
+const typeRequests=new Map();
+function loadTypeArt(id){
+ const tile=typeTiles[id];
+ if(!tile||typeof Image==="undefined")return Promise.resolve(false);
+ const [sheet]=tile;
+ if(typeRequests.has(sheet))return typeRequests.get(sheet);
+ const request=new Promise(resolve=>{
+  const image=new Image();
+  const timer=setTimeout(()=>resolve(false),4500);
+  image.onload=()=>{
+   clearTimeout(timer);
+   const valid=image.naturalWidth===768&&image.naturalHeight===768;
+   if(valid)typeSheets.set(sheet,image);
+   resolve(valid);
+  };
+  image.onerror=()=>{clearTimeout(timer);resolve(false)};
+  image.src="/assets/report/stadium-v2-"+sheet+".png";
+ });
+ typeRequests.set(sheet,request);
+ return request;
+}
+function typeArtSource(id){
+ const tile=typeTiles[id],src=tile&&typeSheets.get(tile[0]);
+ if(!src)return null;
+ const size=192,slot=tile[1];
+ return {src,sw:size,sh:size,sx:slot%4*size,sy:Math.floor(slot/4)*size};
+}
+
 function draw(canvas,d){
  const c=canvas.getContext("2d");if(!c)throw Error("이미지 생성 미지원");
  const W=1080,H=1716;canvas.width=W;canvas.height=H;
@@ -215,7 +247,7 @@ function draw(canvas,d){
  text(d.nickname||"구단주명 비공개",44,142,27,fg,750,"left",520);text(d.mode+" · "+(d.diagnosis?.n??d.n)+"경기"+(d.diagnosis?" · 신뢰도 "+d.diagnosis.confidence:""),1036,142,25,muted,600,"right",440);
  const hx=44,hy=176,hw=992,hh=432;
  rect(hx,hy,hw,hh,"#ffffff",18);
- heroScene(c,t.art||t.id,hx,hy,hw,hh);
+ heroScene(c,t.art||t.id,hx,hy,hw,hh,typeArtSource(t.id));
  rect(70,201,154,42,"#173b31",10);
  c.save();c.beginPath();if(c.roundRect)c.roundRect(70,201,154,42,10);else c.rect(70,201,154,42);c.strokeStyle="#d6be7a";c.lineWidth=1.5;c.stroke();c.restore();
  text("대표 유형",147,222,23,"#f9e9ba",850,"center");
@@ -223,7 +255,7 @@ function draw(canvas,d){
  text(t.name,70,289,titleSize,"#fff8e8",900,"left",535);
  c.fillStyle=t.color;c.fillRect(70,326,85,5);
  wrap("“"+(memeQuips[t.id]||t.quip)+"”",70,365,31,490,2,"#fff8e8");
- wrap(t.evidence||t.short,70,500,23,490,2,"#d7e5dc");
+ wrap(selected?"유효 "+t.n+"경기 · "+d.mode:t.evidence||t.short,70,500,23,490,2,"#d7e5dc");
  text(t.id==="pending"||t.id==="balanced"?"유형 판정 보류":"적합도 "+t.score+"점 · 자체 지표",70,566,22,"#f0d38b",750,"left",490);
  if(["late","drama"].includes(t.id)){rect(839,196,172,41,"#eef2ef",9);text("75분 이후",925,216,22,green,850,"center")}
  c.save();c.translate(0,56);
@@ -246,10 +278,10 @@ function draw(canvas,d){
  if(!t.secondary.length)text("추가로 두드러지는 유형 없음",69,1232,25,muted,600);
  t.secondary.forEach((item,i)=>{const yy=1214+i*50;text(item.name,69,yy,25,item.color,800,"left",390);text(item.evidence,1007,yy,21,muted,650,"right",540)});
  rect(44,1338,992,150,"#ffffff",16);
- const facts=d.diagnosis?[["대표 강점",d.diagnosis.strong[0]?.strong||"판정 보류"],["대표 약점",d.diagnosis.weak[0]?.weak||"판정 보류"],["취약 시간대",d.worstTime||"판정 보류"],["우선 점검 선수",d.review?.label||"판단 보류"]]:[["스쿼드 MVP",d.best?.label||"평가 보류"],["우선 점검 선수",d.review?.label||"판단 보류"],["취약 시간대",d.worstTime||"판정 보류"],["천적 팀컬러",d.nemesis||"비교 표본 부족"]];
- facts.forEach(([label,v],i)=>{const xx=69+(i%2)*482,yy=1371+Math.floor(i/2)*62;text(label,xx,yy,20,muted,650);text(v,xx,yy+26,25,fg,780,"left",455)});
+ const facts=d.diagnosis?[["대표 강점",d.diagnosis.strong[0]?.strong||"판정 보류"],["대표 약점",d.diagnosis.weak[0]?.weak||"판정 보류"],["취약 시간대",d.worstTime||"판정 보류"],["우선 점검 선수",d.review?.label||"판단 보류"],["스쿼드 MVP",d.best?.label||"평가 보류"],["천적 팀컬러",d.nemesis||"비교 표본 부족"]]:[["스쿼드 MVP",d.best?.label||"평가 보류"],["우선 점검 선수",d.review?.label||"판단 보류"],["취약 시간대",d.worstTime||"판정 보류"],["천적 팀컬러",d.nemesis||"비교 표본 부족"]];
+ facts.forEach(([label,v],i)=>{const xx=69+(i%2)*482,yy=(d.diagnosis?1357:1371)+Math.floor(i/2)*(d.diagnosis?47:62);text(label,xx,yy,19,muted,650);text(v,xx,yy+22,23,fg,780,"left",455)});
  rect(44,1506,992,103,"#dce7d6",15);text("분석 소견",67,1531,23,green,850);wrap(t.tip,67,1566,24,945,2);
  text("FIFAGOSU.COM",44,1630,31,"#235347",900);text("선수 비교는 동일 카드·포지션 / 강화 구분 없음",1036,1630,19,muted,600,"right");c.restore();
 }
-const api={types,metrics,priceComparison,classify,profile,sceneSource,heroScene,draw,memeTypes,memeQuips,ready,isReady};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.FGMascot=api;
+const api={types,metrics,priceComparison,classify,profile,sceneSource,heroScene,draw,memeTypes,memeQuips,ready,isReady,loadTypeArt,typeTiles,typeArtSource};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.FGMascot=api;
 })(typeof window!=="undefined"?window:globalThis);

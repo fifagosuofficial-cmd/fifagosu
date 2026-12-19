@@ -243,7 +243,7 @@ const FGMatchDiagnosis = (() => {
     ['headed','헤딩 집착형','shots','header',[hi('header',.27,.23)]],
     ['heading-scorer','헤딩 해결사형','shots','header',[hi('header',.20,.21),gap('headerFinish',1)]],
     ['finishing-gap','골 결정력 실종형','attack','finish',[gap('onShots',1),gap('onFinish',-1)]],
-    ['goals','득점 폭격기형','attack','bombard',[hi('goals',2.65,2.1),hi('rout',.43,.35)]],
+    ['goals','득점 폭격기형','attack','master',[hi('goals',2.65,2.1),hi('rout',.43,.35)]],
     ['goalless','무득점 단골형','attack','off',[hi('blank',.38,.36),gap('blank',1)]],
     ['box-scorer','박스 안 해결사형','shots','assassin',[lo('outside',.27,.20),gap('insideFinish',1)]],
     ['box-chances','박스 안 기회 설계형','shots','bombard',[lo('outside',.25,.17),gap('insideShots',1)]],

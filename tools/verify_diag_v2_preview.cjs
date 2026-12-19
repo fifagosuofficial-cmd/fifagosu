@@ -20,6 +20,13 @@ async function run() {
       }
       await route.fulfill(gameData.get(key));
     });
+    for(let sheet=0;sheet<3;sheet++){
+      const result=await context.request.get(new URL('/assets/report/stadium-v2-'+sheet+'.png',base).href);
+      assert.equal(result.status(),200);
+      const png=await result.body();
+      assert.equal(png.subarray(1,4).toString(),'PNG');
+      assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],[768,768]);
+    }
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));

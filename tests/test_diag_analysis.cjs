@@ -136,18 +136,22 @@ test('teamcolor reports exclusions and single-appearance groups separately',()=>
 test('teamcolor labels prepend only the matching club, country, or season icon',()=>{
   const labels={
     esc:s=>s.replaceAll('&','&amp;'),
-    crestImg:id=>id?`<club:${id}>`:'',
+    CDN:'https://example.test/',
     flagImg:id=>id?`<flag:${id}>`:'',
     seasonImg:id=>id===851?'/season.png':'',
     hideBad:'data-hide-bad'
   };
-  const start=src.indexOf('function dTeamcolorIcons('),end=src.indexOf('async function dLoadTeamcolors(',start);
+  const start=src.indexOf('function dTeamcolorCrest('),end=src.indexOf('async function dLoadTeamcolors(',start);
   vm.createContext(labels);vm.runInContext(src.slice(start,end),labels);
   const icons=labels.dTeamcolorIcons({names:['25 Devoted Player'],seasonById:{851:0}},[
     {type:'club',name:'첼시',clubId:5},{type:'nation',name:'프랑스',nationId:18},
     {type:'club',name:'A&B',clubId:0},{type:'special',name:'A&B',clubId:99}
   ]);
-  assert.equal(labels.dTeamcolorLabel({kind:'club',names:['첼시','A&B']},icons),'<club:5>첼시 / A&amp;B (동률)');
+  const club=labels.dTeamcolorLabel({kind:'club',names:['첼시','A&B']},icons);
+  assert.match(club,/data-crest-theme="light" src="https:\/\/example\.test\/crests\/light\/medium\/l5\.png"/);
+  assert.match(club,/data-crest-theme="dark" src="https:\/\/example\.test\/crests\/dark\/small\/d5\.png"/);
+  assert.match(club,/>첼시 \/ A&amp;B \(동률\)$/);
+  assert.equal(labels.dTeamcolorCrest(0),'');
   assert.equal(labels.dTeamcolorLabel({kind:'nation',names:['프랑스']},icons),'<flag:18>프랑스');
   assert.equal(labels.dTeamcolorLabel({kind:'season',names:['25 Devoted Player']},icons),'<img src="/season.png" alt="" data-hide-bad>25 Devoted Player');
   assert.equal(labels.dTeamcolorLabel({kind:'nation',names:['첼시']},icons),'첼시');

@@ -292,15 +292,18 @@ function analyze(data,mode){
     desc:`공중볼 경합 ${TA.aerialTry}번 중 ${TA.aerialSuccess}번 성공(${(ae1*100).toFixed(1)}%), 상대 평균 ${(ae2*100).toFixed(1)}%예요. 넥슨 기준 '성공' 판정이 엄격해 수치 자체는 낮게 나와요.`,me:ae1,opp:ae2,fmt:v=>pct(v)+'%',unit:'공중볼 경합 승률',
     fix:F('크로스 수비 때 <b>먼저 자리를 잡고</b>, 공격은 땅볼 위주로 바꿔 보세요.','<b>키·점프·헤더 높은 센터백과 스트라이커</b>를 검토하고, 크로스 위주 공격 전술은 줄이세요.'),
     sfix:'세트피스와 크로스 공격을 더 활용해 보세요.'});
-  const weak=items.filter(x=>x.weakIf&&Number.isFinite(x.score)&&x.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
-  const strong=items.filter(x=>x.strongIf).sort((a,b)=>Math.abs(b.me-b.opp)-Math.abs(a.me-a.opp))[0];
+  const diagnosis=FGMatchDiagnosis.analyze(M,mode,!!data.sample);
+  const legacyWeak=items.filter(x=>x.weakIf&&Number.isFinite(x.score)&&x.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
+  const legacyStrong=items.filter(x=>x.strongIf).sort((a,b)=>Math.abs(b.me-b.opp)-Math.abs(a.me-a.opp))[0];
+  const weak=data.sample?legacyWeak:diagnosis.weak.slice(0,3);
+  const strong=data.sample?legacyStrong:diagnosis.strong[0];
   const bins=[0,15,30,45,60,75].map(s=>({label:s===75?'75+':`${s}–${s+15}`,f:0,a:0}));
   const bi=t=>Math.min(5,Math.floor(t/900));
-  A.goalsDetail.forEach(s=>bins[bi(s.goalTime)].f++); conceded.forEach(s=>bins[bi(s.goalTime)].a++);
+  A.goalsDetail.forEach(s=>{const b=bins[bi(s.goalTime)];if(b)b.f++}); conceded.forEach(s=>{const b=bins[bi(s.goalTime)];if(b)b.a++});
   // Display order is independent of pitch coordinates and Nexon position codes.
   // 경기 흐름(오래된 경기 → 최근 경기)
   const seq=M.map(m=>{const [x,y]=m.matchInfo;return {r:x.matchDetail.matchResult,gf:x.shoot.goalTotal,ga:y.shoot.goalTotal,opp:y.nickname,date:m.matchDate,poss:x.matchDetail.possession}}).reverse();
-  return {n,W,D,L,gf:A.goals,ga:B.goals,weak,strong,bins,timing,shots:A.shotsDetail,stats,flow,seq,players:players.sort(dComparePosition),recentLineup,teamAvg,forms,lines,myForm,dm,performance:dBuildPerformance(M,players),sample:!!data.sample};
+  return {n,W,D,L,gf:A.goals,ga:B.goals,weak,strong,diagnosis,bins,timing,shots:A.shotsDetail,stats,flow,seq,players:players.sort(dComparePosition),recentLineup,teamAvg,forms,lines,myForm,dm,performance:dBuildPerformance(M,players),sample:!!data.sample};
 }
 
 
@@ -320,16 +323,16 @@ function dComparePosition(a,b){const idx=p=>{const i=D_POS_ORDER.indexOf(p);retu
 const DIVISION={800:'슈퍼 챔피언스',900:'챔피언스',1000:'슈퍼 챌린지',1100:'챌린저1',1200:'챌린저2',1300:'챌린저3',1700:'마스터1',1800:'마스터2',1900:'마스터3',
   2000:'월드클래스1',2100:'월드클래스2',2200:'월드클래스3',2300:'프로1',2400:'프로2',2500:'프로3',2600:'세미프로1',2700:'세미프로2',2800:'세미프로3',2900:'유망주1',3000:'유망주2',3100:'유망주3'};
 const HALF_START=[0,45,90,105,120];
-function goalSeconds(gt){const part=Math.floor(gt/16777216),sec=gt%16777216;return (HALF_START[part]||0)*60+sec}
+function goalSeconds(gt){if(!Number.isInteger(gt)||gt<0)return NaN;const part=Math.floor(gt/16777216),sec=gt%16777216;return part<HALF_START.length&&sec<=3600?HALF_START[part]*60+sec:NaN}
 function mapShot(s){return {goalTime:goalSeconds(s.goalTime),x:s.x,y:s.y,type:s.type===3?'header':s.type===8?'freekick':'normal',
   result:s.result===3?3:s.result===1?2:1,inPenalty:!!s.inPenalty,spId:s.spId,raw:s}}
 function mapSide(mi,names){
-  const players=mi.player.filter(p=>p.spPosition!==28||(p.status&&p.status.spRating>0)).map(p=>({spId:p.spId,seasonId:Math.floor(p.spId/1e6),
+  const players=(mi.player||[]).filter(p=>p.spPosition!==28||(p.status&&p.status.spRating>0)).map(p=>({spId:p.spId,seasonId:Math.floor(p.spId/1e6),
     name:names[p.spId]||String(p.spId),pos:POS_CODE[p.spPosition]==='SUB'?'SUB':POS_CODE[p.spPosition],spGrade:p.spGrade,status:{...p.status}}));
   const md=mi.matchDetail;
   return {nickname:mi.nickname,ouid:mi.ouid,division:mi.division,
-    matchDetail:{...md,OffsideCount:md.offsideCount},shoot:mi.shoot,shootDetail:mi.shootDetail.map(mapShot),
-    pass:mi.pass,defence:{tackleTry:mi.defence.tackleTry,tackleSuccess:mi.defence.tackleSuccess,blockTry:mi.defence.blockTry,blockSuccess:mi.defence.blockSuccess},
+    matchDetail:{...md,OffsideCount:md.offsideCount},shoot:mi.shoot||{},shootDetail:(mi.shootDetail||[]).filter(Boolean).map(mapShot),
+    pass:mi.pass||{},defence:mi.defence||{},
     player:players.filter(p=>p.pos!=='SUB'),bench:players.filter(p=>p.pos==='SUB')};
 }
 /* fetchJSON(path) 은 실서비스에서 '/api' 중계(Cloudflare Pages Functions)를 부름. names(ids) 는 spid 이름 조회 */
@@ -355,6 +358,7 @@ async function realData(nick,mode,count,fetchJSON,names,BATCH=8){
       fetchJSON(`/fconline/v1/user/match?ouid=${id.ouid}&matchtype=${mode}&offset=0&limit=${lim}`)]);
   }
   if(!list||!list.length)throw {code:'no_match',message:'최근 경기 기록이 없어요.'};
+  list=[...new Set(list)];
   const need=list.filter(m=>!MD_CACHE.has(m));
   if(BUNDLE_OK){
     for(let i=0;i<need.length;i+=10){ // 한 번에 10경기씩(Functions 하위 요청 한도 안)
@@ -369,12 +373,14 @@ async function realData(nick,mode,count,fetchJSON,names,BATCH=8){
     }
   }
   const details=list.map(m=>MD_CACHE.get(m)).filter(Boolean);
-  const ids=new Set();details.forEach(d=>d.matchInfo.forEach(mi=>mi.player.forEach(p=>ids.add(p.spId))));
+  const ids=new Set();details.forEach(d=>d.matchInfo?.forEach(mi=>mi?.player?.forEach(p=>ids.add(p.spId))));
   const nm=await names([...ids]);
-  const matches=details.filter(d=>d.matchInfo&&d.matchInfo.length===2).map(d=>{
-    const mine=d.matchInfo.findIndex(mi=>mi.ouid===id.ouid), a=d.matchInfo[mine<0?0:mine], b=d.matchInfo[mine===1?0:1];
+  const unique=details.filter((d,i)=>d.matchId==null||details.findIndex(x=>x.matchId===d.matchId)===i);
+  const matches=unique.filter(d=>d.matchInfo&&d.matchInfo.length===2).map(d=>{
+    const mine=d.matchInfo.findIndex(mi=>mi?.ouid===id.ouid),a=d.matchInfo[mine],b=d.matchInfo[1-mine];
+    if(mine<0||!a?.matchDetail||!b?.matchDetail||![a,b].every(x=>['승','무','패'].includes(x.matchDetail.matchResult)))return null;
     return {matchId:d.matchId,matchDate:d.matchDate,matchType:d.matchType,matchInfo:[mapSide(a,nm),mapSide(b,nm)]};
-  }).filter(m=>m.matchInfo[0].matchDetail.matchEndType===0);   // 몰수 경기 제외
+  }).filter(m=>m&&m.matchInfo[0].matchDetail.matchEndType===0);   // 몰수 경기 제외
   const md=(maxd||[]).find(x=>x.matchType===+mode);
   const cur=matches[0]&&matches[0].matchInfo[0].division;
   return {basic:{nickname:basic.nickname,level:basic.level},maxdivision:{matchType:+mode,division:md?DIVISION[md.division]||String(md.division):'기록 없음',achieved:md&&md.achievementDate},
@@ -490,8 +496,8 @@ function cmpRows(x){const mn=x.min??0,mx=x.max??Math.max(x.me,x.opp,0.0001)*1.15
   return `<div class="cmp2"><div class="cr"><span>나</span><div class="bar me"><i style="width:${w(x.me)}%"></i></div><b>${x.fmt(x.me)}</b></div><div class="cr"><span>${x.oppLabel??'상대'}</span><div class="bar"><i style="width:${w(x.opp)}%"></i></div><b>${x.fmt(x.opp)}</b></div></div>`}
 function dRenderCards(a){
   $('dSub').textContent=`최근 ${a.n}경기 · 내가 만난 상대들과 비교`;
-  if(!a.weak.length&&!a.strong){$('dCards').innerHTML='<div class="empty">뚜렷한 약점이 보이지 않아요.</div>';return}
-  $('dCards').innerHTML=a.weak.map((x,i)=>`<article class="wcard ${i?'mid':''}"><div class="wtop"><span class="pill no">약점 ${i+1}</span><h3>${esc(x.weak)}</h3></div><p class="wdesc">${esc(x.desc)}</p>${cmpRows(x)}<p class="wfix">${x.fix}</p></article>`).join('')+
+  const note=!a.sample&&a.diagnosis&&(!a.weak.length||a.diagnosis.lowResult)?`<div class="empty">${esc(a.diagnosis.lowResult&&a.weak.length?'최근 경기 결과에 개선이 필요해요. 아래에 반복해서 나타난 지표를 표시했어요.':a.diagnosis.note)}</div>`:'';
+  $('dCards').innerHTML=note+a.weak.map((x,i)=>`<article class="wcard ${i?'mid':''}"><div class="wtop"><span class="pill no">약점 ${i+1}</span><h3>${esc(x.weak)}</h3></div><p class="wdesc">${esc(x.desc)}</p>${cmpRows(x)}<p class="wfix">${x.id?esc(x.fix):x.fix}</p></article>`).join('')+
     (a.strong?`<article class="wcard strength"><div class="wtop"><span class="pill ok">강점</span><h3>${esc(a.strong.strong)}</h3></div><p class="wdesc">${esc(a.strong.desc)}</p>${cmpRows(a.strong)}<p class="wfix">${esc(a.strong.sfix)}</p></article>`:'');
 }
 /* ---------- 종합 구단 리포트 핵심 수치 ---------- */
@@ -562,6 +568,14 @@ function dAdvice(a){
  if(a.sample)return '예시 경기 기록이에요. 실제 구단주를 검색하면 경기 흐름에 맞춰 조언해 드릴게요.';
  const last=seq[n-1].r;let streak=1;while(streak<n&&seq[n-1-streak].r===last)streak++;
  const flow=streak>=2&&last==='승'?`지금 <b>${streak}연승</b> 중이네요. `:streak>=2&&last==='패'?`지금 <b>${streak}연패</b> 중이네요. `:'';
+ if(a.diagnosis){
+  const d=a.diagnosis,w=d.weak[0];
+  if(d.n<10)return flow+esc(d.note);
+  if(w)return flow+(d.lowResult?'최근 경기 결과에 개선이 필요해요. ':'')+esc(w.weak)+' · '+esc(w.fix);
+  if(d.lowResult)return flow+esc(d.note+(d.recommendation?' '+d.recommendation:''));
+  if(d.n<15)return flow+'아직 경기 기록이 많지 않네요. 몇 경기 더 지켜보세요.';
+  return flow+esc(d.strong[0]?.sfix||d.note);
+ }
  if(n<15)return flow+'아직 경기 기록이 많지 않네요. 지금 전술을 크게 바꾸기보다는 몇 경기 더 지켜보세요.';
  const timing=dTimingAdvice(a.timing,a.dm),w=(a.weak||[]).find(x=>Number.isFinite(x.score)&&x.score>=.25),good=a.W/a.n>=.60;
  let action;
@@ -961,40 +975,19 @@ function dHealthWorstTime(a){
 }
 function dDrawImage(){if(!dImageData)return;const {d,a}=dImageData,latest=dRecentRows(a.players,a.recentLineup,true).filter(x=>Number.isFinite(x.eval)),mean=xs=>xs.length?Math.round(xs.reduce((n,x)=>n+x.eval,0)/xs.length):null,score=mean(latest),player=x=>x?{label:dCardLabel(x),score:x.eval,grade:x.evalGrade}:null;
  const best=latest.slice().sort((x,y)=>y.eval-x.eval)[0],review=dReviewPriority(a)[0],date=d.matches[0]?.matchDate?new Date(d.matches[0].matchDate).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'';
- (window.FGMascot?.draw||FGDiagTools.draw)($('dImageCanvas'),{health:window.FGMascot?.metrics(d.matches,FGDiagTools.events(d.matches),a.enriched?[...a.players,...(a.recentPlayers||[])]:[]),enriched:a.enriched,reference:a.perfRef?.cohorts?.[a.performance?.division]?.n>=30?a.perfRef.cohorts[a.performance.division].metrics:{},ranker:dHealthRanker(a),nemesis:a.healthNemesis,worstTime:dHealthWorstTime(a),logo:dShareLogo,style:dPlayStyle(d.matches,d.sample||a.sample),nickname:$('dImageNick').checked?d.basic.nickname:'',mode:a.dm?'감독모드':'공식경기',date,n:a.n,win:Math.round(a.W/a.n*100),record:a.W+'승 '+a.D+'무 '+a.L+'패',score,grade:score==null?'':dGrade(score),coverage:latest.length+'/'+(a.recentLineup||[]).length+'명 평가'+(!a.enriched?' · 분석 중':''),lines:['공격','미드','수비','GK'].map(name=>({name,value:mean(latest.filter(x=>LINE(x.pos)===name))})),best:player(best),review:player(review),gf:(a.gf/a.n).toFixed(2),ga:(a.ga/a.n).toFixed(2)});
+ (window.FGMascot?.draw||FGDiagTools.draw)($('dImageCanvas'),{health:window.FGMascot?.metrics(d.matches,FGDiagTools.events(d.matches),a.enriched?[...a.players,...(a.recentPlayers||[])]:[]),enriched:a.enriched,reference:a.perfRef?.cohorts?.[a.performance?.division]?.n>=30?a.perfRef.cohorts[a.performance.division].metrics:{},ranker:dHealthRanker(a),nemesis:a.healthNemesis,worstTime:dHealthWorstTime(a),logo:dShareLogo,style:a.diagnosis.style,diagnosis:a.diagnosis,nickname:$('dImageNick').checked?d.basic.nickname:'',mode:a.dm?'감독모드':'공식경기',date,n:a.n,win:Math.round(a.W/a.n*100),record:a.W+'승 '+a.D+'무 '+a.L+'패',score,grade:score==null?'':dGrade(score),coverage:latest.length+'/'+(a.recentLineup||[]).length+'명 평가'+(!a.enriched?' · 분석 중':''),lines:['공격','미드','수비','GK'].map(name=>({name,value:mean(latest.filter(x=>LINE(x.pos)===name))})),best:player(best),review:player(review),gf:(a.gf/a.n).toFixed(2),ga:(a.ga/a.n).toFixed(2)});
 }
 async function dImageSave(share){const c=$('dImageCanvas'),status=$('dImageStatus');try{if(window.FGMascot)await FGMascot.ready;if(dShareLogo.decode){await dShareLogo.decode().catch(()=>{})}dDrawImage();const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob)throw Error('이미지 생성 실패');const file=new File([blob],'피파고수_스쿼드_분석_결과표.png',{type:'image/png'});if(share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'피파고수 전적진단'});return}const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent=share?'이미지 저장 후 공유해 주세요.':'이미지 저장을 요청했습니다.'}catch(e){if(e.name!=='AbortError')status.textContent=e.message||'저장 실패'}}
 $('dImageNick').addEventListener('change',dDrawImage);$('dImageClose').addEventListener('click',()=>$('dImageDialog').close());$('dImageDownload').addEventListener('click',()=>dImageSave(false));$('dImageShare').addEventListener('click',()=>dImageSave(true));$('dImageDialog').addEventListener('close',()=>{dImageData=null;$('dImageStatus').textContent=''});
-/* Heuristic tendencies from recorded actions, not inferred in-game tactical settings. */
-function dPlayStyle(matches,sample=false){
- const pending={name:'분석 보류',short:'유효 경기 부족',detail:'실제 경기의 점유율과 슈팅 통계가 있는 정상 종료 경기 10개 이상이 필요합니다.'};
- if(sample||!Array.isArray(matches))return pending;
- const rows=matches.filter(m=>{const [s,o]=m.matchInfo||[];return [s,o].every(x=>Number.isFinite(x?.matchDetail?.possession)&&x.matchDetail.possession>=0&&x.matchDetail.possession<=100&&Number.isFinite(x?.shoot?.shootTotal)&&x.shoot.shootTotal>=0&&Number.isFinite(x?.shoot?.shootOutPenalty)&&x.shoot.shootOutPenalty>=0&&x.shoot.shootOutPenalty<=x.shoot.shootTotal)&&s.matchDetail.possession+o.matchDetail.possession>=98&&s.matchDetail.possession+o.matchDetail.possession<=102&&(s.matchDetail.matchEndType==null||s.matchDetail.matchEndType===0)});
- if(rows.length<10)return pending;
- let pos=0,shots=0,out=0,opp=0,pass=0,long=0,thru=0,passN=0;
- for(const m of rows){const [s,o]=m.matchInfo;pos+=s.matchDetail.possession;shots+=s.shoot.shootTotal;out+=s.shoot.shootOutPenalty;opp+=o.shoot.shootTotal;const p=s.pass;if(p&&[p.passTry,p.longPassTry,p.throughPassTry].every(v=>Number.isFinite(v)&&v>=0)&&p.passTry>0&&p.longPassTry+p.throughPassTry<=p.passTry){pass+=p.passTry;long+=p.longPassTry;thru+=p.throughPassTry;passN++}}
- pos/=rows.length;const percent=v=>Math.round(v*100)+'%',outside=shots?out/shots:null,share=shots+opp?shots/(shots+opp):null,passOK=passN>=10&&pass>=100;
- const details=['유효 '+rows.length+'경기','평균 점유율 '+Math.round(pos)+'%','경기당 슈팅 '+(shots/rows.length).toFixed(1),'박스 밖 슈팅 '+(outside===null?'—':percent(outside)),'전체 슈팅 중 내 비중 '+(share===null?'—':percent(share))];
- if(passOK)details.push('롱패스 '+percent(long/pass),'스루패스 '+percent(thru/pass));
- let name='균형형',short='점유율 '+Math.round(pos)+'%';
- if(shots>=30&&outside>=.45){name='중거리형';short='중거리 '+percent(outside)}
- else if(passOK&&long/pass>=.18){name='롱패스형';short='롱패스 '+percent(long/pass)}
- else if(passOK&&thru/pass>=.16){name='침투패스형';short='스루패스 '+percent(thru/pass)}
- else if(pos>=55){name='점유형';short='점유율 '+Math.round(pos)+'%'}
- else if(pos<=45&&share!==null&&share>=.48){name='역습 성향';short='점유율 '+Math.round(pos)+'%'}
- else if(pos<=45&&share!==null&&share<=.42){name='수세형';short='슈팅 비중 '+percent(share)}
- else if(share!==null&&share>=.60){name='공격주도형';short='슈팅 비중 '+percent(share)}
- return {name,short,detail:details.join(' · ')+'。 경기 기록 기반 피파고수 자체 분류이며 실제 전술 설정을 의미하지 않습니다.'};
-}
 function dRenderReport(d,a){
-  const style=dPlayStyle(d.matches,d.sample||a.sample);
+  const style=a.diagnosis.style;
   const best=a.players.filter(x=>x.eval!=null).sort((x,y)=>y.eval-x.eval)[0],worst=dPriority(a).find(x=>dRecentRows([x],a.recentLineup,true).length);
   $('dReportShell').hidden=false;
   $('dReportHead').innerHTML=`<div><b>종합 구단 리포트</b><small>최근 ${a.n}경기 · 실제 경기와 수집 시세 기반</small></div><span>${a.enriched?'분석 완료':'선수 시세·팀컬러 분석 중…'}</span>`;
   $('dReport').innerHTML=`<div class="dr-grid dr-insights">
     <div><span>최근 스쿼드 가치</span><b>${a.squadValue?fmtBP(a.squadValue):'계산 중'}</b><small>${a.valueMissing?`${a.valueMissing}명 시세 제외`:`${a.valueKnown||0}명 확인`}</small></div>
     <div class="dr-priority"><span>우선 보강</span><b>${!a.enriched?'분석 중':worst?esc(dCardLabel(worst)):dRecentRows(a.players,a.recentLineup,true).some(x=>x.action&&x.action!=='평가 보류')?'후보 없음':'판단 보류'}</b><small>${worst?'복수 부진 근거':a.enriched?'최근 출전 기준':'비교 중'}</small></div><div class="dr-style"><span>나의 플레이스타일</span><button type="button" class="dr-style-open" aria-label="플레이스타일 분석 근거 보기"><b>${esc(style.name)}</b><span aria-hidden="true">?</span></button><small>${esc(style.short)}</small></div></div>${dTeamDiagnosis(a)?`<div class="note" style="margin:6px 0;font-size:12px"><b>팀 진단</b> · ${dTeamDiagnosis(a)} (승률 ${Math.round(a.W/a.n*100)}%)</div>`:''}${dReviewStrip(a)}<div class="dr-actions" aria-label="구단 리포트 작업"></div>`
-  const styleButton=$('dReport').querySelector('.dr-style-open');styleButton.addEventListener('click',()=>{const box=$('dStyleDialog');$('dStyleName').textContent=style.name;$('dStyleDetail').textContent=style.detail;$('dStyleMode').textContent=a.dm?'감독모드 팀의 경기 성향':'공식경기 플레이 성향';if(!box.open)box.showModal()});
+  const styleButton=$('dReport').querySelector('.dr-style-open');styleButton.addEventListener('click',()=>{const box=$('dStyleDialog');$('dStyleName').textContent=style.name;$('dStyleDetail').textContent=[style.detail,'경기력 평가 (같은 경기 상대 기준)',...a.diagnosis.profile.axes.map(([label,value])=>label+' '+(value===null?'평가 보류':value+'점'))].join(' · ').replaceAll('\n',' · ');$('dStyleMode').textContent=a.dm?'감독모드 팀의 경기 성향':'공식경기 플레이 성향';if(!box.open)box.showModal()});
   const actions=$('dReport').querySelector('.dr-actions');
  $('dReportShell').querySelector('.d-report-image')?.remove();
  if(!d.sample&&a.n>0){const b=document.createElement('button');b.type='button';b.className='d-report-image fg-health-cta';b.innerHTML='<span class="fg-health-copy"><strong>내 스쿼드 분석 결과표</strong><small>경기 기록 기반 분석 · 이미지 저장 및 공유</small></span><span class="fg-health-arrow" aria-hidden="true">›</span>';b.addEventListener('click',()=>dOpenImage(d,a));$('dReportHead').after(b)}

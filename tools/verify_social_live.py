@@ -30,7 +30,10 @@ def verify():
     assert '<details id="dQuick" class="dquick-menu">' in diag
     assert 'id="dFavCount"' in diag and '<div class="dquick" id="dQuick"' not in diag
     app = get("/assets/js/app.js?fgverify=" + stamp)
-    assert "function dPlayStyle(" in app and "나의 플레이스타일" in app and "diag-owner-tiers" in app
+    assert "assets/js/match-diagnosis.js" in diag and "FGMatchDiagnosis.analyze(" in app
+    engine = get("/assets/js/match-diagnosis.js?fgverify=" + stamp)
+    assert "function selectStyle(" in engine and "const FGMatchDiagnosis" in engine
+    assert "esc(style.name)" in app and "나의 플레이스타일" in app and "diag-owner-tiers" in app
     css = get("/assets/css/main.css?fgverify=" + stamp)
     assert ".diag-tier-row" in css and ".dr-style-open" in css
     assert ".dquick-menu:not([open])>.dquick-popover{display:none}" in css

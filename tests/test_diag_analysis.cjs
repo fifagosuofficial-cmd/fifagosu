@@ -257,16 +257,25 @@ test('playstyle uses observed match records and refuses inadequate or synthetic 
  const rows=(pos=50,shots=10,out=2,opp=10,lp=5,tp=5)=>Array.from({length:10},(_,i)=>({
    matchId:String(i),matchType:50,matchInfo:[side(i%2?'승':'패',pos,shots,out,lp,tp),side(i%2?'패':'승',100-pos,opp,2,5,5)]}));
  const style=(rows,sample=false)=>analyze(rows,'50',sample).style;
- assert.equal(style(rows(58)).id,'possession');
+ assert.equal(style(rows(62)).id,'possession');
  assert.equal(style(rows(40,4,1,12)).id,'pinned-back');
- assert.equal(style(rows(50,10,5)).id,'longshots');
- assert.equal(style(rows(50,10,2,10,22)).id,'long-ball');
- assert.equal(style(rows(50,10,2,10,5,20)).id,'through');
+ assert.equal(style(rows(50,10,6)).id,'longshots');
+ assert.equal(style(rows(50,10,2,10,28)).id,'long-ball');
+ assert.equal(style(rows(50,10,2,10,5,25)).id,'through');
  assert.equal(style(rows()).id,'balanced');
  assert.equal(style(rows().slice(0,9)).id,'pending');
  assert.equal(style(rows(),true).id,'pending');
  assert.equal(style(rows().map(m=>({...m,matchType:52}))).id,'pending');
- assert.match(style(rows(58)).detail,/10경기/);
+ assert.match(style(rows(62)).detail,/10경기/);
+ for(const mode of [50,52]){
+   const classify=rs=>analyze(rs.map(m=>({...m,matchType:mode})),String(mode),false).style;
+   for(const rs of [rows(61),rows(50,10,5),rows(50,10,2,10,27),rows(50,10,2,10,5,24)])assert.equal(classify(rs).id,'balanced');
+   const games=k=>Array.from({length:20},(_,i)=>({matchId:String(i),matchInfo:[i<k?3:2,2].map((goalTotal,j)=>({shoot:{goalTotal},matchDetail:{matchResult:i<k?(j?'패':'승'):'무'}}))}));
+   const hasFeast=k=>{const s=classify(games(k));return [s,...s.secondary].some(v=>v.id==='both-score')};
+   assert.equal(hasFeast(0),false);
+   assert.equal(hasFeast(8),false);
+   assert.equal(hasFeast(9),true);
+ }
  assert.ok(catalog.styles.length>=60);
  assert.equal(new Set(catalog.styles.map(x=>x.id)).size,catalog.styles.length);
  const css=fs.readFileSync(path.join(__dirname,'../site/assets/css/main.css'),'utf8');

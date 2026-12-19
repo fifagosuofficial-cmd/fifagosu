@@ -1022,10 +1022,10 @@ function dInferTeamcolor(players,TC,excluded=null){
   const [id,n]=sorted[0],kind=TC.kinds?.[id]||'unknown';
   const tied=sorted.filter(([k,v])=>v===n&&(priority[TC.kinds?.[k]]||0)===(priority[kind]||0));
   const names=tied.map(([k])=>TC.names[k]).sort((a,b)=>a.localeCompare(b,'ko'));
-  return {name:names.join(' / ')+(names.length>1?' (동률)':''),kind,n,known,confidence:n===11?'매우 높음':'높음',tied:names.length>1};
+  return {name:names.join(' / ')+(names.length>1?' (동률)':''),names,kind,n,known,confidence:n===11?'매우 높음':'높음',tied:names.length>1};
 }
 function dTeamcolorStats(matches,TC){
-  const agg={},valid=[],excluded={};matches.forEach(m=>{const c=dInferTeamcolor(m.matchInfo[1].player,TC,excluded);if(!c)return;valid.push(c);const key=c.kind+'|'+c.name,x=agg[key]??={name:c.name,kind:c.kind,n:0,w:0,d:0,l:0,members:0,high:0};x.n++;x.members+=c.n;if(c.confidence==='매우 높음')x.high++;const r=m.matchInfo[0].matchDetail.matchResult;x[r==='승'?'w':r==='무'?'d':'l']++});
+  const agg={},valid=[],excluded={};matches.forEach(m=>{const c=dInferTeamcolor(m.matchInfo[1].player,TC,excluded);if(!c)return;valid.push(c);const key=c.kind+'|'+c.name,x=agg[key]??={name:c.name,names:c.names,kind:c.kind,n:0,w:0,d:0,l:0,members:0,high:0};x.n++;x.members+=c.n;if(c.confidence==='매우 높음')x.high++;const r=m.matchInfo[0].matchDetail.matchResult;x[r==='승'?'w':r==='무'?'d':'l']++});
   const groups=Object.values(agg);return {valid,excluded,single:groups.filter(x=>x.n===1).length,all:groups};
 }
 function dTeamcolorRankings(all){
@@ -1041,16 +1041,33 @@ function dTeamcolorRankings(all){
   };
   return {eligible,wins:group('w'),loss:group('l')};
 }
+function dTeamcolorIcons(TC,items){
+  const icons=new Map();
+  for(const item of items||[]){
+    const icon=item.type==='club'?crestImg(Number(item.clubId)):item.type==='nation'?flagImg(Number(item.nationId)):'';
+    if(icon)icons.set(`${item.type}|${item.name}`,icon);
+  }
+  for(const [id,index] of Object.entries(TC.seasonById)){
+    const url=seasonImg(Number(id));
+    if(url)icons.set(`season|${TC.names[index]}`,`<img src="${esc(url)}" alt="" ${hideBad}>`);
+  }
+  return icons;
+}
+function dTeamcolorLabel(team,icons){
+  return team.names.map(name=>(icons.get(`${team.kind}|${name}`)||'')+esc(name)).join(' / ')+(team.names.length>1?' (동률)':'');
+}
 async function dLoadTeamcolors(d,a,seq){
   $('dTc').hidden=false;$('dTc').innerHTML='<div class="dtc-head"><b>상대 팀컬러별 승률</b><small>상대 출전선수 소속 분석 중…</small></div>';
-  const TC=await dOpponentTeamcolors().catch(()=>null);if(seq!==diagSeq)return;
+  const [TC,items]=await Promise.all([dOpponentTeamcolors().catch(()=>null),loadTeamcolors().catch(()=>null)]);
+  if(seq!==diagSeq)return;
   if(!TC||!TC.seasonById||!TC.kinds){$('dTc').innerHTML='<div class="dtc-head"><b>상대 팀컬러별 승률</b><small>평가 보류</small></div><p class="empty">새 팀컬러 매핑 데이터를 준비 중이에요.</p>';return}
   const matches=d.matches,{all,valid,excluded}=dTeamcolorStats(matches,TC),{eligible,wins,loss}=dTeamcolorRankings(all);
   const worst=eligible.filter(x=>x.n>=5&&!x.name.includes('동률')&&x.l/x.n>=.6&&x.w/x.n<=a.W/a.n-.15).sort((a,b)=>b.l/b.n-a.l/a.n||b.n-a.n)[0];a.healthNemesis=worst?worst.name+' · '+Math.round(worst.w/worst.n*100)+'% ('+worst.n+'경기)':null;
   if(dImageData?.a===a)dDrawImage();
+  const icons=dTeamcolorIcons(TC,items);
   const kindLabel={season:'단일 시즌',club:'클럽',nation:'국가'};
-  const row=g=>`<li class="dtc-rank-row"><div class="dtc-rank-teams">${g.teams.map(x=>`<div class="dtc-rank-team"><b>${esc(x.name)}</b><small>${x.n}경기 ${x.w}승 ${x.d}무 ${x.l}패${x.n<5?' · 소표본':''}</small></div>`).join('')}</div><em>${g.pct}%</em></li>`;
-  $('dTc').innerHTML=`<div class="dtc-head"><div><b>상대 팀컬러별 승률</b><small>최근 ${matches.length}경기 · 출전 구성 기준 ${valid.length}경기 · 최소 3경기</small></div></div>${eligible.length?`<div class="dtc-cols"><div><h3>승리 TOP 5 <small>내 승률</small></h3><ol>${wins.map(row).join('')||'<li>승리 표본 없음</li>'}</ol></div><div><h3>패배 TOP 5 <small>내 패배율</small></h3><ol>${loss.map(row).join('')||'<li>패배 표본 없음</li>'}</ol></div></div><details><summary>3경기 이상 상대 팀컬러 기록 (${eligible.length}개)</summary><div class="tablewrap"><table><thead><tr><th>팀컬러</th><th>종류</th><th>평균 일치 인원</th><th>경기</th><th>승·무·패</th><th>승률</th></tr></thead><tbody>${eligible.slice().sort((a,b)=>b.n-a.n).map(x=>`<tr><td>${esc(x.name)}${x.n<5?' · 소표본':''}</td><td>${kindLabel[x.kind]||'소속'}</td><td>${(x.members/x.n).toFixed(1)}명</td><td>${x.n}</td><td>${x.w}·${x.d}·${x.l}</td><td>${Math.round(x.w/x.n*100)}%</td></tr>`).join('')}</tbody></table></div></details>`:'<p class="empty">3경기 이상 상대했던 팀컬러가 없어요. 50경기 또는 100경기로 분석 범위를 늘려 보세요.</p>'}`
+  const row=g=>`<li class="dtc-rank-row"><div class="dtc-rank-teams">${g.teams.map(x=>`<div class="dtc-rank-team"><b class="dtc-team-name">${dTeamcolorLabel(x,icons)}</b><small>${x.n}경기 ${x.w}승 ${x.d}무 ${x.l}패${x.n<5?' · 소표본':''}</small></div>`).join('')}</div><em>${g.pct}%</em></li>`;
+  $('dTc').innerHTML=`<div class="dtc-head"><div><b>상대 팀컬러별 승률</b><small>최근 ${matches.length}경기 · 출전 구성 기준 ${valid.length}경기 · 최소 3경기</small></div></div>${eligible.length?`<div class="dtc-cols"><div><h3>승리 TOP 5 <small>내 승률</small></h3><ol>${wins.map(row).join('')||'<li>승리 표본 없음</li>'}</ol></div><div><h3>패배 TOP 5 <small>내 패배율</small></h3><ol>${loss.map(row).join('')||'<li>패배 표본 없음</li>'}</ol></div></div><details><summary>3경기 이상 상대 팀컬러 기록 (${eligible.length}개)</summary><div class="tablewrap"><table><thead><tr><th>팀컬러</th><th>종류</th><th>평균 일치 인원</th><th>경기</th><th>승·무·패</th><th>승률</th></tr></thead><tbody>${eligible.slice().sort((a,b)=>b.n-a.n).map(x=>`<tr><td class="dtc-team-name">${dTeamcolorLabel(x,icons)}${x.n<5?' · 소표본':''}</td><td>${kindLabel[x.kind]||'소속'}</td><td>${(x.members/x.n).toFixed(1)}명</td><td>${x.n}</td><td>${x.w}·${x.d}·${x.l}</td><td>${Math.round(x.w/x.n*100)}%</td></tr>`).join('')}</tbody></table></div></details>`:'<p class="empty">3경기 이상 상대했던 팀컬러가 없어요. 50경기 또는 100경기로 분석 범위를 늘려 보세요.</p>'}`
 }
 function timeChart(a){
   const W=640,H=260,l=40,rr=12,t=24,b=34,mid=t+(H-t-b)/2,max=Math.max(1,...a.bins.map(x=>Math.max(x.f,x.a))),sc=v=>v/max*((H-t-b)/2-6),bw=(W-l-rr)/6;

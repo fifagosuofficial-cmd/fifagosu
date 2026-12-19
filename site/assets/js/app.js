@@ -1041,10 +1041,16 @@ function dTeamcolorRankings(all){
   };
   return {eligible,wins:group('w'),loss:group('l')};
 }
+function dTeamcolorCrest(id){
+  if(!id)return '';
+  const light=`${CDN}crests/light/medium/l${id}.png`,dark=`${CDN}crests/dark/small/d${id}.png`;
+  const img=(theme,src,fallback)=>`<img data-crest-theme="${theme}" src="${src}" alt="" loading="lazy" onerror="if(this.dataset.fallback){this.remove()}else{this.dataset.fallback='1';this.src='${fallback}'}">`;
+  return img('light',light,dark)+img('dark',dark,light);
+}
 function dTeamcolorIcons(TC,items){
   const icons=new Map();
   for(const item of items||[]){
-    const icon=item.type==='club'?crestImg(Number(item.clubId)):item.type==='nation'?flagImg(Number(item.nationId)):'';
+    const icon=item.type==='club'?dTeamcolorCrest(Number(item.clubId)):item.type==='nation'?flagImg(Number(item.nationId)):'';
     if(icon)icons.set(`${item.type}|${item.name}`,icon);
   }
   for(const [id,index] of Object.entries(TC.seasonById)){

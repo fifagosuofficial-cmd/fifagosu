@@ -304,8 +304,46 @@ const FGMatchDiagnosis = (() => {
     const d=byId[id],base=d.label+' '+fmt(v.a,d.rate);
     return base+' · 상대 '+fmt(v.b,d.rate)+' · 내 '+v.n+'경기'+(v.otherN===v.n?'':' / 상대 '+v.otherN+'경기');
   }
-  function selectStyle(values,n,mode,sample) {
-    if(sample||n<10||!Object.keys(values).length)return {id:'pending',art:'pending',name:'분석 보류',short:'유효 경기 부족',detail:'유효한 실제 경기와 지표별 비교 표본이 필요합니다.',secondary:[],n};
+  function everydayStyle(values,rows,mode) {
+    const n=rows.length, options=[];
+    function add(id,name,art,weight,short,count=n){
+      if(weight>=1)options.push({id,name,art,weight,short,n:count});
+    }
+    for(const [key,cut,id,name,art] of [
+      ['throughShare',.15,'runner','뒷공간 탐색형','through'],
+      ['longShare',.16,'switcher','롱패스 전개형','longpass'],
+      ['shortShare',.60,'connector','짧은 패스 선호형','tiki'],
+      ['outside',.38,'distance','중거리 도전형','longshot'],
+      ['header',.20,'air-route','헤딩 도전형','header'],
+      ['shots',8,'shooter','슈팅 적극형','bombard'],
+      ['possession',53,'tempo','점유 전개형','possess'],
+      ['pass',.84,'link','패스 연결형','passfactory']
+    ]){
+      const v=values[key];
+      if(v)add(id,name,art,v.a/cut,byId[key].label+' '+fmt(v.a,byId[key].rate),v.n);
+    }
+    const games=rows.filter(r=>r.me.goal!==null&&r.opp.goal!==null);
+    if(games.length){
+      const share=(fn,cut,id,name,art,label)=>{
+        const k=games.filter(r=>fn(r.me.goal,r.opp.goal)).length;
+        add(id,name,art,k/games.length/cut,label+' '+k+'/'+games.length+'경기',games.length);
+      };
+      share((a,b)=>Math.abs(a-b)===1,.55,'tight','한 골 차 승부형','close','한 골 차');
+      share((a,b)=>a>0&&b>0,.65,'exchange','골 주고받기형','attack','양 팀 득점');
+      share((a,b)=>a+b<=2,.65,'compact','한 골이 소중한 형','wall','합계 2골 이하');
+      share(a=>a>=2,.55,'double','멀티골 도전형','finish','2득점 이상');
+      share((a,b)=>b===0,.35,'guard','무실점 지킴이형','keeper','무실점');
+    }
+    const w=rows.filter(r=>r.result==='승').length,d=rows.filter(r=>r.result==='무').length;
+    const pick=options.sort((a,b)=>b.weight-a.weight)[0]||{
+      id:'balanced',name:'자유 전술형',art:'balanced',short:w+'승 '+d+'무 '+(n-w-d)+'패',n};
+    return {...pick,group:'everyday',secondary:[],evidence:pick.short,
+      detail:pick.short+' · 유효 '+pick.n+'경기\n'+(mode==='52'?'감독모드':'공식경기')+
+        (n<10?' · 최근 소수 경기 기준으로 붙인 별명입니다.':' · 최근 경기 기록으로 붙인 별명입니다.')};
+  }
+  function selectStyle(values,n,mode,sample,rows) {
+    if(sample||!n)return {id:'pending',art:'pending',name:sample?'체험 감독형':'새내기 감독형',short:sample?'예시 경기':'아직 경기 기록이 없어요',detail:'실제 경기 기록이 생기면 성향을 분석해요.',secondary:[],n};
+    if(n<10)return everydayStyle(values,rows,mode);
     const candidates=[];
     for(const [id,name,group,art,criteria] of styles) {
       const tests=criteria.map(c=>check(c,values,mode));
@@ -317,7 +355,8 @@ const FGMatchDiagnosis = (() => {
         evidence:evidence.join(' / '),detail:evidence.join('\n')+'\n판정 기준 '+tests.map(t=>t.rule).join(' / ')});
     }
     candidates.sort((a,b)=>b.score-a.score||b.n-a.n||a.id.localeCompare(b.id));
-    const top=candidates[0]||{id:'balanced',art:'balanced',name:'대표 유형 보류',short:'두드러진 유형 없음',detail:'최근 유효 경기에서 판정 기준을 충족한 개별 유형이 없어요.',n};
+    if(!candidates.length)return everydayStyle(values,rows,mode);
+    const top=candidates[0];
     const groups=new Set([top.group]), secondary=[];
     for(const x of candidates.slice(1)){
       if(groups.has(x.group)||x.score<65)continue;
@@ -536,7 +575,7 @@ const FGMatchDiagnosis = (() => {
     const record={n,w:rows.filter(r=>r.result==='승').length,d:rows.filter(r=>r.result==='무').length,l:rows.filter(r=>r.result==='패').length};
     const values={};
     if(!sample&&n>=10)for(const d of defs){const v=measure(d,rows);if(v)values[d.id]=v}
-    const style=selectStyle(values,n,mode,sample), scores=axes(values), rated=scores.map(x=>x[1]).filter(Number.isFinite);
+    const style=selectStyle(values,n,mode,sample,rows), scores=axes(values), rated=scores.map(x=>x[1]).filter(Number.isFinite);
     const comparisonCoverage=Object.keys(values).length;
     const profile={axes:scores,coverage:rated.length,overall:rated.length>=6?Math.round(mean(rated)):null,basis:'같은 경기 상대와 비교'};
     const pool={weak:[],strong:[]};

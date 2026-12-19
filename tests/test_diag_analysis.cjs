@@ -262,14 +262,19 @@ test('playstyle uses observed match records and refuses inadequate or synthetic 
  assert.equal(style(rows(50,10,6)).id,'longshots');
  assert.equal(style(rows(50,10,2,10,28)).id,'long-ball');
  assert.equal(style(rows(50,10,2,10,5,25)).id,'through');
- assert.equal(style(rows()).id,'balanced');
- assert.equal(style(rows().slice(0,9)).id,'pending');
+ assert.equal(style(rows()).group,'everyday');
+ for(let n=1;n<=10;n++){
+   const s=style(rows().slice(0,n));
+   assert.ok(s.name&&!s.name.includes('보류')&&s.id!=='pending');
+   assert.ok(s.short&&s.detail);
+ }
+ assert.equal(style(rows().slice(0,9)).group,'everyday');
  assert.equal(style(rows(),true).id,'pending');
  assert.equal(style(rows().map(m=>({...m,matchType:52}))).id,'pending');
  assert.match(style(rows(62)).detail,/10경기/);
  for(const mode of [50,52]){
    const classify=rs=>analyze(rs.map(m=>({...m,matchType:mode})),String(mode),false).style;
-   for(const rs of [rows(61),rows(50,10,5),rows(50,10,2,10,27),rows(50,10,2,10,5,24)])assert.equal(classify(rs).id,'balanced');
+   for(const rs of [rows(61),rows(50,10,5),rows(50,10,2,10,27),rows(50,10,2,10,5,24)])assert.equal(classify(rs).group,'everyday');
    const games=k=>Array.from({length:20},(_,i)=>({matchId:String(i),matchInfo:[i<k?3:2,2].map((goalTotal,j)=>({shoot:{goalTotal},matchDetail:{matchResult:i<k?(j?'패':'승'):'무'}}))}));
    const hasFeast=k=>{const s=classify(games(k));return [s,...s.secondary].some(v=>v.id==='both-score')};
    assert.equal(hasFeast(0),false);

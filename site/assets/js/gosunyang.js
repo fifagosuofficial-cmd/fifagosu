@@ -256,7 +256,7 @@ function draw(canvas,d){
  c.fillStyle=t.color;c.fillRect(70,326,85,5);
  wrap("“"+(memeQuips[t.id]||t.quip)+"”",70,365,31,490,2,"#fff8e8");
  wrap(selected?"유효 "+t.n+"경기 · "+d.mode:t.evidence||t.short,70,500,23,490,2,"#d7e5dc");
- text(t.id==="pending"||t.id==="balanced"?"유형 판정 보류":"적합도 "+t.score+"점 · 자체 지표",70,566,22,"#f0d38b",750,"left",490);
+ text(t.group==="everyday"?"최근 경기로 본 플레이 성향":t.id==="pending"?t.short:t.id==="balanced"?"자유 전술형":"적합도 "+t.score+"점 · 자체 지표",70,566,22,"#f0d38b",750,"left",490);
  if(["late","drama"].includes(t.id)){rect(839,196,172,41,"#eef2ef",9);text("75분 이후",925,216,22,green,850,"center")}
  c.save();c.translate(0,56);
  rect(44,572,992,104,"#173d31",16);c.save();c.beginPath();if(c.roundRect)c.roundRect(44,572,992,104,16);else c.rect(44,572,992,104);c.strokeStyle="#cdb779";c.lineWidth=1.5;c.stroke();c.restore();

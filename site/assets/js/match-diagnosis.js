@@ -277,7 +277,7 @@ const FGMatchDiagnosis = (() => {
     ['lead-hold','선제골 사수형','lead','hold',[hi('leadWin',.8,.18)]],
     ['close-win','접전 승부사형','lead','close',[hi('close',.73,.24)]],
     ['close-loss','접전 고전형','lead','close',[lo('close',.27,.24)]],
-    ['both-score','골잔치형','shape','attack',[hi('scoring',.45,.35),hi('concede2',.45,.35)]],
+    ['both-score','골잔치형','shape','attack',[hi('rout',.45,.35),hi('concede2',.45,.35)]],
     ['draw','무승부 수집가형','shape','draw',[hi('draw',.34,.35)]],
     ['heavy-swings','롤러코스터형','shape','roller',[hi('wideWin',.17,.23),hi('wideLoss',.17,.23)]],
     ['attack-only','공격 몰빵형','shape','attack',[gap('goals',1),gap('allowedOn',1)]],

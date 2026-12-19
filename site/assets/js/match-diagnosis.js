@@ -57,7 +57,22 @@ const FGMatchDiagnosis = (() => {
   const shot = (x, k) => count(x.shoot[k], 60);
   const shotRate = (x, a, b) => ratio(x.shoot[a], x.shoot[b], 60);
   const passShare = (key,x) => conversion(x.pass,key,'passTry');
+  const role = pos => {
+    if(pos==='GK')return 'keeper';
+    if(['SW','RWB','RB','RCB','CB','LCB','LB','LWB'].includes(pos))return 'defenders';
+    if(['RDM','CDM','LDM','RM','RCM','CM','LCM','LM','RAM','CAM','LAM'].includes(pos))return 'midfield';
+    if(['RF','CF','LF','RW','RS','ST','LS','LW'].includes(pos))return 'forwards';
+    return null;
+  };
+  const lineRating=(x,line)=>{
+    const ratings=x.player.filter(p=>role(p.pos)===line).map(p=>p.status.spRating);
+    return ratings.length>=(line==='keeper'?1:2)&&ratings.every(v=>valid(v,10))?[mean(ratings),1]:null;
+  };
   const defs = [
+    per('keeperRating','골키퍼 평균 평점','keeper',.35,x=>lineRating(x,'keeper'),1,coach.lineup),
+    per('defenderRating','수비 라인 평균 평점','defenders',.32,x=>lineRating(x,'defenders'),1,coach.lineup),
+    per('midfieldRating','중원 평균 평점','midfield',.32,x=>lineRating(x,'midfield'),1,coach.lineup),
+    per('forwardRating','공격 라인 평균 평점','forwards',.38,x=>lineRating(x,'forwards'),1,coach.lineup),
 
     per('goals','경기당 득점','attack',.40,x=>shot(x,'goalTotal')),
     per('shots','경기당 슈팅','attack',1.6,x=>shot(x,'shootTotal')),
@@ -168,7 +183,7 @@ const FGMatchDiagnosis = (() => {
           if(last!==null&&last>=4500)lastWinner=winner;
         } else if(winner>=0&&events.length)lastWinner=undefined;
       } else {me.bins=opp.bins=null}
-      rows.push({me,opp,result:result(a),first,lastWinner});
+      rows.push({me,opp,result:result(a),first,lastWinner,date:Date.parse(m.matchDate)});
     }
     return rows;
   }
@@ -407,11 +422,11 @@ const FGMatchDiagnosis = (() => {
     );
   });
   const areas=[
-    ['공격 전개',['shots','insideShots','onShots','corners']],
+    ['공격 전개',['shots','insideShots','onShots','corners','forwardRating']],
     ['골 결정력',['accuracy','finish','onFinish','insideFinish']],
     ['패스 능력',['pass','short','long','through','driven','lob']],
-    ['볼 컨트롤',['dribble','duel']],
-    ['수비 능력',['against','allowedOn','allowedInside','block','tackle']],
+    ['볼 컨트롤',['dribble','duel','midfieldRating']],
+    ['수비 능력',['against','allowedOn','allowedInside','block','tackle','defenderRating']],
     ['공중볼 능력',['aerial','headerFinish','headerAgainst']],
     ['경기 운영',['first','leadWin','leadLoss','comeback']],
     ['시간대별 성과',['score0','score3','score5','allow0','allow3','allow5']],
@@ -440,7 +455,81 @@ const FGMatchDiagnosis = (() => {
       me:v.a,opp:v.b,oppLabel:comparison,fmt:x=>fmt(x,def.rate),max:def.rate?1:undefined,
       fix:action,sfix:'최근 경기에서 '+def.label+'의 우세가 확인됐어요.'};
   }
-  function analyze(matches, mode, sample=false) {
+  const trendIds=['goals','shots','insideShots','onFinish','insideFinish','pass','through','long','dribble','duel','tackle','against','allowedOn'];
+  function addTrends(rows,mode,pool) {
+    if(rows.length<20||rows.slice(0,20).some(x=>!Number.isFinite(x.date)))return;
+    const recent=rows.slice(0,10), previous=rows.slice(10,20);
+    if(recent.at(-1).date<=previous[0].date)return;
+    for(const id of trendIds){
+      const def=byId[id], a=measure(def,recent), b=measure(def,previous);
+      if(!a||!b)continue;
+      const change=(a.a-b.a)*def.direction;
+      if(Math.abs(change)<def.gap*1.35)continue;
+      if(Math.abs(a.delta-b.delta)<def.gap*.7)continue;
+      const side=change>0?'strong':'weak';
+      if(side==='weak'&&def.direction*a.delta>-def.gap*.45)continue;
+      if(side==='strong'&&def.direction*a.delta<def.gap*.45)continue;
+      const title='최근 10경기 '+def.label+(side==='weak'?' 하락':' 개선');
+      const evidence='최근 10경기 '+fmt(a.a,def.rate)+' · 직전 10경기 '+fmt(b.a,def.rate);
+      pool[side].push(item(def,{...a,b:b.a,delta:a.a-b.a},side,mode,{id:'trend-'+id+'-'+side,title,evidence,group:def.group,comparison:'직전 10경기',score:1.03,signals:[id]}));
+    }
+  }
+  function groupOutcomes(records) {
+    const counts=new Map();
+    for(const r of records){
+      if(!r.name)continue;
+      const x=counts.get(r.name)||{name:r.name,n:0,w:0};
+      x.n++;x.w+=+r.won;counts.set(r.name,x);
+    }
+    return [...counts.values()];
+  }
+  function categoryEvidence(groups,mode,group,label,min) {
+    const total=groups.reduce((n,x)=>n+x.n,0), wins=groups.reduce((n,x)=>n+x.w,0);
+    const def=metric(group,label,'운영 비교',.25,1,()=>null,1,coach.form);
+    return groups.flatMap(({name,n,w})=>{
+      const otherN=total-n, otherWins=wins-w;
+      if(n<min||otherN<min)return [];
+      const a=w/n,b=otherWins/otherN,delta=a-b;
+      if(Math.abs(delta)<def.gap)return [];
+      const side=delta<0?'weak':'strong';
+      return [{side,entry:item(def,{a,b,delta,n,otherN,attempts:n,otherAttempts:otherN},side,mode,
+        {id:def.id+'-'+name+'-'+side,group,title:name+' 상대 승률 '+(side==='weak'?'열세':'우세'),
+         evidence:name+' 상대 '+w+'승 / '+n+'경기 · 다른 상대 '+otherWins+'승 / '+otherN+'경기',
+         comparison:'나머지 확인된 상대',signals:[def.id],score:.95})}];
+    });
+  }
+  function addContext(rows,mode,formation,pool) {
+    if(rows.length<20)return;
+    if(mode==='52'&&typeof formation==='function'){
+      const records=rows.flatMap(row=>{
+        const players=row.opp.player;
+        if(players.length!==11||players.some(p=>!role(p.pos)))return [];
+        const name=formation(players);
+        return /^\d+(?:-\d+)+$/.test(name)?[{name,won:row.result==='승'}]:[];
+      });
+      for(const x of categoryEvidence(groupOutcomes(records),mode,'formation','상대 포메이션별 승률',10))pool[x.side].push(x.entry);
+    }
+    if(mode==='50'){
+      const controller={keyboard:'키보드',pad:'패드',gamepad:'패드','game pad':'패드',controller:'패드'};
+      const records=rows.map(r=>{
+        const key=String(r.opp.detail.controller||'').toLowerCase().trim();
+        return {name:Object.hasOwn(controller,key)?controller[key]:null,won:r.result==='승'};
+      });
+      for(const x of categoryEvidence(groupOutcomes(records),mode,'controller','상대 입력 장치별 승률',12))pool[x.side].push(x.entry);
+    }
+  }
+  function addTeamcolors(diagnosis, groups) {
+    if(diagnosis.n<20)return diagnosis;
+    const known=groups.filter(x=>!x.name.endsWith(' (동률)')&&x.n>0);
+    const matches=categoryEvidence(known,diagnosis.mode,'teamcolor','상대 팀컬러별 승률',10);
+    if(!matches.length)return diagnosis;
+    const merge=side=>[...diagnosis[side].filter(x=>x.group!=='teamcolor'),
+      ...matches.filter(x=>x.side===side).map(x=>x.entry).sort((a,b)=>Math.abs(b.me-b.opp)-Math.abs(a.me-a.opp)||b.n-a.n).slice(0,1)]
+      .sort((a,b)=>b.score-a.score||b.n-a.n||a.id.localeCompare(b.id));
+    const weak=merge('weak'),strong=merge('strong');
+    return {...diagnosis,weak,strong,recommendation:weak[0]?.fix||diagnosis.recommendation};
+  }
+  function analyze(matches, mode, sample=false, formation=null) {
     mode=String(mode);
     const rows=normalize(matches,mode),n=rows.length;
     const validScores=rows.filter(r=>r.me.goal!==null&&r.opp.goal!==null);
@@ -469,6 +558,7 @@ const FGMatchDiagnosis = (() => {
         pool[side].push(item(byId[primary],values[primary],side,mode,{id,group,title,evidence,signals:tests.map(t=>t.id),score:1.1+mean(tests.map(t=>t.score))+.12*(tests.length-2)}));
       }
     }
+    if(!sample){addTrends(rows,mode,pool);addContext(rows,mode,formation,pool)}
     // Keep the strongest supported issue per group and suppress duplicate evidence.
     const dedupe=(items,against=[])=>{
       const result=[],groups=new Set();
@@ -490,9 +580,9 @@ const FGMatchDiagnosis = (() => {
     return {version,mode,n,record,style,weak,strong,profile,win,lowResult,note,recommendation,comparisonCoverage,validScoreMatches:validScores.length,
       confidence:n<10?'보류':n>=20&&comparisonCoverage>=12?'높음':'보통'};
   }
-  const catalog = {styles:styles.map(([id,name,group,art])=>({id,name,group,art})),
+  const catalog = {trends:trendIds.slice(),styles:styles.map(([id,name,group,art])=>({id,name,group,art})),
     metrics:defs.map(({id,label,direction,group})=>({id,label,direction,group})),
     patterns:patterns.map(([id,side,name])=>({id,side,name}))};
-  return {analyze,catalog};
+  return {analyze,addTeamcolors,catalog};
 })();
 if (typeof module!=='undefined' && module.exports) module.exports=FGMatchDiagnosis;

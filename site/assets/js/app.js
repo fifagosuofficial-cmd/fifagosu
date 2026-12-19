@@ -292,7 +292,7 @@ function analyze(data,mode){
     desc:`공중볼 경합 ${TA.aerialTry}번 중 ${TA.aerialSuccess}번 성공(${(ae1*100).toFixed(1)}%), 상대 평균 ${(ae2*100).toFixed(1)}%예요. 넥슨 기준 '성공' 판정이 엄격해 수치 자체는 낮게 나와요.`,me:ae1,opp:ae2,fmt:v=>pct(v)+'%',unit:'공중볼 경합 승률',
     fix:F('크로스 수비 때 <b>먼저 자리를 잡고</b>, 공격은 땅볼 위주로 바꿔 보세요.','<b>키·점프·헤더 높은 센터백과 스트라이커</b>를 검토하고, 크로스 위주 공격 전술은 줄이세요.'),
     sfix:'세트피스와 크로스 공격을 더 활용해 보세요.'});
-  const diagnosis=FGMatchDiagnosis.analyze(M,mode,!!data.sample);
+  const diagnosis=FGMatchDiagnosis.analyze(M,mode,!!data.sample,formationOf);
   const legacyWeak=items.filter(x=>x.weakIf&&Number.isFinite(x.score)&&x.score>0).sort((a,b)=>b.score-a.score).slice(0,3);
   const legacyStrong=items.filter(x=>x.strongIf).sort((a,b)=>Math.abs(b.me-b.opp)-Math.abs(a.me-a.opp))[0];
   const weak=data.sample?legacyWeak:diagnosis.weak.slice(0,3);
@@ -376,7 +376,7 @@ async function realData(nick,mode,count,fetchJSON,names,BATCH=8){
   const ids=new Set();details.forEach(d=>d.matchInfo?.forEach(mi=>mi?.player?.forEach(p=>ids.add(p.spId))));
   const nm=await names([...ids]);
   const unique=details.filter((d,i)=>d.matchId==null||details.findIndex(x=>x.matchId===d.matchId)===i);
-  const matches=unique.filter(d=>d.matchInfo&&d.matchInfo.length===2).map(d=>{
+  const matches=unique.filter(d=>d.matchInfo?.length===2&&(d.matchType==null||+d.matchType===+mode)).map(d=>{
     const mine=d.matchInfo.findIndex(mi=>mi?.ouid===id.ouid),a=d.matchInfo[mine],b=d.matchInfo[1-mine];
     if(mine<0||!a?.matchDetail||!b?.matchDetail||![a,b].every(x=>['승','무','패'].includes(x.matchDetail.matchResult)))return null;
     return {matchId:d.matchId,matchDate:d.matchDate,matchType:d.matchType,matchInfo:[mapSide(a,nm),mapSide(b,nm)]};
@@ -963,11 +963,6 @@ function dPct(value,days,requested,ready){
 }
 let dImageData=null;const dShareLogo=new Image();dShareLogo.onload=()=>{if(dImageData)dDrawImage()};dShareLogo.src="/site/brand/logo-v2-dark.svg";
 async function dOpenImage(d,a){if(!window.FGDiagTools)return;window.FGUsage?.("diag_image");const box=$('dImageDialog'),entry={d,a};dImageData=entry;$('dImageNick').checked=false;const status=$('dImageStatus'),save=$('dImageDownload'),share=$('dImageShare');save.disabled=share.disabled=true;status.textContent='분석 결과표를 만드는 중…';$('dImageCanvas').hidden=true;if(!box.open)box.showModal();if(window.FGMascot)await FGMascot.ready;if(dImageData!==entry||!box.open)return;dDrawImage();$('dImageCanvas').hidden=false;save.disabled=share.disabled=false;status.textContent=''}
-function dHealthRanker(a){
- const rows=dRecentRows(a.players,a.recentLineup,true).filter(x=>x.apps>=10&&x.rk&&x.pos!=='GK');
- const scores=[];for(const x of rows){const l=LINE(x.pos),keys=[...(l==='공격'||l==='미드'?RK_ATT:[]),...(l==='수비'||l==='미드'?RK_DEF:[])],pairs=keys.map(([k,label])=>dRankerCompare(x,k,label,x.rk)).filter(v=>v&&Number.isFinite(v.mine)&&v.mine>=0&&Number.isFinite(v.avg)&&v.avg>0);if(pairs.length>=2)scores.push(pairs.reduce((n,v)=>n+Math.min(100,Math.max(0,75*v.mine/v.avg)),0)/pairs.length)}
- return scores.length>=3?{n:scores.length,score:Math.round(scores.reduce((a,b)=>a+b,0)/scores.length)}:null;
-}
 function dHealthWorstTime(a){
  const t=a.timing;if(!t||t.total<10||t.total<a.n*.8||t.against<10)return null;
  const x=t.bins.slice().sort((a,b)=>b.a-a.a||a.i-b.i)[0];if(!x||x.a<4||x.a/t.against<.25||t.bins.filter(v=>v.a===x.a).length>1)return null;
@@ -975,7 +970,7 @@ function dHealthWorstTime(a){
 }
 function dDrawImage(){if(!dImageData)return;const {d,a}=dImageData,latest=dRecentRows(a.players,a.recentLineup,true).filter(x=>Number.isFinite(x.eval)),mean=xs=>xs.length?Math.round(xs.reduce((n,x)=>n+x.eval,0)/xs.length):null,score=mean(latest),player=x=>x?{label:dCardLabel(x),score:x.eval,grade:x.evalGrade}:null;
  const best=latest.slice().sort((x,y)=>y.eval-x.eval)[0],review=dReviewPriority(a)[0],date=d.matches[0]?.matchDate?new Date(d.matches[0].matchDate).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'';
- (window.FGMascot?.draw||FGDiagTools.draw)($('dImageCanvas'),{health:window.FGMascot?.metrics(d.matches,FGDiagTools.events(d.matches),a.enriched?[...a.players,...(a.recentPlayers||[])]:[]),enriched:a.enriched,reference:a.perfRef?.cohorts?.[a.performance?.division]?.n>=30?a.perfRef.cohorts[a.performance.division].metrics:{},ranker:dHealthRanker(a),nemesis:a.healthNemesis,worstTime:dHealthWorstTime(a),logo:dShareLogo,style:a.diagnosis.style,diagnosis:a.diagnosis,nickname:$('dImageNick').checked?d.basic.nickname:'',mode:a.dm?'감독모드':'공식경기',date,n:a.n,win:Math.round(a.W/a.n*100),record:a.W+'승 '+a.D+'무 '+a.L+'패',score,grade:score==null?'':dGrade(score),coverage:latest.length+'/'+(a.recentLineup||[]).length+'명 평가'+(!a.enriched?' · 분석 중':''),lines:['공격','미드','수비','GK'].map(name=>({name,value:mean(latest.filter(x=>LINE(x.pos)===name))})),best:player(best),review:player(review),gf:(a.gf/a.n).toFixed(2),ga:(a.ga/a.n).toFixed(2)});
+ (window.FGMascot?.draw||FGDiagTools.draw)($('dImageCanvas'),{nemesis:a.healthNemesis,worstTime:dHealthWorstTime(a),logo:dShareLogo,style:a.diagnosis.style,diagnosis:a.diagnosis,nickname:$('dImageNick').checked?d.basic.nickname:'',mode:a.dm?'감독모드':'공식경기',date,n:a.n,win:Math.round(a.W/a.n*100),record:a.W+'승 '+a.D+'무 '+a.L+'패',score,grade:score==null?'':dGrade(score),coverage:latest.length+'/'+(a.recentLineup||[]).length+'명 평가'+(!a.enriched?' · 분석 중':''),lines:['공격','미드','수비','GK'].map(name=>({name,value:mean(latest.filter(x=>LINE(x.pos)===name))})),best:player(best),review:player(review),gf:(a.gf/a.n).toFixed(2),ga:(a.ga/a.n).toFixed(2)});
 }
 async function dImageSave(share){const c=$('dImageCanvas'),status=$('dImageStatus');try{if(window.FGMascot)await FGMascot.ready;if(dShareLogo.decode){await dShareLogo.decode().catch(()=>{})}dDrawImage();const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob)throw Error('이미지 생성 실패');const file=new File([blob],'피파고수_스쿼드_분석_결과표.png',{type:'image/png'});if(share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'피파고수 전적진단'});return}const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent=share?'이미지 저장 후 공유해 주세요.':'이미지 저장을 요청했습니다.'}catch(e){if(e.name!=='AbortError')status.textContent=e.message||'저장 실패'}}
 $('dImageNick').addEventListener('change',dDrawImage);$('dImageClose').addEventListener('click',()=>$('dImageDialog').close());$('dImageDownload').addEventListener('click',()=>dImageSave(false));$('dImageShare').addEventListener('click',()=>dImageSave(true));$('dImageDialog').addEventListener('close',()=>{dImageData=null;$('dImageStatus').textContent=''});
@@ -987,7 +982,7 @@ function dRenderReport(d,a){
   $('dReport').innerHTML=`<div class="dr-grid dr-insights">
     <div><span>최근 스쿼드 가치</span><b>${a.squadValue?fmtBP(a.squadValue):'계산 중'}</b><small>${a.valueMissing?`${a.valueMissing}명 시세 제외`:`${a.valueKnown||0}명 확인`}</small></div>
     <div class="dr-priority"><span>우선 보강</span><b>${!a.enriched?'분석 중':worst?esc(dCardLabel(worst)):dRecentRows(a.players,a.recentLineup,true).some(x=>x.action&&x.action!=='평가 보류')?'후보 없음':'판단 보류'}</b><small>${worst?'복수 부진 근거':a.enriched?'최근 출전 기준':'비교 중'}</small></div><div class="dr-style"><span>나의 플레이스타일</span><button type="button" class="dr-style-open" aria-label="플레이스타일 분석 근거 보기"><b>${esc(style.name)}</b><span aria-hidden="true">?</span></button><small>${esc(style.short)}</small></div></div>${dTeamDiagnosis(a)?`<div class="note" style="margin:6px 0;font-size:12px"><b>팀 진단</b> · ${dTeamDiagnosis(a)} (승률 ${Math.round(a.W/a.n*100)}%)</div>`:''}${dReviewStrip(a)}<div class="dr-actions" aria-label="구단 리포트 작업"></div>`
-  const styleButton=$('dReport').querySelector('.dr-style-open');styleButton.addEventListener('click',()=>{const box=$('dStyleDialog');$('dStyleName').textContent=style.name;$('dStyleDetail').textContent=[style.detail,'경기력 평가 (같은 경기 상대 기준)',...a.diagnosis.profile.axes.map(([label,value])=>label+' '+(value===null?'평가 보류':value+'점'))].join(' · ').replaceAll('\n',' · ');$('dStyleMode').textContent=a.dm?'감독모드 팀의 경기 성향':'공식경기 플레이 성향';if(!box.open)box.showModal()});
+  const styleButton=$('dReport').querySelector('.dr-style-open');styleButton.addEventListener('click',()=>{const box=$('dStyleDialog');$('dStyleName').textContent=style.name;const details=$('dStyleDetail');details.style.whiteSpace='pre-line';details.textContent=[style.detail,'','경기력 평가 (같은 경기 상대 기준)',...a.diagnosis.profile.axes.map(([label,value])=>label+' '+(value===null?'평가 보류':value+'점'))].join('\n');$('dStyleMode').textContent=a.dm?'감독모드 팀의 경기 성향':'공식경기 플레이 성향';if(!box.open)box.showModal()});
   const actions=$('dReport').querySelector('.dr-actions');
  $('dReportShell').querySelector('.d-report-image')?.remove();
  if(!d.sample&&a.n>0){const b=document.createElement('button');b.type='button';b.className='d-report-image fg-health-cta';b.innerHTML='<span class="fg-health-copy"><strong>내 스쿼드 분석 결과표</strong><small>경기 기록 기반 분석 · 이미지 저장 및 공유</small></span><span class="fg-health-arrow" aria-hidden="true">›</span>';b.addEventListener('click',()=>dOpenImage(d,a));$('dReportHead').after(b)}
@@ -1062,6 +1057,13 @@ async function dLoadTeamcolors(d,a,seq){
   if(!TC||!TC.seasonById||!TC.kinds){$('dTc').innerHTML='<div class="dtc-head"><b>상대 팀컬러별 승률</b><small>평가 보류</small></div><p class="empty">새 팀컬러 매핑 데이터를 준비 중이에요.</p>';return}
   const matches=d.matches,{all,valid,excluded}=dTeamcolorStats(matches,TC),{eligible,wins,loss}=dTeamcolorRankings(all);
   const worst=eligible.filter(x=>x.n>=5&&!x.name.includes('동률')&&x.l/x.n>=.6&&x.w/x.n<=a.W/a.n-.15).sort((a,b)=>b.l/b.n-a.l/a.n||b.n-a.n)[0];a.healthNemesis=worst?worst.name+' · '+Math.round(worst.w/worst.n*100)+'% ('+worst.n+'경기)':null;
+  if(!a.sample){
+    const updated=FGMatchDiagnosis.addTeamcolors(a.diagnosis,all);
+    if(updated!==a.diagnosis){
+      a.diagnosis=updated;a.weak=updated.weak.slice(0,3);a.strong=updated.strong[0];
+      dRenderTip(a);dRenderCards(a);
+    }
+  }
   if(dImageData?.a===a)dDrawImage();
   const icons=dTeamcolorIcons(TC,items);
   const kindLabel={season:'단일 시즌',club:'클럽',nation:'국가'};

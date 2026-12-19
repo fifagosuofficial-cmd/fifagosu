@@ -115,3 +115,4 @@ jobs:
           npm install --no-save --prefix "$RUNNER_TEMP/pages-check" playwright@1.57.0
           "$RUNNER_TEMP/pages-check/node_modules/.bin/playwright" install chromium
           node tools/verify_pages_preview.cjs "$PREVIEW"
+          if [ "$GITHUB_REF_NAME" = feature/diag-v2-20261219 ]; then node tools/verify_diag_v2_preview.cjs "$PREVIEW"; fi

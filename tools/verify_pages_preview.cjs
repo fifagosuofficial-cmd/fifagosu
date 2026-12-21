@@ -64,9 +64,14 @@ async function crawlPublicHtml(origin, failures) {
         if (canonical !== live + path || !title || !h1 || !description || noindex) {
           failures.push({origin,path,canonical,title,h1,description,noindex});
         }
-        for (const match of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
+        // JS template strings are not anchors. Cloudflare's protected mail fragments
+        // are decoded in a browser and are not independently navigable pages.
+        const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+          .replace(/<!--[\s\S]*?-->/g, "");
+        for (const match of markup.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
           try {
             const url = new URL(match[1], new URL(path, live));
+            if (url.pathname === "/cdn-cgi/l/email-protection" && (!url.hash || /^#[a-f0-9]+$/i.test(url.hash))) continue;
             if (url.origin === live && !url.search && !paths.has(url.pathname)) links.add(url.pathname);
           } catch { /* Ignore non-URL links. */ }
         }
@@ -116,6 +121,14 @@ async function main() {
         if (after.status!==200 || !after.h1 || !after.description || after.canonical!==before.canonical ||
             after.overflow>before.overflow+1 || !after.robots?.includes("noindex")) {
           failures.push({width,route,before,after});
+        }
+      }
+      if (width === 390) {
+        for (const origin of [live, preview]) {
+          const page = origin === live ? base : candidate;
+          const response = await page.goto(url(origin, "/contact"), {waitUntil:"load"});
+          assert.equal(response.status(), 200);
+          await page.locator('a[href^="mailto:"]').first().waitFor({state:"visible"});
         }
       }
       const cards = await candidate.goto(url(preview,"/cards"), {waitUntil:"domcontentloaded"});

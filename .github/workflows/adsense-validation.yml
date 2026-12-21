@@ -1,7 +1,7 @@
 name: AdSense public HTML validation and branch preview
 on:
   push:
-    branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218, fix/adsense-final-review-20261218, feature/diag-v2-20261219]
+    branches: [fix/adsense-p0-validation-20261218, fix/cash-probability-resilience-20261218, fix/adsense-final-review-20261218, feature/diag-v2-20261219, fix/search-quality-20261221]
 permissions:
   contents: write
 concurrency:
@@ -47,7 +47,8 @@ jobs:
       - name: Build without deploying
         run: |
           pip install -q -r crawler/requirements.txt -r site/requirements.txt
-          python site/build.py --data data --out dist --sim-initial "$RUNNER_TEMP/sim-initial.json"
+          curl -fsS --retry 2 --max-time 20 https://fifagosu.com/sitemap.xml -o "$RUNNER_TEMP/previous.xml"
+          python site/build.py --data data --out dist --sim-initial "$RUNNER_TEMP/sim-initial.json" --previous-sitemap "$RUNNER_TEMP/previous.xml"
           python tools/verify_public_initial.py dist "$RUNNER_TEMP/sim-initial.json" data
       - name: Check deployment-equivalent static asset limits
         run: |

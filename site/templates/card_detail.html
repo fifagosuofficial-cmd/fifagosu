@@ -1,4 +1,7 @@
 {% extends "base.html" %}
+{% block head %}
+<script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"카드 검색","item":SITE_URL ~ "/cards"},{"@type":"ListItem","position":2,"name":card.season ~ " " ~ card.name,"item":canonical}]}|tojson }}</script>
+{% endblock %}
 {% block content %}
 <main class="wrap postpg">
   <nav class="post-crumb"><a href="/cards">카드 검색</a> › {{ card.season|e }}</nav>
@@ -14,6 +17,8 @@
     <h2 class="post-sub">강화별 수집 시세</h2>
     <p>시세 수집 시각 <time>{{ card.price_at|e }}</time> · 실시간 거래 보장 아님</p>
     <table><thead><tr><th>강화</th><th>BP</th></tr></thead><tbody>{% for price in card.prices %}<tr><th scope="row">{{ loop.index }}강</th><td>{% if price %}{{ "{:,}".format(price) }}{% else %}미확인{% endif %}</td></tr>{% endfor %}</tbody></table>
+    {% for move in card.moves %}<p class="sub">1강 {{ move.fromDate|e }} → {{ move.toDate|e }} · {{ "{:,}".format(move.pv) }} → {{ "{:,}".format(move.v) }} BP ({{ "{:+.1f}".format(move.c) }}%, 시작가 대비) · 넥슨 데이터센터 수집가 2건</p>{% endfor %}
+    {% if card.related %}<p>다른 시즌{% for other in card.related %} · <a href="/cards/{{ other.id }}/">{{ other.season|e }} {{ other.name|e }}</a>{% endfor %}</p>{% endif %}
     <p><a href="https://fconline.nexon.com/DataCenter/PlayerInfo?spid={{ card.id }}&amp;n1Strong=1">넥슨 데이터센터 원본</a></p>
   </article>
 </main>

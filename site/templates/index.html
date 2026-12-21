@@ -445,8 +445,9 @@
   <section id="g-grade">
     <h2>강화</h2>
     <div class="panel sheet">
-      <p style="margin:0">강화는 13강까지 있어요. 카드 색은 1~4강 브론즈(동카), 5~7강 실버(은카), 8~10강 골드(금카), 11~13강 플래티넘(백금카)이에요. 특정 강화 단계에서 특성 슬롯이 열려요. '다음 강화 성공'은 부스트 게이지가 가득 찼을 때 확률이에요.</p>
-      <div class="tablewrap" id="gGrade"></div>
+      <p style="margin:0">강화는 13강까지 있어요. 카드 색은 1강 기본, 2~4강 브론즈(동카), 5~7강 실버(은카), 8~10강 골드(금카), 11~13강 플래티넘(백금카)이에요. 특정 강화 단계에서 특성 슬롯이 열려요. '다음 강화 성공'은 부스트 게이지가 가득 찼을 때 확률이에요.</p>
+      <div class="tablewrap" id="gGrade">{% if view == 'guide' %}<table><thead><tr><th>단계</th><th class="n">1강 대비 OVR</th><th class="n">다음 강화 성공</th><th>색</th></tr></thead>
+      <tbody>{% for g, bonus, chance, tier in grade_rows %}<tr><td>{{ g }}강</td><td class="n">+{{ bonus }}</td><td class="n">{% if chance is not none %}{{ chance }}%{% else %}-{% endif %}</td><td>{{ tier }}</td></tr>{% endfor %}</tbody></table>{% endif %}</div>
       <p class="sub">출처: <a href="https://fconline.nexon.com/news/notice/view?n4ArticleSN=5106" target="_blank" rel="noopener">넥슨 선수 강화 확률 안내(26.4 기준)</a></p>
     </div>
   </section>

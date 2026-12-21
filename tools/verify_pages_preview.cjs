@@ -64,9 +64,14 @@ async function crawlPublicHtml(origin, failures) {
         if (canonical !== live + path || !title || !h1 || !description || noindex) {
           failures.push({origin,path,canonical,title,h1,description,noindex});
         }
-        for (const match of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
+        // JS template strings are not anchors. Cloudflare's protected mail fragments
+        // are decoded in a browser and are not independently navigable pages.
+        const markup = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
+          .replace(/<!--[\s\S]*?-->/g, "");
+        for (const match of markup.matchAll(/<a\b[^>]*\bhref="([^"]+)"/gi)) {
           try {
             const url = new URL(match[1], new URL(path, live));
+            if (url.pathname === "/cdn-cgi/l/email-protection" && (!url.hash || /^#[a-f0-9]+$/i.test(url.hash))) continue;
             if (url.origin === live && !url.search && !paths.has(url.pathname)) links.add(url.pathname);
           } catch { /* Ignore non-URL links. */ }
         }
@@ -118,6 +123,14 @@ async function main() {
           failures.push({width,route,before,after});
         }
       }
+      if (width === 390) {
+        for (const origin of [live, preview]) {
+          const page = origin === live ? base : candidate;
+          const response = await page.goto(url(origin, "/contact"), {waitUntil:"load"});
+          assert.equal(response.status(), 200);
+          await page.locator('a[href^="mailto:"]').first().waitFor({state:"visible"});
+        }
+      }
       const cards = await candidate.goto(url(preview,"/cards"), {waitUntil:"domcontentloaded"});
       assert.equal(cards.status(),200);
       const href = await candidate.locator("#cRes a.ccard").first().getAttribute("href");
@@ -137,6 +150,7 @@ async function main() {
       ["/market/","#v-market [data-market-list] tr[data-card]"],
       ["/cards","#cRes .ccard"],
       ["/sim/","#effOut .eff-row"],
+      ["/guide/grade","#gGrade tbody tr"],
       ["/meta-lab/","#lab-facts"],
       ["/events/","#calendar-grid .calendar-day"],
       ["/board/","#fcPosts[data-initial-board=list]"],
@@ -167,6 +181,10 @@ async function main() {
     await context.close();
   } finally {
     await browser.close();
+  }
+  if (process.env.GITHUB_REF_NAME === "fix/search-quality-20261221") {
+    await crawlPublicHtml(live, failures);
+    await crawlPublicHtml(preview, failures);
   }
   if (process.env.GITHUB_REF_NAME === "fix/adsense-final-review-20261218") {
     const observations = [];

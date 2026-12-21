@@ -170,7 +170,7 @@ assert len(guide) == 13
 assert [row.select("td")[2].get_text(strip=True) for row in guide] == [
     "100%", "81%", "64%", "50%", "26%", "15%", "7%", "5%", "4%", "3%", "2%", "1%", "-"]
 for path in (root / "cards").glob("*/index.html"):
-    page = doc(path)
+    page = doc(path.relative_to(root))
     crumbs = json.loads(page.select_one('script[type="application/ld+json"]').string)
     assert crumbs["itemListElement"][-1]["item"] == page.select_one("link[rel=canonical]")["href"]
     for link in page.select('article a[href^="/cards/"]'):

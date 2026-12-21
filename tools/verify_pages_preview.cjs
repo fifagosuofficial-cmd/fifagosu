@@ -137,6 +137,7 @@ async function main() {
       ["/market/","#v-market [data-market-list] tr[data-card]"],
       ["/cards","#cRes .ccard"],
       ["/sim/","#effOut .eff-row"],
+      ["/guide/grade","#gGrade tbody tr"],
       ["/meta-lab/","#lab-facts"],
       ["/events/","#calendar-grid .calendar-day"],
       ["/board/","#fcPosts[data-initial-board=list]"],
@@ -167,6 +168,10 @@ async function main() {
     await context.close();
   } finally {
     await browser.close();
+  }
+  if (process.env.GITHUB_REF_NAME === "fix/search-quality-20261221") {
+    await crawlPublicHtml(live, failures);
+    await crawlPublicHtml(preview, failures);
   }
   if (process.env.GITHUB_REF_NAME === "fix/adsense-final-review-20261218") {
     const observations = [];

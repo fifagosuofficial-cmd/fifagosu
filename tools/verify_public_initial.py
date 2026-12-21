@@ -164,3 +164,15 @@ if len(sys.argv) > 3:
     assert home.select('#v-home a[href$="market/"]')
     print("HOME", market_rows, "new cards", len(home.select("#homeNewCards [data-card]")))
     print("CARDS", len(cards), "initial cards;", details, "detail pages matched to their source shards")
+
+guide = doc("guide/grade.html").select("#gGrade tbody tr")
+assert len(guide) == 13
+assert [row.select("td")[2].get_text(strip=True) for row in guide] == [
+    "100%", "81%", "64%", "50%", "26%", "15%", "7%", "5%", "4%", "3%", "2%", "1%", "-"]
+for path in (root / "cards").glob("*/index.html"):
+    page = doc(path)
+    crumbs = json.loads(page.select_one('script[type="application/ld+json"]').string)
+    assert crumbs["itemListElement"][-1]["item"] == page.select_one("link[rel=canonical]")["href"]
+    for link in page.select('article a[href^="/cards/"]'):
+        assert (root / link["href"].lstrip("/") / "index.html").is_file()
+print("SEO: verified enhancement rows, card breadcrumbs and season links")

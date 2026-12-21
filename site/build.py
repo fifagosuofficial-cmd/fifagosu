@@ -41,8 +41,8 @@ import fixtures as fixtures_mod  # noqa: E402
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
 MAIN_T = "index.html"
 VIEW_PAGES = [
-    ("sim/index.html", "/sim/", "sim", "FC온라인 강화·현질 효율 — 강화 손익·팩 기댓값 계산 | 피파고수",
-     "선수를 골라 강화 확률대로 강화해 보고, 웹 상점 판매 팩을 넥슨 공개 확률표 그대로 열어 BP·선수 가치·실수령 수익까지 계산해요."),
+    ("sim/index.html", "/sim/", "sim", "FC온라인 강화장사 계산기 — 재료비·강화 손익 순위 | 피파고수",
+     "예산에 맞춰 강화할 선수를 찾고, 강화 단계별 성공 확률과 재료비, 판매 수수료를 반영한 성공 시 순이익을 비교하세요."),
     ("trade/index.html", "/trade/", "trade", "FC온라인 선수 거래소 — 팝니다·삽니다 희망가 게시판 | 피파고수",
      "FC온라인 선수 카드를 팔고 싶은 가격, 사고 싶은 가격을 올리고 피파고수 시세와 비교해 보세요."),
     ("market/index.html", "/market/", "market", "FC온라인 시세 급등락 TOP 100 | 피파고수",
@@ -50,8 +50,8 @@ VIEW_PAGES = [
     ("index.html", "/", "home", "피파고수 — FC온라인 전적 진단·전체 카드 검색",
      "FC온라인 공식경기·감독모드 최근 30~100경기로 약점을 진단하고, 모든 시즌 선수 카드를 검색하세요. "
   "강화별 시세·능력치, AI 스쿼드, 강화·현질 효율, 게시판까지."),
-    ("diag.html", "/diag", "diag", "FC온라인 전적 진단 — 최근 경기로 내 팀 약점 찾기 | 피파고수",
-     "구단주 닉네임만 넣으면 공식경기·감독모드 최근 30~100경기를 분석해 득점·실점 패턴과 약점을 알려줘요."),
+    ("diag.html", "/diag", "diag", "FC온라인 전적검색·전적 진단 — 선수별 기록과 스쿼드 분석 | 피파고수",
+     "구단주 닉네임으로 최근 공식경기·감독모드 전적을 검색하세요. 승률과 선수별 평점, 득점·실점 패턴, 상대 팀컬러별 성적을 비교해 내 스쿼드의 약점을 찾을 수 있어요."),
     ("cards.html", "/cards", "cards", "FC온라인 선수 카드 검색 — OVR·능력치·강화별 시세 | 피파고수",
      "FC온라인 전체 시즌 선수 카드를 검색하고 OVR, 세부 능력치 34개, 1~13강 강화별 시세를 확인하세요."),
     ("guide/index.html", "/guide/", "guide", "FC온라인 게임 가이드 — 등급·감독모드·강화·팀컬러 | 피파고수",
@@ -241,6 +241,22 @@ def previously_published_cards(path, site_url, limit=200):
         if match:
             ids[int(match[1])] = None
     return list(ids)[:limit]
+
+
+def guide_grades():
+    """Read the calculator's numeric constants without evaluating JavaScript."""
+    source = (SITE / "assets/js/app.js").read_text(encoding="utf-8")
+    def values(key, length):
+        match = re.search(r"const\s+" + key + r"\s*=\s*(\[[0-9,\s.]+\])", source)
+        result = json.loads(match[1]) if match else []
+        if len(result) != length or any(type(v) not in (int, float) for v in result):
+            raise ValueError("Check calculator constants: " + key)
+        return result
+    bonus = values("GRADE_BONUS", 14)
+    chance = values("GRADE_SUCCESS", 13)
+    return [(g, bonus[g], chance[g] if g < 13 else None,
+             "백금카" if g >= 11 else "금카" if g >= 8 else "은카" if g >= 5 else "동카" if g >= 2 else "1카")
+            for g in range(1, 14)]
 
 
 def initial_cards(data_dir, limit=60, previous_ids=()):
@@ -937,12 +953,21 @@ def main(argv=None):
         sim_initial = {}
     previous_ids = previously_published_cards(a.previous_sitemap, site_url)
     card_rows, card_details, card_total, card_updated = initial_cards(data_dir, previous_ids=previous_ids)
+    # Use only the same validated comparisons shown on the market page.
+    changes = {}
+    for days in ("1", "7"):
+        period = market_payloads.get(days) or {}
+        if period.get("ready") and period.get("actualDays") == int(days):
+            for item in period["items"]:
+                if item["g"] == 1:
+                    changes.setdefault(item["id"], []).append(item)
+    grade_rows = guide_grades()
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)
     url = lambda path: site_url + ("/" if path == "/" else path)
 
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
-        ctx = dict(common, title=title, description=desc, root=root, canonical=url(path),
+        ctx = dict(common, grade_rows=grade_rows, title=title, description=desc, root=root, canonical=url(path),
                    noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
                    cards_initial=card_rows if path == "/cards" else [], card_total=card_total, card_updated=card_updated,
                    titles=titles, market_detail=market_detail if path == "/market/" else None,
@@ -959,12 +984,16 @@ def main(argv=None):
     for fname, path, view, title, desc in VIEW_PAGES:
         render(fname, MAIN_T, path, title, desc, view != "trade", view=view, root="../" if "/" in fname else "")
     for card in card_details:
+        card["moves"] = changes.get(card["id"], [])
+        card["related"] = [dict(id=other["id"], season=other["season"], name=other["name"]) for other in card_details
+                           if other["id"] != card["id"] and other["id"] % 1000000 == card["id"] % 1000000
+                           and other["name"] == card["name"]]
         cid = card['id']
         from html import escape
         label = escape(card['season'] + ' ' + card['name'])
         render(f'cards/{cid}/index.html', 'card_detail.html', f'/cards/{cid}/',
                f'{label} 능력치·강화별 시세 | 피파고수',
-               f'{label} OVR {card["ovr"]}, 세부 능력치와 1~13강 수집 시세.', True,
+               f'{label} OVR {card["ovr"]}, 급여 {escape(str(card["pay"]))}, {escape(str(card["pos"]))} 포지션의 기본 능력치와 1~13강 수집 시세를 확인하세요.', True,
                root='/', view='cards', card=card)
     for slug, tab, title, desc in SIM_PAGES:
         render(f"sim/{slug}/index.html", MAIN_T, f"/sim/{slug}/", title + " | 피파고수",
@@ -974,6 +1003,7 @@ def main(argv=None):
                root="../", view="guide", guide_only="g-" + slug)
     # 공식 소식은 상세 페이지 유지. 언론 기사의 옛 주소는 원문으로만 연결.
     if news:
+        from html import escape
         for board in news["boards"].values():
           for i, x in enumerate(board):
             if x["cat"] in PRESS:
@@ -984,8 +1014,8 @@ def main(argv=None):
                     "next": board[i - 1] if i > 0 else None, "related": same}
             press = x["cat"] in PRESS
             desc = x["title"] if press else (" ".join(x.get("summary") or []) or x["title"])
-            desc = desc[:150]
-            render(f"news/{x['id']}.html", "post.html", f"/news/{x['id']}", f"{x['title']} | 피파고수 {'뉴스' if press else '소식'}",
+            desc = escape(desc[:150])
+            render(f"news/{x['id']}.html", "post.html", f"/news/{x['id']}", f"{escape(x['title'])} | 피파고수 {'뉴스' if press else '소식'}",
                    desc, x["kind"] == "official" and bool(x.get("summary")), root="../", post=post, active="press" if press else "news",
                    board_url="press/" if press else "news/", board_name="뉴스 게시판" if press else "소식 게시판")
     calendar = _load(data_dir / "news" / "calendar.json")

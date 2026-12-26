@@ -1267,6 +1267,7 @@ $('dForm').addEventListener('submit',e=>{
   const input=$('dNick');
   const nick=input.value.trim();
   if(!nick){input.focus();return}
+  input.blur();   // 휴대폰 키보드를 내려 로딩 표시가 가려지지 않게
   runDiag(nick);
 });
 $('dBoard').addEventListener('click',e=>{const fav=e.target.closest('[data-dfavorite-toggle]');if(fav){dChangeFavorite(fav.dataset.dfavoriteToggle);return}if(e.target.closest('[data-sample]')){$('dNick').value='예시';runDiag('예시')}});

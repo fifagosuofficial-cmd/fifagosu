@@ -1,0 +1,1 @@
+{"date":"2026-12-26","basis":"full-list-snapshots","requestedDays":[1,7,30],"grades":[1,2,3,4,5,6,7,8,9,10,11,12,13],"historyDays":32,"historyFrom":"2026-11-24","historyTo":"2026-12-26","cards":93924,"shards":200,"schema":"row=[price,pct1,pct7,pct30,actualDays1,actualDays7,actualDays30]"}

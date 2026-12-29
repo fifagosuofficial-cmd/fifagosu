@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block head %}{% include "_analysis_style.html" %}{% endblock %}
+{% block content %}
+<main class="wrap an-page">
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">피파고수 분석</h1></div></header>
+  <ol class="an-list">{% for p in posts %}
+    <li><a href="/analysis/{{ p.slug }}"><span class="an-cat">{{ p.cat }}</span><b>{{ p.title }}</b><p>{{ p.desc }}</p><time datetime="{{ p.date }}">{{ p.date|replace('-', '.') }}</time></a></li>
+  {% endfor %}</ol>
+</main>
+{% endblock %}

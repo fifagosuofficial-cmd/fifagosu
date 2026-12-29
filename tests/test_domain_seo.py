@@ -14,8 +14,8 @@ def test_domain_metadata_and_sitemap(tmp_path):
     out = tmp_path / "dist"
     build.main(["--data", str(tmp_path / "empty-data"), "--out", str(out)])
     for name, route in [("index.html", "/"), ("diag.html", "/diag"),
-                        ("cards.html", "/cards"), ("press/index.html", "/press/"),
-                        ("sim/index.html", "/sim/"), ("sim/return/index.html", "/sim/return/"), ("sim/enhance/index.html", "/sim/enhance/"), ("sim/pack/index.html", "/sim/pack/"), ("sim/cash/index.html", "/sim/cash/"), ("fun/index.html", "/fun/")]:
+                        ("cards.html", "/cards"), ("analysis/index.html", "/analysis/"),
+                        ("sim/index.html", "/sim/"), ("sim/return/index.html", "/sim/"), ("sim/enhance/index.html", "/sim/"), ("sim/pack/index.html", "/sim/"), ("sim/cash/index.html", "/sim/"), ("fun/index.html", "/fun/")]:
         doc = BeautifulSoup((out / name).read_text("utf-8"), "html.parser")
         assert doc.select_one('link[rel="canonical"]')["href"] == DOMAIN + route
         assert doc.select_one('meta[property="og:url"]')["content"] == DOMAIN + route
@@ -25,6 +25,10 @@ def test_domain_metadata_and_sitemap(tmp_path):
     assert not sitemap.findall(".//{*}lastmod")
     assert urls and all(x.startswith(DOMAIN + "/") for x in urls)
     assert DOMAIN + "/diag" in urls
+    # 같은 내용이 겹치는 주소는 사이트맵에서 빼요.
+    assert DOMAIN + "/sim/" in urls and not any(u.startswith(DOMAIN + "/sim/") and u != DOMAIN + "/sim/" for u in urls)
+    assert DOMAIN + "/guide/" not in urls and DOMAIN + "/guide/grade" in urls
+    assert 'name="robots"' in (out / "guide/index.html").read_text("utf-8")
     assert "Sitemap: " + DOMAIN + "/sitemap.xml" in (out / "robots.txt").read_text("utf-8")
     assert "fifagosu.pages.dev" not in (out / "fun/index.html").read_text("utf-8")
 

@@ -29,13 +29,15 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 KST = dt.timezone(dt.timedelta(hours=9))
-sys.path.insert(0, str(ROOT / "crawler"))
+sys.path[:0] = [str(ROOT / "crawler"), str(SITE)]
 from market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves  # noqa: E402
 from news_classify import clean_news_items  # noqa: E402
 from asset_market import market_shards  # noqa: E402
 from event_calendar import category as calendar_category, official_url as official_event_url  # noqa: E402
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
 from fg_index import build_index  # noqa: E402
+from guide_facts import build_facts  # noqa: E402
+from analysis_posts import published  # noqa: E402
 import fixtures as fixtures_mod  # noqa: E402
 
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
@@ -87,7 +89,7 @@ PAGES = [
     ("news/index.html", "news.html", "/news/", "FC온라인 소식 — 공지·점검·업데이트·이벤트 | 피파고수",
      "넥슨 FC온라인 공식 공지·점검·업데이트·이벤트를 핵심만 요약해 하루 4번 모아 보여줘요.", True),
     ("press/index.html", "news.html", "/press/", "축구 뉴스 — 해외축구·국내축구·FC온라인 기사 | 피파고수",
-     "EPL·라리가 등 해외축구와 K리그 국내축구, FC온라인 관련 기사 제목과 원문 링크를 모아요.", True),
+     "EPL·라리가 등 해외축구와 K리그 국내축구, FC온라인 관련 기사 제목과 원문 링크를 모아요.", False),
     ("about.html", "pages/about.html", "/about", "피파고수 소개", "피파고수가 어떤 사이트인지, 데이터는 어디서 오는지 소개해요.", True),
     ("privacy.html", "pages/privacy.html", "/privacy", "개인정보처리방침 — 피파고수", "피파고수의 개인정보 처리 방침이에요.", True),
     ("terms.html", "pages/terms.html", "/terms", "이용약관 — 피파고수", "피파고수 이용약관이에요.", True),
@@ -941,7 +943,11 @@ def main(argv=None):
     fixtures = load_fixtures(data_dir, today)
     fx_config = {"leagues": [{"key": k, "chip": c, "name": n, "code": code} for code, k, c, n in fixtures_mod.LEAGUES],
                  "teams": fixtures_mod.TEAM_KO}
-    common = dict(news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
+    # 크롤링한 언론 기사 노출 스위치. 끄면 홈·메뉴·/press/·기사 이동 페이지가 모두 빠져요.
+    show_press = cfg.get("SHOW_PRESS", False)
+    # 예약 글은 공개일부터 나가요. 미리보기 배포만 FG_SHOW_SCHEDULED=1로 전부 보여줘요.
+    analysis = published(today, os.environ.get("FG_SHOW_SCHEDULED") == "1")
+    common = dict(show_press=show_press, analysis_posts=analysis, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   offline_preview=a.offline_preview,
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None)
     sim_initial = _load(Path(a.sim_initial)) if a.sim_initial else None
@@ -962,13 +968,14 @@ def main(argv=None):
                 if item["g"] == 1:
                     changes.setdefault(item["id"], []).append(item)
     grade_rows = guide_grades()
+    guide_facts = build_facts(data_dir, grade_rows)
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)
     url = lambda path: site_url + ("/" if path == "/" else path)
 
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
-        ctx = dict(common, grade_rows=grade_rows, title=title, description=desc, root=root, canonical=url(path),
-                   noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
+        ctx = dict(common, grade_rows=grade_rows, guide_facts=guide_facts, title=title, description=desc, root=root, canonical=url(extra.pop("canonical", path)),
+                   noindex=extra.pop("noindex", not in_map), view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
                    cards_initial=card_rows if path == "/cards" else [], card_total=card_total, card_updated=card_updated,
                    titles=titles, market_detail=market_detail if path == "/market/" else None,
                    sim_initial=sim_initial.get("top" if path == "/sim/return/" else "win") if path in ("/sim/", "/sim/return/") else None,
@@ -982,22 +989,25 @@ def main(argv=None):
             sitemap.append(url(path))
 
     for fname, path, view, title, desc in VIEW_PAGES:
-        render(fname, MAIN_T, path, title, desc, view != "trade", view=view, root="../" if "/" in fname else "")
+        # /guide/는 여섯 가이드를 한 장에 모은 화면이라 각 가이드만 검색에 올려요.
+        render(fname, MAIN_T, path, title, desc, view not in ("trade", "guide"), view=view, root="../" if "/" in fname else "")
     for card in card_details:
         card["moves"] = changes.get(card["id"], [])
         card["related"] = [dict(id=other["id"], season=other["season"], name=other["name"]) for other in card_details
                            if other["id"] != card["id"] and other["id"] % 1000000 == card["id"] % 1000000
                            and other["name"] == card["name"]]
+        # 수집한 숫자표라 검색에는 안 올려요. 방문자와 내부 링크는 그대로예요.
         cid = card['id']
         from html import escape
         label = escape(card['season'] + ' ' + card['name'])
         render(f'cards/{cid}/index.html', 'card_detail.html', f'/cards/{cid}/',
                f'{label} 능력치·강화별 시세 | 피파고수',
-               f'{label} OVR {card["ovr"]}, 급여 {escape(str(card["pay"]))}, {escape(str(card["pos"]))} 포지션의 기본 능력치와 1~13강 수집 시세를 확인하세요.', True,
+               f'{label} OVR {card["ovr"]}, 급여 {escape(str(card["pay"]))}, {escape(str(card["pos"]))} 포지션의 기본 능력치와 1~13강 수집 시세를 확인하세요.', False,
                root='/', view='cards', card=card)
+    # 강화 도구 네 탭은 /sim/과 같은 화면이라 대표 주소를 /sim/ 하나로 모아요.
     for slug, tab, title, desc in SIM_PAGES:
         render(f"sim/{slug}/index.html", MAIN_T, f"/sim/{slug}/", title + " | 피파고수",
-               desc, True, view="sim", sim_tab=tab, sim_title=title, root="/")
+               desc, False, view="sim", sim_tab=tab, sim_title=title, root="/", noindex=False, canonical="/sim/")
     for slug, title, desc in GUIDE_PAGES:
         render(f"guide/{slug}.html", MAIN_T, f"/guide/{slug}", title + " | 피파고수", desc, True,
                root="../", view="guide", guide_only="g-" + slug)
@@ -1007,6 +1017,8 @@ def main(argv=None):
         for board in news["boards"].values():
           for i, x in enumerate(board):
             if x["cat"] in PRESS:
+                if not show_press:
+                    continue
                 render(f"news/{x['id']}.html", "press_redirect.html", f"/news/{x['id']}", "기사 원문 이동", "", False, root="../", source_url=x["url"])
                 continue
             same = [y for y in board if y["cat"] == x["cat"] and y["id"] != x["id"]][:5]
@@ -1016,7 +1028,7 @@ def main(argv=None):
             desc = x["title"] if press else (" ".join(x.get("summary") or []) or x["title"])
             desc = escape(desc[:150])
             render(f"news/{x['id']}.html", "post.html", f"/news/{x['id']}", f"{escape(x['title'])} | 피파고수 {'뉴스' if press else '소식'}",
-                   desc, x["kind"] == "official" and bool(x.get("summary")), root="../", post=post, active="press" if press else "news",
+                   desc, False, root="../", post=post, active="press" if press else "news",
                    board_url="press/" if press else "news/", board_name="뉴스 게시판" if press else "소식 게시판")
     calendar = _load(data_dir / "news" / "calendar.json")
     if not calendar:
@@ -1026,7 +1038,18 @@ def main(argv=None):
             {**row, "type": calendar_category(row["title"], row["url"])}
             for row in previous.get("items", []) if official_event_url(row["url"])
         ]}
+    render("analysis/index.html", "analysis.html", "/analysis/", "피파고수 분석 — FC온라인 시세·강화·경기 기록 | 피파고수",
+           "FC온라인 시세와 경기 기록을 직접 모아 계산한 분석 글이에요. 신규 시즌 가격, 강화 효율, 슛 득점률, 랭커 카드를 다뤄요.",
+           True, root="../", active="analysis", posts=analysis)
+    for i, post in enumerate(analysis):
+        others = analysis[i + 1:] + analysis[:i]
+        related = sorted(others, key=lambda p: p["cat"] != post["cat"])[:4]
+        render(f"analysis/{post['slug']}.html", "analysis_post.html", f"/analysis/{post['slug']}", f"{post['title']} | 피파고수",
+               post["desc"], True, root="../", active="analysis", post=post, related=related)
     for fname, tpl, path, title, desc, in_map in PAGES:
+        if path == "/press/" and not show_press:
+            shutil.rmtree(out / "press", ignore_errors=True)
+            continue
         extra = {}
         if path == "/events/":
             extra["calendar_data"] = calendar
@@ -1064,7 +1087,8 @@ def main(argv=None):
     shutil.copyfile(SITE / "sw.js", out / "sw.js")
     (out / "_headers").write_text("/\n  Cache-Control: no-cache, must-revalidate\n/index.html\n  Cache-Control: no-cache, must-revalidate\n/sw.js\n  Cache-Control: no-cache, must-revalidate\n/assets/manifest.webmanifest\n  Cache-Control: no-cache, must-revalidate\n", encoding="utf-8")
     # 옛 주소 호환: /index.html → /
-    (out / "_redirects").write_text("/index.html / 301\n/guide/patch /patch/ 301\n/calc /sim/ 301\n/calc.html /sim/ 301\n", encoding="utf-8")
+    (out / "_redirects").write_text("/index.html / 301\n/guide/patch /patch/ 301\n/calc /sim/ 301\n/calc.html /sim/ 301\n"
+                                    + ("" if show_press else "/press /analysis/ 302\n/press/* /analysis/ 302\n"), encoding="utf-8")
 
     n = sum(1 for p in out.rglob("*") if p.is_file())
     data_dir = ROOT / a.data

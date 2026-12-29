@@ -401,9 +401,11 @@ const tierBadge=n=>`<span class="tierb" style="--tc:var(${TIER_FAM(n)})">${esc(n
 const DIV_NAMES=Object.values(DIVISION);
 const divImg=(n,cls)=>{const i=DIV_NAMES.indexOf(n);return i<0?'':`<img class="${cls||'divimg'}" src="https://ssl.nexon.com/s2/game/fo4/obt/rank/large/update_2026/ico_rank${i}.png" alt="${esc(n)}" title="역대 최고 등급 · ${esc(n)}" onerror="this.remove()">`};
 function show(v,nopush){
+  // 각 페이지에는 자기 화면만 들어 있어요. 없는 화면은 해당 주소로 이동해요.
+  if(!$('v-'+v)){const to=window.FG_ROUTES&&FG_ROUTES[v];if(nopush)location.reload();else if(to)location.assign(to);return}
   // SPA 탭 이동 뒤에도 넓은 화면용 컨테이너 상태를 뷰와 동기화한다.
   document.body.classList.toggle('page-wide',['home','market','diag','cards','sim','trade','guide'].includes(v));
-  VIEWS.forEach(x=>$('v-'+x).hidden=x!==v);
+  VIEWS.forEach(x=>{const el=$('v-'+x);if(el)el.hidden=x!==v});
   document.querySelectorAll('#menu [data-view]').forEach(b=>{if(b.dataset.view===v)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
   const R=window.FG_ROUTES;
   try{

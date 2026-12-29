@@ -6,7 +6,7 @@
       <input type="search" id="ptQ" placeholder="패치 내용 검색 (예: 강화, 감독모드, 시즌)" aria-label="패치노트 검색" autocomplete="off">
     </form>
   </header>
-  <nav class="fg-news-switch" aria-label="소식 종류"><a href="{{ root }}news/"{% if active=='news' %} aria-current="page"{% endif %}>공식 소식</a><a href="{{ root }}press/"{% if active=='press' %} aria-current="page"{% endif %}>축구 뉴스</a><a href="{{ root }}patch/"{% if active=='patch' %} aria-current="page"{% endif %}>패치노트</a></nav>
+  <nav class="fg-news-switch" aria-label="소식 종류"><a href="{{ root }}news/"{% if active=='news' %} aria-current="page"{% endif %}>공식 소식</a>{% if show_press %}<a href="{{ root }}press/"{% if active=='press' %} aria-current="page"{% endif %}>축구 뉴스</a>{% endif %}<a href="{{ root }}patch/"{% if active=='patch' %} aria-current="page"{% endif %}>패치노트</a></nav>
   <aside class="slot" data-ad-slot="patch-1" aria-label="광고"></aside>
 {% if news and news.patches %}
   <ol class="pt-list" id="ptList">

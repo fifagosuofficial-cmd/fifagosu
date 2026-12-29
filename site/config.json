@@ -1,7 +1,8 @@
 {
   "SITE_URL": "https://fifagosu.com",
   "MAX_FILES": 18000,
-  "CONTACT_EMAIL": "fifagosu@gmail.com",
+  "CONTACT_EMAIL": "fifagosu.official@gmail.com",
+  "SHOW_PRESS": false,
   "ads": {
     "_설명": "애드센스 연결 설정 완료. 실제 수동 광고 단위 ID는 승인 및 수익화 허용, 필요한 동의 설정 확인 후 등록. ID가 없으면 광고 단위를 요청하지 않음.",
     "enabled": true,

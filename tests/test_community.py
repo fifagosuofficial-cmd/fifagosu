@@ -61,8 +61,8 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
     (out / "calc.html").write_text("old", encoding="utf-8")
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
     expected = ["AI 스쿼드", "메타 연구소", "전적 진단", "게시판", "킥킥"]
-    groups = [["소식", ["축구 소식", "FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "선수 거래소", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]]]
-    for file in ("index.html", "board/index.html", "news/index.html", "press/index.html", "patch/index.html", "sim/index.html"):
+    groups = [["소식", ["피파고수 분석", "FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "선수 거래소", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]]]
+    for file in ("index.html", "board/index.html", "news/index.html", "analysis/index.html", "patch/index.html", "sim/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         bubble = doc.select_one("nav.menu > a.nav-diag-feature .fg-diag-bubble")
         assert bubble and bubble.get_text(strip=True) == "내 약점 찾기!"
@@ -72,8 +72,8 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
         assert [[g.select_one(".nav-group-btn").get_text(strip=True), [a.b.get_text(strip=True) for a in g.select(".nav-pop a")]] for g in doc.select("nav.menu > .nav-group")] == groups
         assert "마이페이지" in doc.select_one("a.fg-account-icon")["aria-label"]
         assert doc.select_one(".fg-diag-icon")
-        if file.startswith(("news/", "press/", "patch/")):
-            assert [a.get_text(strip=True) for a in doc.select(".fg-news-switch a")] == ["공식 소식", "축구 뉴스", "패치노트"]
+        if file.startswith(("news/", "patch/")):
+            assert [a.get_text(strip=True) for a in doc.select(".fg-news-switch a")] == ["공식 소식", "패치노트"]
     assert not (out / "calc.html").exists()
     assert "/calc /sim/ 301" in (out / "_redirects").read_text("utf-8")
     assert "https://fifagosu.com/calc" not in (out / "sitemap.xml").read_text("utf-8")
@@ -118,7 +118,7 @@ def test_member_policies_match_active_login_and_ad_placeholders(tmp_path):
     assert "회원가입·로그인 기능이 없고" not in privacy
     assert "현재 미시행" not in privacy + terms
     assert "Google AdSense 사이트 연결 및 검토" in privacy
-    assert "fifagosu@gmail.com" in privacy
+    assert "fifagosu.official@gmail.com" in privacy
 
 def test_forum_detail_list_and_rank_assets(tmp_path):
     from bs4 import BeautifulSoup
@@ -140,7 +140,7 @@ def test_three_ad_positions_public_only(tmp_path):
     from bs4 import BeautifulSoup
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    for file in ("index.html","diag.html","cards.html","market/index.html","sim/index.html","trade/index.html","guide/index.html","news/index.html","press/index.html","patch/index.html","squad/index.html","board/index.html"):
+    for file in ("index.html","diag.html","cards.html","market/index.html","sim/index.html","trade/index.html","guide/index.html","news/index.html","analysis/index.html","patch/index.html","squad/index.html","board/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"),"html.parser")
         assert doc.select_one('[data-ad-layout="public"]')
         for side in ("side-left","side-right"):
@@ -155,9 +155,13 @@ def test_page_specific_middle_ad_positions(tmp_path):
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
     soup = lambda file: BeautifulSoup((out / file).read_text("utf-8"),"html.parser")
-    doc = soup("index.html")
-    for slot, after in (("diag-1","dSecs"),("cards-1","cRes"),("trade-1","trList")):
+    for file, slot, after in (("diag.html","diag-1","dSecs"),("cards.html","cards-1","cRes"),("trade/index.html","trade-1","trList")):
+        doc = soup(file)
         assert doc.select_one(f'[data-ad-slot="{slot}"]').find_next_sibling()["id"] == after
+    # Each page ships only its own view, so other screens are not repeated as hidden text.
+    for file, view in (("index.html","v-home"),("market/index.html","v-market"),("sim/index.html","v-sim"),("trade/index.html","v-trade"),("guide/official.html","v-guide")):
+        assert {x["id"] for x in soup(file).select("main")} == {view,"v-diag","v-cards"}
+    doc = soup("sim/index.html")
     for panel, slot in (("simEff","sim-1"),("simEnh","sim-enh-1"),("simPack","sim-pack-1"),("simCash","sim-cash-1")):
         assert len(doc.select(f'#{panel} [data-ad-slot="{slot}"]')) == 1
     assert len(doc.select('#v-sim > [data-ad-slot]')) == 0
@@ -209,11 +213,12 @@ def test_kickkick_menu_visible_with_and_without_news(tmp_path, monkeypatch):
         build.main(["--data", str(data), "--out", str(out)])
         doc = BeautifulSoup((out / "index.html").read_text("utf-8"), "html.parser")
         assert doc.select_one("#v-home .portal-news") is not None
-        assert bool(doc.select_one("#v-home .portal-news .portal-empty"))
+        assert len(doc.select("#v-home .portal-news .home-news-list li")) == 8
         links = doc.select("nav.menu a[href=\"/fun/\"]")
         assert len(links) == 1 and links[0].get_text(strip=True) == "킥킥"
         assert not doc.select("#v-home a.funlink")
-        assert doc.select_one("#smEMatAuto").has_attr("checked")
+        sim = BeautifulSoup((out / "sim/index.html").read_text("utf-8"), "html.parser")
+        assert sim.select_one("#smEMatAuto").has_attr("checked")
 
 
 def test_member_consent_disclosures(tmp_path):
@@ -311,7 +316,7 @@ def test_primary_menu_links_survive_spa_path_changes(tmp_path):
     from urllib.parse import urljoin
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["/press/", "/news/", "/patch/", "/events/", "/market/", "/trade/", "/cards", "/sim/", "/sim/enhance/", "/sim/pack/", "/sim/cash/", "/squad/", "/meta-lab/", "/diag", "/board/", "/fun/"]
+    expected = ["/analysis/", "/news/", "/patch/", "/events/", "/market/", "/trade/", "/cards", "/sim/", "/sim/enhance/", "/sim/pack/", "/sim/cash/", "/squad/", "/meta-lab/", "/diag", "/board/", "/fun/"]
     for file in ("index.html", "diag.html", "sim/index.html", "trade/index.html", "guide/index.html", "board/index.html", "news/index.html", "squad/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         hrefs = [a["href"] for a in doc.select("nav.menu a")]

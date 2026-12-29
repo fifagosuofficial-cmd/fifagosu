@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block head %}{% include "_analysis_style.html" %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "Article", "headline": post.title, "description": post.desc, "datePublished": post.date, "inLanguage": "ko", "mainEntityOfPage": canonical, "author": {"@type": "Organization", "name": "피파고수", "url": SITE_URL + "/about"}, "publisher": {"@type": "Organization", "name": "피파고수"}}|tojson }}</script>{% endblock %}
+{% block content %}
+<main class="wrap postpg an-page">
+  <nav class="post-crumb" aria-label="위치"><a href="/analysis/">피파고수 분석</a> › {{ post.cat }}</nav>
+  <article class="doc an-post">
+    <h1>{{ post.title }}</h1>
+    <p class="meta"><time datetime="{{ post.date }}">{{ post.date|replace('-', '.') }}</time> · 피파고수</p>
+    {{ post.body }}
+    <p class="meta an-basis">{{ post.basis }}</p>
+  </article>
+  <section class="post-rel an-rel">
+    <h2 class="h2-sec">다른 분석</h2>
+    <ul>{% for r in related %}<li><a href="/analysis/{{ r.slug }}">{{ r.title }}</a></li>{% endfor %}</ul>
+  </section>
+</main>
+{% endblock %}

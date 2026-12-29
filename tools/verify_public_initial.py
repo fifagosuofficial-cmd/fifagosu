@@ -140,7 +140,9 @@ if len(sys.argv) > 3:
         detail = doc(path + "index.html")
         expected_url = "https://fifagosu.com/" + path
         assert detail.select_one("link[rel=canonical]")["href"] == expected_url
-        assert expected_url in links
+        # 카드 숫자표는 방문자용이라 검색에 올리지 않아요.
+        assert expected_url not in links
+        assert detail.select_one('meta[name="robots"]')["content"] == "noindex"
         assert names[cid] in detail.h1.get_text() and seasons[cid//1_000_000] in detail.h1.get_text()
         stats = read(f"detail/{cid % 200}.json")[str(cid)]
         market_row = read(f"list/{cid % 200}.json")[str(cid)]

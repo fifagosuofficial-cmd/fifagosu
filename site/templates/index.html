@@ -1,15 +1,17 @@
 {% extends "base.html" %}
 {% import "_news.html" as N with context %}
 {% import "_market.html" as M with context %}
+{% import "_facts.html" as F with context %}
 {% block header_search %}<form class="ask mk-ask" id="hForm" autocomplete="off">
       <input id="hNick" placeholder="구단주 닉네임을 입력하세요" aria-label="구단주 닉네임">
       <button class="go" type="submit">검색</button>
     </form>{% endblock %}
 {% block nav %}
   <nav class="menu" aria-label="메뉴" id="menu">
-    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if active is defined and active in ('news','press','patch','events') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">소식<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
-      <a href="/press/"{% if active is defined and active=='press' %} aria-current="page"{% endif %}><b>축구 소식</b><small>해외·국내 축구 뉴스</small></a>
-      <a href="/news/"{% if active is defined and active=='news' %} aria-current="page"{% endif %}><b>FC온라인 공지</b><small>넥슨 공지와 점검 안내</small></a>
+    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if active is defined and active in ('analysis','news','press','patch','events') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">소식<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
+      <a href="/analysis/"{% if active is defined and active=='analysis' %} aria-current="page"{% endif %}><b>피파고수 분석</b><small>시세·경기 기록으로 쓴 글</small></a>
+{% if show_press %}      <a href="/press/"{% if active is defined and active=='press' %} aria-current="page"{% endif %}><b>축구 소식</b><small>해외·국내 축구 뉴스</small></a>
+{% endif %}      <a href="/news/"{% if active is defined and active=='news' %} aria-current="page"{% endif %}><b>FC온라인 공지</b><small>넥슨 공지와 점검 안내</small></a>
       <a href="/patch/"{% if active is defined and active=='patch' %} aria-current="page"{% endif %}><b>패치노트</b><small>업데이트·밸런스 변경 내역</small></a>
       <a href="/events/"{% if active is defined and active=='events' %} aria-current="page"{% endif %}><b>이벤트 캘린더</b><small>진행 중 이벤트와 마감일</small></a>
     </div></div>
@@ -35,7 +37,7 @@
 {% if offline_preview|default(false) %}<div class="notice" id="notice" hidden><b>오프라인 미리보기</b> · 저장된 예시 전적과 카드만 표시합니다.</div>{% endif %}
 
 <!-- ================= 홈 ================= -->
-<main id="v-home" class="wrap home2 home3"{% if view!='home' %} hidden{% endif %}>
+{% if view=='home' or offline_preview|default(false) %}<main id="v-home" class="wrap home2 home3"{% if view!='home' %} hidden{% endif %}>
   <h1 class="sr-only" id="homeHeroTitle">피파고수 — FC온라인 시세·소식·경기 일정</h1>
   {% if market %}{% set fg = market.fgIndex %}{% endif %}
   <div class="home-dashboard home-dashboard-top home-portal-grid home-pl">
@@ -48,8 +50,9 @@
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
 {% endif %}
-    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> NEWS<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
-    <aside class="home-rail home-rail-top home-portal-side">
+{% if show_press %}    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> NEWS<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
+{% else %}    <section class="portal-list portal-news home-news" data-tab-label="피파고수 분석" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 피파고수 분석<a href="/analysis/">더보기 →</a></h2><ol class="home-news-list">{% for p in analysis_posts[:8] %}<li><a href="/analysis/{{ p.slug }}"><span class="home-news-copy"><b>{{ p.title }}</b><small>{{ p.cat }}</small></span></a></li>{% endfor %}</ol></section>
+{% endif %}    <aside class="home-rail home-rail-top home-portal-side">
     <section class="portal-login home-login-compact home-login-feature" aria-labelledby="homeLoginTitle">
       <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>관심 선수와 내 활동을 한곳에서 관리하세요.</p></div>
       <a class="portal-login-button" href="/mypage/" data-portal-login>로그인 / 회원가입</a>
@@ -118,10 +121,10 @@
   <section class="portal-list home-community"><h2><span class="section-icon" aria-hidden="true">○</span> 커뮤니티 인기글<a href="/board/?category=popular">더보기 →</a></h2><ul data-portal-posts="popular" aria-live="polite"><li class="portal-empty">인기글을 불러오는 중입니다.</li></ul><div class="home-community-latest"><h3>최신 게시글</h3><ul data-portal-posts="all" aria-live="polite"><li class="portal-empty">최신글을 불러오는 중입니다.</li></ul></div></section>
   {% if news and news.events %}<div class="portal-events home-events">{{ N.events_box(news.events[:8], news.events|length) }}</div>{% endif %}
   </div>
-</main>
+</main>{% endif %}
 
 <!-- ================= 이적시장 TOP 100 ================= -->
-<main id="v-market" class="wrap market-page"{% if view!='market' %} hidden{% endif %}>
+{% if view=='market' or offline_preview|default(false) %}<main id="v-market" class="wrap market-page"{% if view!='market' %} hidden{% endif %}>
   <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">이적시장 급등락 TOP 100</h1></div><a class="fg-page-title-link" href="/">홈 시세 동향 <span aria-hidden="true">↗</span></a></header>
 {% if market %}
   <aside class="slot" data-ad-slot="market-1" aria-label="광고"></aside>
@@ -140,7 +143,7 @@
 
   </section>
 {% else %}<p class="empty">시세 집계를 준비하고 있어요.</p>{% endif %}
-</main>
+</main>{% endif %}
 
 <!-- ================= 전적 진단 ================= -->
 <main id="v-diag" class="wrap"{% if view!='diag' %} hidden{% endif %}>
@@ -164,7 +167,7 @@
     <div class="board" id="dBoard"></div>
     <section class="dtip" id="dTip" hidden aria-label="피파고수의 한마디"></section>
   </div>
-  <section class="d-overview" aria-labelledby="dOverviewTitle">
+{% if view=='diag' or offline_preview|default(false) %}  <section class="d-overview" aria-labelledby="dOverviewTitle">
     <h2 id="dOverviewTitle">진단 결과, 이렇게 활용하세요</h2>
     <div class="d-overview-grid">
       <article>
@@ -184,7 +187,7 @@
       </article>
     </div>
     <p class="d-overview-note">선택한 모드의 최근 30·50·100경기 중 확보된 넥슨 기록을 분석합니다. 종합평가는 피파고수가 계산하며, 비교 표본이 부족한 지표는 평가에서 제외합니다.</p>
-  </section>
+  </section>{% endif %}
   <section class="diag-report-shell" id="dReportShell" hidden aria-label="종합 구단 리포트">
     <div class="dr-head" id="dReportHead"></div>
     <section class="dsum" id="dSum" aria-label="최근 경기 흐름과 핵심 지표"></section>
@@ -199,6 +202,7 @@
     <section id="dWeakSec"><h2>약점 진단 <small id="dSub"></small></h2><div class="dcards" id="dCards"></div></section>
   </div>
   <section><details class="dall"><summary>전체 경기 기록 <small id="dAllN"></small></summary><div id="dMatches"></div></details></section>
+{% if view=='diag' and guide_facts %}{{ F.diag(guide_facts) }}{% endif %}
 </main>
 
 
@@ -218,7 +222,7 @@
 </main>
 
 <!-- ================= 강화/현질 효율 (강화 효율 · 강화 · 팩 오픈 · 현질 효율) ================= -->
-<main id="v-sim" class="wrap newsp simp"{% if view!='sim' %} hidden{% endif %}>
+{% if view=='sim' or offline_preview|default(false) %}<main id="v-sim" class="wrap newsp simp"{% if view!='sim' %} hidden{% endif %}>
   <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ sim_title|default("강화 효율") }}</h1><p class="fg-page-title-note sim-disclaim">{% if sim_tab|default("win") == "cash" %}넥슨 공개 확률과 수집 시세로 수수료를 뺀 기대 BP를 계산합니다. FC 상품은 1,000 FC당 기대 BP로 비교하고, FC로 가격이 표시되지 않은 상품은 별도로 표시합니다.{% elif sim_tab|default("win") == "pack" %}넥슨 공개 확률로 팩을 열어 보고 수집 시세와 판매 조건으로 실수령 BP를 추정합니다. 게임 내 결과와 다를 수 있습니다.{% else %}시뮬레이션 결과는 확률과 시세를 바탕으로 한 추정치입니다.{% endif %}</p></div></header>
 
   <!-- 판매 조건: 모든 탭이 같이 써요 -->
@@ -358,10 +362,10 @@
     <div id="materialDialogBody"></div>
   </dialog>
 
-</main>
+</main>{% endif %}
 
 <!-- ================= 선수 거래소 ================= -->
-<main id="v-trade" class="wrap newsp trp"{% if view!='trade' %} hidden{% endif %}>
+{% if view=='trade' or offline_preview|default(false) %}<main id="v-trade" class="wrap newsp trp"{% if view!='trade' %} hidden{% endif %}>
   <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">선수 거래소</h1></div><button type="button" class="go tr-write-btn" id="trWriteBtn">글쓰기</button></header>
 
   <!-- 글쓰기 -->
@@ -409,11 +413,11 @@
   <button type="button" class="ghost sim-wide" id="trMore" hidden>더 보기</button>
   <p class="sim-note">선수 거래소는 희망가를 공유하는 게시판이에요. FC온라인 안에서의 거래는 이적시장으로만 이뤄지고, 현금·계정 거래는 넥슨 운영정책 위반이라 피파고수도 허용하지 않아요. 글은 14일 뒤 목록에서 사라져요. '시세 대비'는 피파고수가 하루 1번 수집한 데이터센터 시세와 비교한 값이에요.</p>
 
-</main>
+</main>{% endif %}
 
 <!-- ================= 게임 가이드 ================= -->
-<main id="v-guide" class="wrap"{% if view!='guide' %} hidden{% endif %}>
-  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">FC온라인 게임 가이드</h1></div></header>
+{% if view=='guide' or offline_preview|default(false) %}<main id="v-guide" class="wrap"{% if view!='guide' %} hidden{% endif %}>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">{{ {'g-official':'FC온라인 공식경기 등급','g-manager':'FC온라인 감독모드 공략','g-grade':'FC온라인 강화 확률·OVR','g-tc':'FC온라인 팀컬러','g-season':'FC온라인 시즌과 선수 카드','g-market':'FC온라인 급여·이적시장'}.get(guide_only, 'FC온라인 게임 가이드') }}</h1></div></header>
   {% if guide_only %}<p class="sub" style="margin:0 0 8px"><a href="{{ root }}guide/">← 게임 가이드 전체 보기</a></p>{% endif %}<nav class="chips" aria-label="가이드 목차"><a class="chip" href="{{ root }}guide/official"{% if guide_only=='g-official' %} aria-current="page"{% endif %}>공식경기 등급</a><a class="chip" href="{{ root }}guide/manager"{% if guide_only=='g-manager' %} aria-current="page"{% endif %}>감독모드</a><a class="chip" href="{{ root }}guide/grade"{% if guide_only=='g-grade' %} aria-current="page"{% endif %}>강화</a><a class="chip" href="{{ root }}guide/tc"{% if guide_only=='g-tc' %} aria-current="page"{% endif %}>팀컬러</a><a class="chip" href="{{ root }}guide/season"{% if guide_only=='g-season' %} aria-current="page"{% endif %}>시즌·이미지</a><a class="chip" href="{{ root }}guide/market"{% if guide_only=='g-market' %} aria-current="page"{% endif %}>급여·이적시장</a></nav>
   <aside class="slot" data-ad-slot="guide-1" aria-label="광고"></aside>
 {% if not guide_only or guide_only=='g-official' %}
@@ -504,7 +508,8 @@
     </div>
   </section>
   {% endif %}
-</main>
+{% if guide_only and guide_facts %}{{ F.guide(guide_only, guide_facts, root) }}{% endif %}
+</main>{% endif %}
 
 
 <div class="pm" id="pmodal" hidden><div class="pm-panel" role="dialog" aria-modal="true" aria-labelledby="pmTitle"><button type="button" class="pm-x" id="pmClose" aria-label="닫기">×</button><div id="pmBody" style="display:grid;gap:16px"></div></div></div>

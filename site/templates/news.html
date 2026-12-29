@@ -9,7 +9,7 @@
       <input type="search" id="bdQ" placeholder="{{ '제목·출처 검색 (예: 손흥민, EPL, K리그)' if P else '제목·내용 검색 (예: 점검, 강화, 이벤트)' }}" aria-label="{{ '뉴스' if P else '소식' }} 검색" autocomplete="off">
     </form>
   </header>
-  <nav class="fg-news-switch" aria-label="소식 종류"><a href="{{ root }}news/"{% if active=='news' %} aria-current="page"{% endif %}>공식 소식</a><a href="{{ root }}press/"{% if active=='press' %} aria-current="page"{% endif %}>축구 뉴스</a><a href="{{ root }}patch/"{% if active=='patch' %} aria-current="page"{% endif %}>패치노트</a></nav>
+  <nav class="fg-news-switch" aria-label="소식 종류"><a href="{{ root }}news/"{% if active=='news' %} aria-current="page"{% endif %}>공식 소식</a>{% if show_press %}<a href="{{ root }}press/"{% if active=='press' %} aria-current="page"{% endif %}>축구 뉴스</a>{% endif %}<a href="{{ root }}patch/"{% if active=='patch' %} aria-current="page"{% endif %}>패치노트</a></nav>
   <aside class="slot" data-ad-slot="{{ 'press-1' if P else 'news-1' }}" aria-label="광고"></aside>
 {% if news %}
   <div class="h2-grid{% if P %} press-full{% endif %}">
@@ -49,7 +49,7 @@
           <li><b>경향게임스·게임톡</b> FC온라인 관련 기사</li>
           {% else %}<li><b>FC온라인 공식 홈페이지</b> 공지·점검 핵심 줄 요약, 업데이트·이벤트</li>{% endif %}
         </ul>
-        <p><a href="{{ root }}{{ 'news/' if P else 'press/' }}">{{ '→ FC온라인 공지·점검은 소식 게시판' if P else '→ 축구 기사는 뉴스 게시판' }}</a></p>
+{% if show_press or P %}        <p><a href="{{ root }}{{ 'news/' if P else 'press/' }}">{{ '→ FC온라인 공지·점검은 소식 게시판' if P else '→ 축구 기사는 뉴스 게시판' }}</a></p>{% endif %}
       </section>
     </aside>
     {% endif %}
@@ -59,6 +59,6 @@
 {% endif %}
 
 </main>
-{% if not P %}<script>(function(){var h=location.hash.slice(1);if(['world','korea','fcgame'].indexOf(h)>-1)location.replace('{{ root }}press/#'+h)})()</script>{% endif %}
+{% if show_press and not P %}<script>(function(){var h=location.hash.slice(1);if(['world','korea','fcgame'].indexOf(h)>-1)location.replace('{{ root }}press/#'+h)})()</script>{% endif %}
 <script src="{{ root }}assets/js/news.js?v={{ ver }}" defer></script>
 {% endblock %}

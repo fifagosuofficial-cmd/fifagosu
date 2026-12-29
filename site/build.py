@@ -37,7 +37,7 @@ from event_calendar import category as calendar_category, official_url as offici
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
 from fg_index import build_index  # noqa: E402
 from guide_facts import build_facts  # noqa: E402
-from analysis_posts import POSTS as ANALYSIS_POSTS  # noqa: E402
+from analysis_posts import published  # noqa: E402
 import fixtures as fixtures_mod  # noqa: E402
 
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
@@ -945,7 +945,9 @@ def main(argv=None):
                  "teams": fixtures_mod.TEAM_KO}
     # 크롤링한 언론 기사 노출 스위치. 끄면 홈·메뉴·/press/·기사 이동 페이지가 모두 빠져요.
     show_press = cfg.get("SHOW_PRESS", False)
-    common = dict(show_press=show_press, analysis_posts=ANALYSIS_POSTS, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
+    # 예약 글은 공개일부터 나가요. 미리보기 배포만 FG_SHOW_SCHEDULED=1로 전부 보여줘요.
+    analysis = published(today, os.environ.get("FG_SHOW_SCHEDULED") == "1")
+    common = dict(show_press=show_press, analysis_posts=analysis, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   offline_preview=a.offline_preview,
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None)
     sim_initial = _load(Path(a.sim_initial)) if a.sim_initial else None
@@ -1035,9 +1037,9 @@ def main(argv=None):
         ]}
     render("analysis/index.html", "analysis.html", "/analysis/", "피파고수 분석 — FC온라인 시세·강화·경기 기록 | 피파고수",
            "FC온라인 시세와 경기 기록을 직접 모아 계산한 분석 글이에요. 신규 시즌 가격, 강화 효율, 슛 득점률, 랭커 카드를 다뤄요.",
-           True, root="../", active="analysis", posts=ANALYSIS_POSTS)
-    for i, post in enumerate(ANALYSIS_POSTS):
-        others = ANALYSIS_POSTS[i + 1:] + ANALYSIS_POSTS[:i]
+           True, root="../", active="analysis", posts=analysis)
+    for i, post in enumerate(analysis):
+        others = analysis[i + 1:] + analysis[:i]
         related = sorted(others, key=lambda p: p["cat"] != post["cat"])[:4]
         render(f"analysis/{post['slug']}.html", "analysis_post.html", f"/analysis/{post['slug']}", f"{post['title']} | 피파고수",
                post["desc"], True, root="../", active="analysis", post=post, related=related)

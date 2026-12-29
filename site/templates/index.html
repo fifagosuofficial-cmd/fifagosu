@@ -167,7 +167,7 @@
     <div class="board" id="dBoard"></div>
     <section class="dtip" id="dTip" hidden aria-label="피파고수의 한마디"></section>
   </div>
-  <section class="d-overview" aria-labelledby="dOverviewTitle">
+{% if view=='diag' or offline_preview|default(false) %}  <section class="d-overview" aria-labelledby="dOverviewTitle">
     <h2 id="dOverviewTitle">진단 결과, 이렇게 활용하세요</h2>
     <div class="d-overview-grid">
       <article>
@@ -187,7 +187,7 @@
       </article>
     </div>
     <p class="d-overview-note">선택한 모드의 최근 30·50·100경기 중 확보된 넥슨 기록을 분석합니다. 종합평가는 피파고수가 계산하며, 비교 표본이 부족한 지표는 평가에서 제외합니다.</p>
-  </section>
+  </section>{% endif %}
   <section class="diag-report-shell" id="dReportShell" hidden aria-label="종합 구단 리포트">
     <div class="dr-head" id="dReportHead"></div>
     <section class="dsum" id="dSum" aria-label="최근 경기 흐름과 핵심 지표"></section>

@@ -21,7 +21,7 @@ def test_card_initial(tmp_path):
     detail=BeautifulSoup((out/f'cards/{cid}/index.html').read_text('utf-8'),'html.parser')
     assert len(detail.select('table tbody tr'))==47
     assert detail.select_one('link[rel=canonical]')['href']==DOMAIN+f'/cards/{cid}/'
-    assert DOMAIN+f'/cards/{cid}/' in (out/'sitemap.xml').read_text('utf-8')
+    assert DOMAIN+f'/cards/{cid}/' not in (out/'sitemap.xml').read_text('utf-8')
 
 
 def test_previous_detail_urls_remain_when_the_default_catalog_changes(tmp_path):

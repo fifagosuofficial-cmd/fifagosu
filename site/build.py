@@ -974,8 +974,8 @@ def main(argv=None):
     url = lambda path: site_url + ("/" if path == "/" else path)
 
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
-        ctx = dict(common, grade_rows=grade_rows, guide_facts=guide_facts, title=title, description=desc, root=root, canonical=url(path),
-                   noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
+        ctx = dict(common, grade_rows=grade_rows, guide_facts=guide_facts, title=title, description=desc, root=root, canonical=url(extra.pop("canonical", path)),
+                   noindex=extra.pop("noindex", not in_map), view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
                    cards_initial=card_rows if path == "/cards" else [], card_total=card_total, card_updated=card_updated,
                    titles=titles, market_detail=market_detail if path == "/market/" else None,
                    sim_initial=sim_initial.get("top" if path == "/sim/return/" else "win") if path in ("/sim/", "/sim/return/") else None,
@@ -989,22 +989,25 @@ def main(argv=None):
             sitemap.append(url(path))
 
     for fname, path, view, title, desc in VIEW_PAGES:
-        render(fname, MAIN_T, path, title, desc, view != "trade", view=view, root="../" if "/" in fname else "")
+        # /guide/는 여섯 가이드를 한 장에 모은 화면이라 각 가이드만 검색에 올려요.
+        render(fname, MAIN_T, path, title, desc, view not in ("trade", "guide"), view=view, root="../" if "/" in fname else "")
     for card in card_details:
         card["moves"] = changes.get(card["id"], [])
         card["related"] = [dict(id=other["id"], season=other["season"], name=other["name"]) for other in card_details
                            if other["id"] != card["id"] and other["id"] % 1000000 == card["id"] % 1000000
                            and other["name"] == card["name"]]
+        # 수집한 숫자표라 검색에는 안 올려요. 방문자와 내부 링크는 그대로예요.
         cid = card['id']
         from html import escape
         label = escape(card['season'] + ' ' + card['name'])
         render(f'cards/{cid}/index.html', 'card_detail.html', f'/cards/{cid}/',
                f'{label} 능력치·강화별 시세 | 피파고수',
-               f'{label} OVR {card["ovr"]}, 급여 {escape(str(card["pay"]))}, {escape(str(card["pos"]))} 포지션의 기본 능력치와 1~13강 수집 시세를 확인하세요.', True,
+               f'{label} OVR {card["ovr"]}, 급여 {escape(str(card["pay"]))}, {escape(str(card["pos"]))} 포지션의 기본 능력치와 1~13강 수집 시세를 확인하세요.', False,
                root='/', view='cards', card=card)
+    # 강화 도구 네 탭은 /sim/과 같은 화면이라 대표 주소를 /sim/ 하나로 모아요.
     for slug, tab, title, desc in SIM_PAGES:
         render(f"sim/{slug}/index.html", MAIN_T, f"/sim/{slug}/", title + " | 피파고수",
-               desc, True, view="sim", sim_tab=tab, sim_title=title, root="/")
+               desc, False, view="sim", sim_tab=tab, sim_title=title, root="/", noindex=False, canonical="/sim/")
     for slug, title, desc in GUIDE_PAGES:
         render(f"guide/{slug}.html", MAIN_T, f"/guide/{slug}", title + " | 피파고수", desc, True,
                root="../", view="guide", guide_only="g-" + slug)

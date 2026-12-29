@@ -29,13 +29,14 @@ from jinja2 import Environment, FileSystemLoader, StrictUndefined
 SITE = Path(__file__).resolve().parent
 ROOT = SITE.parent
 KST = dt.timezone(dt.timedelta(hours=9))
-sys.path.insert(0, str(ROOT / "crawler"))
+sys.path[:0] = [str(ROOT / "crawler"), str(SITE)]
 from market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves  # noqa: E402
 from news_classify import clean_news_items  # noqa: E402
 from asset_market import market_shards  # noqa: E402
 from event_calendar import category as calendar_category, official_url as official_event_url  # noqa: E402
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
 from fg_index import build_index  # noqa: E402
+from guide_facts import build_facts  # noqa: E402
 import fixtures as fixtures_mod  # noqa: E402
 
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
@@ -962,12 +963,13 @@ def main(argv=None):
                 if item["g"] == 1:
                     changes.setdefault(item["id"], []).append(item)
     grade_rows = guide_grades()
+    guide_facts = build_facts(data_dir, grade_rows)
     sitemap = []
     titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)
     url = lambda path: site_url + ("/" if path == "/" else path)
 
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
-        ctx = dict(common, grade_rows=grade_rows, title=title, description=desc, root=root, canonical=url(path),
+        ctx = dict(common, grade_rows=grade_rows, guide_facts=guide_facts, title=title, description=desc, root=root, canonical=url(path),
                    noindex=not in_map, view=extra.pop("view", ""), guide_only=extra.pop("guide_only", ""),
                    cards_initial=card_rows if path == "/cards" else [], card_total=card_total, card_updated=card_updated,
                    titles=titles, market_detail=market_detail if path == "/market/" else None,

@@ -949,7 +949,7 @@ def main(argv=None):
     analysis = published(today, os.environ.get("FG_SHOW_SCHEDULED") == "1")
     common = dict(show_press=show_press, analysis_posts=analysis, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   offline_preview=a.offline_preview,
-                  updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None)
+                  updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None, og_image=None)
     sim_initial = _load(Path(a.sim_initial)) if a.sim_initial else None
     now = int(dt.datetime.now(KST).timestamp())
     if not sim_initial or not isinstance(sim_initial.get("generated"), int) or not 0 <= now-sim_initial["generated"] <= 900:
@@ -1043,9 +1043,9 @@ def main(argv=None):
            True, root="../", active="analysis", posts=analysis)
     for i, post in enumerate(analysis):
         others = analysis[i + 1:] + analysis[:i]
-        related = sorted(others, key=lambda p: p["cat"] != post["cat"])[:4]
+        related = sorted(others, key=lambda p: p["cat"] != post["cat"])[:3]
         render(f"analysis/{post['slug']}.html", "analysis_post.html", f"/analysis/{post['slug']}", f"{post['title']} | 피파고수",
-               post["desc"], True, root="../", active="analysis", post=post, related=related)
+               post["desc"], True, root="../", active="analysis", post=post, related=related, og_image=post["image"])
     for fname, tpl, path, title, desc, in_map in PAGES:
         if path == "/press/" and not show_press:
             shutil.rmtree(out / "press", ignore_errors=True)

@@ -78,3 +78,11 @@ def test_analysis_posts_are_unique_indexable_and_linked(tmp_path, monkeypatch):
         for a in article.select("a"):
             path = a["href"].strip("/")
             assert any((out / f).is_file() for f in (path + ".html", path + "/index.html")), a["href"]
+
+
+def test_every_post_has_a_thumbnail(tmp_path):
+    from analysis_posts import published
+    folder = ROOT / "site/assets/img/analysis"
+    for post in published("2099-01-01"):
+        for ext in ("webp", "jpg"):
+            assert (folder / f"{post['slug']}.{ext}").stat().st_size > 5000, post["slug"]

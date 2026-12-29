@@ -2559,3 +2559,12 @@ body .fg-page-shell > main > .fg-page-title .fg-page-title-note {
 @media (min-width: 1600px) {
   body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list { min-height: 420px; }
 }
+
+/* 홈 '피파고수 분석' 오른쪽 썸네일: 글 목록과 같은 이미지를 써요. */
+body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list li a { display: flex !important; align-items: center; gap: 14px; text-decoration: none !important; }
+body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list .home-news-copy { flex: 1 1 auto; min-width: 0; }
+body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list a:is(:hover, :focus-visible) b { text-decoration: underline; text-underline-offset: 3px; }
+#v-home .home-news[data-tab-label] .home-news-copy b { word-break: keep-all; overflow-wrap: anywhere; }
+#v-home .analysis-pic { flex: none; width: 116px; height: auto; aspect-ratio: 16 / 9; border-radius: 9px; object-fit: cover; }
+@media (min-width: 761px) and (max-width: 1599px) { #v-home .analysis-pic { width: 80px; border-radius: 7px; } }
+body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list li a b { -webkit-line-clamp: 3 !important; }

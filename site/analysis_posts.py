@@ -256,9 +256,14 @@ POSTS = [
 {pick('공식경기는 4-2-3-1로 시작하는 걸 추천해요.', '986팀이 써서 69.3%를 이겼고, 두 번째로 많이 쓰인 포메이션이라 표본도 충분해요. 수비형 미드필더 두 명이 뒤를 받쳐서 실점 관리도 쉬운 편이에요.', ['<b>투톱을 쓰고 싶다면</b>: 4-2-4나 4-4-2보다 4-2-2-1-1(65.1%)이 나아요.', '<b>지고 있을 때</b>: 4-2-4로 바꾸는 선택 자체를 피할 필요는 없어요. 낮은 승률은 이미 지고 있던 경기가 섞인 숫자예요.', '<b>감독모드</b>: 4-1-2-3으로 고정하고 포메이션보다 선수와 전술에 시간을 쓰세요.'])}"""),
 ]
 
+TONES = {"시세": "g", "강화": "b", "공식경기": "o", "감독모드": "v"}
+
 
 def published(today, show_scheduled=False):
     """공개일이 된 글만 최신순으로. 예약 글은 그날 첫 자동 배포 때 공개돼요."""
     from analysis_posts_daily import DAILY
     rows = POSTS + [p for p in DAILY if show_scheduled or p["date"] <= today]
-    return sorted(rows, key=lambda p: p["date"], reverse=True)
+    rows = sorted(rows, key=lambda p: p["date"], reverse=True)
+    # 썸네일: 목록용 webp(800)와 본문·공유용 jpg(1200). 직접 만든 3D 장면이에요.
+    return [dict(p, tone=TONES[p["cat"]], thumb=f"/assets/img/analysis/{p['slug']}.webp",
+                 image=f"/assets/img/analysis/{p['slug']}.jpg") for p in rows]

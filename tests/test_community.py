@@ -155,9 +155,13 @@ def test_page_specific_middle_ad_positions(tmp_path):
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
     soup = lambda file: BeautifulSoup((out / file).read_text("utf-8"),"html.parser")
-    doc = soup("index.html")
-    for slot, after in (("diag-1","dSecs"),("cards-1","cRes"),("trade-1","trList")):
+    for file, slot, after in (("diag.html","diag-1","dSecs"),("cards.html","cards-1","cRes"),("trade/index.html","trade-1","trList")):
+        doc = soup(file)
         assert doc.select_one(f'[data-ad-slot="{slot}"]').find_next_sibling()["id"] == after
+    # Each page ships only its own view, so other screens are not repeated as hidden text.
+    for file, view in (("index.html","v-home"),("market/index.html","v-market"),("sim/index.html","v-sim"),("trade/index.html","v-trade"),("guide/official.html","v-guide")):
+        assert {x["id"] for x in soup(file).select("main")} == {view,"v-diag","v-cards"}
+    doc = soup("sim/index.html")
     for panel, slot in (("simEff","sim-1"),("simEnh","sim-enh-1"),("simPack","sim-pack-1"),("simCash","sim-cash-1")):
         assert len(doc.select(f'#{panel} [data-ad-slot="{slot}"]')) == 1
     assert len(doc.select('#v-sim > [data-ad-slot]')) == 0
@@ -213,7 +217,8 @@ def test_kickkick_menu_visible_with_and_without_news(tmp_path, monkeypatch):
         links = doc.select("nav.menu a[href=\"/fun/\"]")
         assert len(links) == 1 and links[0].get_text(strip=True) == "킥킥"
         assert not doc.select("#v-home a.funlink")
-        assert doc.select_one("#smEMatAuto").has_attr("checked")
+        sim = BeautifulSoup((out / "sim/index.html").read_text("utf-8"), "html.parser")
+        assert sim.select_one("#smEMatAuto").has_attr("checked")
 
 
 def test_member_consent_disclosures(tmp_path):

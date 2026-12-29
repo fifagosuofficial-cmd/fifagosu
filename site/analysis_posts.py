@@ -266,4 +266,5 @@ def published(today, show_scheduled=False):
     rows = sorted(rows, key=lambda p: p["date"], reverse=True)
     # 썸네일: 목록용 webp(800)와 본문·공유용 jpg(1200). 직접 만든 3D 장면이에요.
     return [dict(p, tone=TONES[p["cat"]], thumb=f"/assets/img/analysis/{p['slug']}.webp",
+                 mini=f"/assets/img/analysis/{p['slug']}-s.webp",
                  image=f"/assets/img/analysis/{p['slug']}.jpg") for p in rows]

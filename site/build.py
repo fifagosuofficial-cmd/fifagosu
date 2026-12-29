@@ -87,7 +87,7 @@ PAGES = [
     ("news/index.html", "news.html", "/news/", "FC온라인 소식 — 공지·점검·업데이트·이벤트 | 피파고수",
      "넥슨 FC온라인 공식 공지·점검·업데이트·이벤트를 핵심만 요약해 하루 4번 모아 보여줘요.", True),
     ("press/index.html", "news.html", "/press/", "축구 뉴스 — 해외축구·국내축구·FC온라인 기사 | 피파고수",
-     "EPL·라리가 등 해외축구와 K리그 국내축구, FC온라인 관련 기사 제목과 원문 링크를 모아요.", True),
+     "EPL·라리가 등 해외축구와 K리그 국내축구, FC온라인 관련 기사 제목과 원문 링크를 모아요.", False),
     ("about.html", "pages/about.html", "/about", "피파고수 소개", "피파고수가 어떤 사이트인지, 데이터는 어디서 오는지 소개해요.", True),
     ("privacy.html", "pages/privacy.html", "/privacy", "개인정보처리방침 — 피파고수", "피파고수의 개인정보 처리 방침이에요.", True),
     ("terms.html", "pages/terms.html", "/terms", "이용약관 — 피파고수", "피파고수 이용약관이에요.", True),
@@ -1016,7 +1016,7 @@ def main(argv=None):
             desc = x["title"] if press else (" ".join(x.get("summary") or []) or x["title"])
             desc = escape(desc[:150])
             render(f"news/{x['id']}.html", "post.html", f"/news/{x['id']}", f"{escape(x['title'])} | 피파고수 {'뉴스' if press else '소식'}",
-                   desc, x["kind"] == "official" and bool(x.get("summary")), root="../", post=post, active="press" if press else "news",
+                   desc, False, root="../", post=post, active="press" if press else "news",
                    board_url="press/" if press else "news/", board_name="뉴스 게시판" if press else "소식 게시판")
     calendar = _load(data_dir / "news" / "calendar.json")
     if not calendar:

@@ -118,7 +118,7 @@ async function main() {
       candidate.on("pageerror", error => errors.add(error.message));
       for (const route of standard) {
         const [before, after] = await Promise.all([inspect(base,live,route,width),inspect(candidate,preview,route,width)]);
-        if (after.status!==200 || !after.h1 || !after.description || after.canonical!==before.canonical ||
+        if (after.status!==200 || !after.h1 || !after.description || after.canonical!==(route.startsWith("/sim/") ? live+"/sim/" : before.canonical) ||
             after.overflow>before.overflow+1 || !after.robots?.includes("noindex")) {
           failures.push({width,route,before,after});
         }

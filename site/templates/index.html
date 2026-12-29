@@ -8,9 +8,10 @@
     </form>{% endblock %}
 {% block nav %}
   <nav class="menu" aria-label="메뉴" id="menu">
-    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if active is defined and active in ('news','press','patch','events') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">소식<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
-      <a href="/press/"{% if active is defined and active=='press' %} aria-current="page"{% endif %}><b>축구 소식</b><small>해외·국내 축구 뉴스</small></a>
-      <a href="/news/"{% if active is defined and active=='news' %} aria-current="page"{% endif %}><b>FC온라인 공지</b><small>넥슨 공지와 점검 안내</small></a>
+    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if active is defined and active in ('analysis','news','press','patch','events') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">소식<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
+      <a href="/analysis/"{% if active is defined and active=='analysis' %} aria-current="page"{% endif %}><b>피파고수 분석</b><small>시세·경기 기록으로 쓴 글</small></a>
+{% if show_press %}      <a href="/press/"{% if active is defined and active=='press' %} aria-current="page"{% endif %}><b>축구 소식</b><small>해외·국내 축구 뉴스</small></a>
+{% endif %}      <a href="/news/"{% if active is defined and active=='news' %} aria-current="page"{% endif %}><b>FC온라인 공지</b><small>넥슨 공지와 점검 안내</small></a>
       <a href="/patch/"{% if active is defined and active=='patch' %} aria-current="page"{% endif %}><b>패치노트</b><small>업데이트·밸런스 변경 내역</small></a>
       <a href="/events/"{% if active is defined and active=='events' %} aria-current="page"{% endif %}><b>이벤트 캘린더</b><small>진행 중 이벤트와 마감일</small></a>
     </div></div>
@@ -49,8 +50,9 @@
     <script type="application/json" data-fgix-data>{{ fg|tojson }}</script>
   </section>
 {% endif %}
-    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> NEWS<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
-    <aside class="home-rail home-rail-top home-portal-side">
+{% if show_press %}    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> NEWS<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
+{% else %}    <section class="portal-list portal-news home-news" data-tab-label="피파고수 분석" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 피파고수 분석<a href="/analysis/">더보기 →</a></h2><ol class="home-news-list">{% for p in analysis_posts[:8] %}<li><a href="/analysis/{{ p.slug }}"><span class="home-news-copy"><b>{{ p.title }}</b><small>{{ p.cat }}</small></span></a></li>{% endfor %}</ol></section>
+{% endif %}    <aside class="home-rail home-rail-top home-portal-side">
     <section class="portal-login home-login-compact home-login-feature" aria-labelledby="homeLoginTitle">
       <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>관심 선수와 내 활동을 한곳에서 관리하세요.</p></div>
       <a class="portal-login-button" href="/mypage/" data-portal-login>로그인 / 회원가입</a>

@@ -9,7 +9,7 @@
   const news=document.querySelector('#v-home .home-news'),notices=document.querySelector('#v-home .home-notices .portal-headlines');
   if(news&&notices&&!news.querySelector('.m-seg')){
     const pane=notices.cloneNode(true);pane.classList.add('m-notice-pane');news.append(pane);news.dataset.mtab='news';
-    news.querySelector('h2').after(seg(['축구 소식','FC온라인 공지'],'m-seg-news',i=>{news.dataset.mtab=i?'notice':'news';}));
+    news.querySelector('h2').after(seg([news.dataset.tabLabel||'축구 소식','FC온라인 공지'],'m-seg-news',i=>{news.dataset.mtab=i?'notice':'news';}));
   }
   const mk=document.querySelector('#v-home .market-dashboard[data-home="true"]'),panel=mk&&mk.querySelector('.mk-panel');
   if(panel&&!mk.querySelector('.m-seg')){

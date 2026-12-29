@@ -2547,3 +2547,15 @@ body .fg-page-shell > main > .fg-page-title .fg-page-title-note {
 @media (max-width: 620px) {
   .d-overview-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* 홈 '피파고수 분석': 옆 칸 높이만큼 최신글로 채워요. 들어가지 않는 글은 다음 줄로 밀려 가려져요. */
+@media (min-width: 761px) {
+  body[data-view="home"] #v-home .home-news[data-tab-label] { display: flex; flex-direction: column; overflow: hidden; }
+  body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list {
+    display: flex !important; flex: 1 1 0; flex-flow: column wrap; justify-content: space-between; align-content: flex-start;
+    min-height: 300px; overflow: hidden; word-break: keep-all; }
+  body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list li:nth-child(n) { display: block !important; flex: 0 0 auto; width: 100%; box-sizing: border-box; }
+}
+@media (min-width: 1600px) {
+  body[data-view="home"] #v-home .home-news[data-tab-label] .home-news-list { min-height: 420px; }
+}

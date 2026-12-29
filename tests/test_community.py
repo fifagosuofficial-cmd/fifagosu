@@ -213,7 +213,7 @@ def test_kickkick_menu_visible_with_and_without_news(tmp_path, monkeypatch):
         build.main(["--data", str(data), "--out", str(out)])
         doc = BeautifulSoup((out / "index.html").read_text("utf-8"), "html.parser")
         assert doc.select_one("#v-home .portal-news") is not None
-        assert len(doc.select("#v-home .portal-news .home-news-list li")) == 8
+        assert len(doc.select("#v-home .portal-news .home-news-list li")) >= 12
         links = doc.select("nav.menu a[href=\"/fun/\"]")
         assert len(links) == 1 and links[0].get_text(strip=True) == "킥킥"
         assert not doc.select("#v-home a.funlink")

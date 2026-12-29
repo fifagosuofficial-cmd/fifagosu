@@ -1,10 +1,17 @@
 {% extends "base.html" %}
+{% from "_analysis_card.html" import card %}
 {% block head %}{% include "_analysis_style.html" %}{% endblock %}
 {% block content %}
-<main class="wrap an-page">
-  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">피파고수 분석</h1></div></header>
-  <ol class="an-list">{% for p in posts %}
-    <li><a href="/analysis/{{ p.slug }}"><span class="an-cat">{{ p.cat }}</span><b>{{ p.title }}</b><p>{{ p.desc }}</p><time datetime="{{ p.date }}">{{ p.date|replace('-', '.') }}</time></a></li>
-  {% endfor %}</ol>
+<main class="wrap an-page an-index">
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">피파고수 분석</h1><p class="fg-page-title-note">직접 모은 시세와 경기 기록으로 계산한 글이에요.</p></div></header>
+  <div class="an-filter" role="group" aria-label="분류" hidden><button type="button" data-f="" aria-pressed="true">전체 <small>{{ posts|length }}</small></button>{% for c, rows in posts|groupby('cat') %}<button type="button" data-f="{{ c }}" aria-pressed="false">{{ c }} <small>{{ rows|length }}</small></button>{% endfor %}</div>
+  <ol class="an-grid" id="anGrid">{% for p in posts %}{{ card(p, loop.first) }}{% endfor %}</ol>
 </main>
+<script>
+(function(){var g=document.getElementById("anGrid"),f=document.querySelector(".an-filter");f.hidden=false;
+f.addEventListener("click",function(e){var b=e.target.closest("button");if(!b)return;
+f.querySelectorAll("button").forEach(function(x){x.setAttribute("aria-pressed",String(x===b))});
+g.classList.toggle("is-filtered",!!b.dataset.f);
+g.querySelectorAll(".an-card").forEach(function(c){c.hidden=!!b.dataset.f&&c.dataset.cat!==b.dataset.f})})})();
+</script>
 {% endblock %}

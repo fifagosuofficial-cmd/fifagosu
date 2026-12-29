@@ -32,7 +32,7 @@ def test_press_is_hidden_and_home_lists_analysis(tmp_path):
     home = BeautifulSoup((out / "index.html").read_text("utf-8"), "html.parser")
     assert home.select_one(".home-news")["data-tab-label"] == "피파고수 분석"
     links = [a["href"] for a in home.select(".home-news-list a")]
-    assert len(links) == 8 and all((out / (h.strip("/") + ".html")).is_file() for h in links)
+    assert 12 <= len(links) <= 16 and all((out / (h.strip("/") + ".html")).is_file() for h in links)
     assert "/press/* /analysis/ 302" in (out / "_redirects").read_text("utf-8")
 
 

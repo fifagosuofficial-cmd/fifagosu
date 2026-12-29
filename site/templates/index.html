@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "_news.html" as N with context %}
 {% import "_market.html" as M with context %}
+{% import "_facts.html" as F with context %}
 {% block header_search %}<form class="ask mk-ask" id="hForm" autocomplete="off">
       <input id="hNick" placeholder="구단주 닉네임을 입력하세요" aria-label="구단주 닉네임">
       <button class="go" type="submit">검색</button>
@@ -199,6 +200,7 @@
     <section id="dWeakSec"><h2>약점 진단 <small id="dSub"></small></h2><div class="dcards" id="dCards"></div></section>
   </div>
   <section><details class="dall"><summary>전체 경기 기록 <small id="dAllN"></small></summary><div id="dMatches"></div></details></section>
+{% if view=='diag' and guide_facts %}{{ F.diag(guide_facts) }}{% endif %}
 </main>
 
 
@@ -504,6 +506,7 @@
     </div>
   </section>
   {% endif %}
+{% if guide_only and guide_facts %}{{ F.guide(guide_only, guide_facts, root) }}{% endif %}
 </main>{% endif %}
 
 

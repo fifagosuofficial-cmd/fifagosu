@@ -38,8 +38,9 @@ export async function nexonIssue(db, env) {
   const {ok = 0, limited = 0, error = 0, invalid = 0} = Object.fromEntries(rows.map(row => [row.outcome,row.n]));
   const failed = limited+error+invalid;
   const found = issue => ({key:"nexon-"+issue.code+":"+today(),text:issue.text});
-  if (limited >= 10 && limited >= .2*(ok+failed)) return found(LIMIT);
-  if (ok || failed < 5) return null;
+  // 429는 초당 제한일 때도 와요. 많이 쌓였으면 한 번 물어보고, 지금도 막혀 있을 때만 하루 횟수를 다 썼다고 말해요.
+  const crowded = limited >= 10 && limited >= .2*(ok+failed), dead = !ok && failed >= 5;
+  if (!crowded && !dead) return null;
   try {
     const response = await fetch(PROBE,{headers:{"x-nxopen-api-key":env.NEXON_API_KEY || ""},redirect:"manual",signal:AbortSignal.timeout(8000)});
     if (response.status === 429) return found(LIMIT);

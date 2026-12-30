@@ -1044,7 +1044,7 @@ def main(argv=None):
             {**row, "type": calendar_category(row["title"], row["url"])}
             for row in previous.get("items", []) if official_event_url(row["url"])
         ]}
-    render("analysis/index.html", "analysis.html", "/analysis/", "피파고수 분석 — FC온라인 시세·강화·경기 기록 | 피파고수",
+    render("analysis/index.html", "analysis.html", "/analysis/", "트렌드 리포트 — FC온라인 시세·강화·경기 기록 | 피파고수",
            "FC온라인 시세와 경기 기록을 직접 모아 계산한 분석 글이에요. 신규 시즌 가격, 강화 효율, 슛 득점률, 랭커 카드를 다뤄요.",
            True, root="../", active="analysis", posts=analysis)
     for i, post in enumerate(analysis):

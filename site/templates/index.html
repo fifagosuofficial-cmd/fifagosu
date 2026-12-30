@@ -8,7 +8,7 @@
     </form>{% endblock %}
 {% block nav %}
   <nav class="menu" aria-label="메뉴" id="menu">
-    <a href="/analysis/"{% if active is defined and active=='analysis' %} aria-current="page"{% endif %}>분석</a>
+    <a href="/analysis/"{% if active is defined and active=='analysis' %} aria-current="page"{% endif %}>트렌드 리포트</a>
     <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if active is defined and active in ('news','press','patch','events') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">소식<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
 {% if show_press %}      <a href="/press/"{% if active is defined and active=='press' %} aria-current="page"{% endif %}><b>축구 소식</b><small>해외·국내 축구 뉴스</small></a>
 {% endif %}      <a href="/news/"{% if active is defined and active=='news' %} aria-current="page"{% endif %}><b>FC온라인 공지</b><small>넥슨 공지와 점검 안내</small></a>
@@ -51,7 +51,7 @@
   </section>
 {% endif %}
 {% if show_press %}    <section class="portal-list portal-news home-news" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> NEWS<a href="{{ root }}press/">더보기 →</a></h2>{% if news and news.world %}<ol class="home-news-list">{% for x in news.world[:8] %}<li><a href="{{ x.url|e }}" target="_blank" rel="noopener noreferrer nofollow"><span class="home-news-copy"><b>{{ x.title|e }}</b><small><span class="home-news-source">{{ x.source|e }} · </span><time datetime="{{ x.date|e }}">{{ N.date_md(x.date) }}</time></small></span></a></li>{% endfor %}</ol>{% else %}<p class="portal-empty">축구 소식을 수집 중입니다.</p>{% endif %}</section>
-{% else %}    <section class="portal-list portal-news home-news" data-tab-label="피파고수 분석" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 피파고수 분석<a href="/analysis/">더보기 →</a></h2><ol class="home-news-list">{% for p in analysis_posts[:16] %}<li><a href="/analysis/{{ p.slug }}"><span class="home-news-copy"><b>{{ p.title }}</b><small>{{ p.cat }}</small></span><img class="analysis-pic" src="{{ p.thumb }}" alt="" width="800" height="450" loading="lazy" decoding="async"></a></li>{% endfor %}</ol></section>
+{% else %}    <section class="portal-list portal-news home-news" data-tab-label="트렌드 리포트" aria-labelledby="portalNewsTitle"><h2 id="portalNewsTitle"><span class="section-icon" aria-hidden="true">◉</span> 트렌드 리포트<a href="/analysis/">더보기 →</a></h2><ol class="home-news-list">{% for p in analysis_posts[:16] %}<li><a href="/analysis/{{ p.slug }}"><span class="home-news-copy"><b>{{ p.title }}</b><small>{{ p.cat }}</small></span><img class="analysis-pic" src="{{ p.thumb }}" alt="" width="800" height="450" loading="lazy" decoding="async"></a></li>{% endfor %}</ol></section>
 {% endif %}    <aside class="home-rail home-rail-top home-portal-side">
     <section class="portal-login home-login-compact home-login-feature" aria-labelledby="homeLoginTitle">
       <div class="home-login-copy"><h2 id="homeLoginTitle">피파고수 로그인</h2><p data-portal-member>관심 선수와 내 활동을 한곳에서 관리하세요.</p></div>

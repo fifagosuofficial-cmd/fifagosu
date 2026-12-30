@@ -381,11 +381,13 @@ class Writer:
             parts = [self.compare(), self.places(as_chart=True), self.grades(), self.cards(), self.advice("day")]
         span = f"{f['from'].replace('-', '.')} ~ {f['to'][5:].replace('-', '.')}"
         missing = f"({'·'.join(d[5:].replace('-', '.') for d in f['missing'])} 제외)" if f["missing"] else ""
-        basis = (f"{span} 매일 수집한 시세{missing} · 랭커가 최근 7일에 3번 이상 쓴 카드 중 5강 시세가 있는 {f['cards']}장 · 인기 카드와 강화별 수치는 하루 변동에서 "
+        basis = (f"{span} {'' if missing else '매일 '}수집한 시세{missing} · 랭커가 최근 7일에 3번 이상 쓴 카드 중 5강 시세가 있는 {f['cards']}장 · 인기 카드와 강화별 수치는 하루 변동에서 "
                  "가장 많이 오르고 내린 10%씩을 뺀 평균을 이은 값, 포지션별 수치는 중간값 · 거래가 드문 카드 제외")
         thumbs = THUMBS[self.state]
-        return {"cat": "시세", "title": title, "desc": desc, "basis": basis, "thumb": thumbs[self.n % len(thumbs)],
-                "body": "\n".join(x for x in (self.intro(), *parts) if x)}
+        body = "\n".join(x for x in (self.intro(), *parts) if x)
+        if f["span"] != 7:          # 일부만 모인 날을 피해 하루 이틀 앞을 썼으면 실제 날수로 말해요.
+            desc, body = (x.replace("일주일", f"{f['span']}일").replace("1주 전", f"{f['span']}일 전") for x in (desc, body))
+        return {"cat": "시세", "title": title, "desc": desc, "basis": basis, "thumb": thumbs[self.n % len(thumbs)], "body": body}
 
 
 def write_post(facts, n, published):

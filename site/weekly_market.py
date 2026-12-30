@@ -95,7 +95,13 @@ def compute(data, friday):
     dates = [d for d in snapshot_dates(data) if d <= friday]
     if not dates or dates[-1] < back(friday, 1):
         return None, "금요일이나 목요일 시세가 없어요"
-    end = dates[-1]
+    # 카드가 일부만 모인 날에는 인기 카드 지수가 없어요. 그런 날은 빼고, 지수가 있는 가장 가까운 앞날을 써요.
+    index = load(data / "market/popular_index.json", {})
+    level = {p["date"]: p["value"] for p in index.get("points", [])} if index.get("basis") == POPULAR_BASIS else {}
+    dates = [d for d in dates if d in level]
+    end = on_or_before(dates, friday)
+    if not end:
+        return None, "이번 주 후반에 인기 카드 지수가 없어요"
     observed = [d for d in dates if back(friday, WEEK) < d <= friday]
     if len(observed) < MIN_DAYS:
         return None, f"이번 주 시세가 {len(observed)}일뿐이에요"
@@ -103,12 +109,7 @@ def compute(data, friday):
     if not start:
         return None, "일주일 전 시세가 없어요"
     before = on_or_before(dates, back(start, WEEK))
-
-    index = load(data / "market/popular_index.json", {})
-    points = [p for p in index.get("points", []) if p["date"] <= end] if index.get("basis") == POPULAR_BASIS else []
-    level = {p["date"]: p["value"] for p in points}
-    if start not in level or end not in level:
-        return None, "인기 카드 지수가 없는 날이에요"
+    points = [p for p in index["points"] if p["date"] in dates and p["date"] <= end]
 
     used = {str(row["id"]): row.get("uses") or 0 for row in load(data / "market/ranker_usage.json", {}).get("cards") or []}
     basket = [card for card, uses in used.items() if uses >= POPULAR_USES]
@@ -187,7 +188,8 @@ def compute(data, friday):
         run, stop = run + 1, earlier
     return {
         "friday": friday, "from": start, "to": end, "days": len(observed),
-        "missing": [d for d in (back(end, n) for n in range(WEEK - 1, 0, -1)) if d not in dates],
+        "span": (day(end) - day(start)).days,
+        "missing": [d for d in (back(end, n) for n in range((day(end) - day(start)).days - 1, 0, -1)) if d not in dates],
         "cards": len(week), "up": sum(r > 1 for r in week.values()), "down": sum(r < 1 for r in week.values()),
         "price": [int(statistics.median(five[c][start] for c in week)), int(statistics.median(five[c][end] for c in week))],
         "change": percent(level[end] / level[start]),

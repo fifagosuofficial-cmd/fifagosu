@@ -1951,6 +1951,8 @@ body[data-view="home"] #v-home .home-pl .fg-index .fgix-period { margin-top: 14p
   html body #fg-drawer nav.menu > a .fg-diag-icon, html body #fg-drawer nav.menu > a .fg-fun-icon { display: none !important; }
 }
 @media (max-width: 760px) { html.fg-menu-open .fg-floating-chat { visibility: hidden !important; } }
+/* 떠 있는 건의하기 버튼이 아래쪽 빠른 메뉴의 마지막 칸(이벤트)을 가리지 않게 */
+@media (max-width: 760px) { .fg-floating-chat { bottom: calc(76px + env(safe-area-inset-bottom)) !important; } html:has(#pmodal:not([hidden])) .fg-floating-chat { visibility: hidden; } }
 
 /* Mobile: shorter home index card so more news shows; Meta Lab fact tiles hidden — 2026-12-14 */
 @media (max-width: 760px) {

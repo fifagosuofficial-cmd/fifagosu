@@ -1,0 +1,28 @@
+/* 전적 진단 맨 위 "바꿀 자리 1곳" — diag-spot.js와 함께 진단 화면에서만 받아요. */
+.d-spot{grid-column:1/-1;display:grid;gap:8px;padding:14px 16px;border:1px solid var(--accent);border-radius:14px;background:var(--surface);min-width:0}
+.d-spot[hidden]{display:none}
+@media(min-width:860px){.d-spot{order:1}}   /* 넓은 화면은 구단주·한마디 아래 한 줄, 휴대폰은 구단주 바로 아래 */
+.d-spot[data-state=ok],.d-spot[data-state=early],.d-spot[data-state=wait]{border-color:var(--line)}
+.spot-h{display:flex;align-items:baseline;justify-content:space-between;gap:8px}.spot-h h2{margin:0;font-size:17px;line-height:1.3}.spot-h small,.spot-me small,.spot-f small{color:var(--muted);font-size:12px}
+.spot-me{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;font-size:16px}.spot-me b{overflow-wrap:anywhere}
+.spot-mine{margin-left:auto;color:var(--muted);font:600 13px var(--f-data);white-space:nowrap}
+.spot-why{display:flex;flex-wrap:wrap;gap:2px 12px;margin:0;color:var(--muted);font-size:13px;line-height:1.5}.spot-why b{color:var(--fg)}.spot-why b.low{color:var(--crit)}
+.spot-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 0;padding:0;list-style:none}
+.spot-list li{position:relative;display:grid;align-content:start;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--raise)}
+.spot-list li:hover{border-color:var(--accent)}
+.spot-wait li{height:84px;border-color:transparent;background:var(--sunk)}.spot-wait li:hover{border-color:transparent}
+.d-spot[data-state=wait]{align-content:start;min-height:248px}   /* 결과가 나올 때 아래가 밀리지 않게 */
+.spot-pick{display:grid;grid-template-columns:44px minmax(0,1fr);gap:2px 10px;align-items:center;width:100%;min-width:0;margin:0;padding:10px 40px 10px 10px;border:0;border-radius:10px;background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.spot-pick:focus-visible,.spot-star:focus-visible,.spot-more:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.spot-face{grid-row:1/4;align-self:start;width:44px;height:44px;overflow:hidden;border-radius:50%;background:var(--sunk)}.spot-face img{display:block;width:100%;height:100%;object-fit:contain}
+.spot-nm{display:flex;flex-wrap:wrap;align-items:center;gap:3px 4px;min-width:0;font-size:14px}.spot-nm b{min-width:0;overflow-wrap:anywhere}
+.d-spot .grade{margin-left:0}
+.spot-pr{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px;font:600 13px var(--f-data)}.spot-pr em{font-style:normal;font-size:12px}.spot-pr .more{color:var(--crit)}.spot-pr .less{color:var(--good)}
+.spot-plus{color:var(--muted);font-size:12px;line-height:1.4}
+.spot-list .quiet-tag{justify-self:start;margin:-4px 0 10px 64px}
+.spot-star{position:absolute;top:4px;right:4px;width:34px;height:34px;min-height:0;margin:0;padding:0;border:0;background:none;color:#b9c0bd;font-size:18px;line-height:34px;cursor:pointer}
+.spot-star[aria-pressed=true],.spot-star:hover{color:#eab72b}
+.spot-none{margin:0;padding:10px 12px;border-radius:10px;background:var(--sunk);font-size:13px}
+.spot-f{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px 10px}.spot-f small{margin-right:auto}
+.spot-more{width:auto;min-height:34px;margin:0;padding:6px 12px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--fg);font:700 13px var(--f-body);cursor:pointer}.spot-more:hover{border-color:var(--accent)}
+@media(max-width:760px){.d-spot{padding:12px}.d-spot[data-state=wait]{min-height:445px}.spot-list{grid-template-columns:minmax(0,1fr);gap:6px}}

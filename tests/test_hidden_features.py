@@ -108,3 +108,10 @@ console.log(JSON.stringify({out, sql: calls.map(c => c[0]), age: Math.round((Dat
     got = json.loads(res.stdout)
     assert got["out"] == [[410, "closed"], [410, "closed"]] and got["age"] == 30
     assert all(q.startswith("DELETE FROM trade_posts WHERE created <") for q in got["sql"])
+
+
+def test_shared_diagnosis_link_starts_after_script_is_ready():
+    # /diag?nick=… 로 열면 아래쪽에서 선언하는 ensureCards 등을 쓰므로, 스크립트가 끝까지 준비된 뒤 시작해야 해요.
+    js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
+    line = next(x for x in js.splitlines() if x.startswith("if(LIVE){const q=new URLSearchParams(location.search),nick=q.get('nick')"))
+    assert "queueMicrotask(()=>runDiag(nick))" in line

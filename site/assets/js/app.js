@@ -659,6 +659,7 @@ const loadReco=g=>RECO_P[g]||(RECO_P[g]=fetch(`${DATA_BASE}/reco/${g}.json`).the
 const pdec=c=>c?(c%1000)*10**Math.floor(c/1000):0;   // 시세 코드(유효숫자 3자리) → BP
 // 포지션 묶음별 신체 가중치 [키 1cm당, 몸무게 1kg당, 몸무게 상한(넘는 만큼 감점: 측면은 가벼운 편이 유리)]
 const RC_BODY={GK:[0.15,0.02,0],CB:[0.14,0.06,0],ST:[0.10,0.06,0],DM:[0.07,0.04,0],CM:[0.05,0.03,0],AM:[0.03,0,82],FB:[0.03,0,82],WM:[0.02,0,80],W:[0.02,0,80]};
+const QUIET_TAG='<i class="quiet-tag" data-quiet="buy" role="button" tabindex="0">거래 드묾</i>';
 const RC_LO=0.6, RC_HI=1.6;   // 같은 강화 단계 시세가 내 카드의 0.6~1.6배인 카드만
 function recoScore(g,me,c,ratio){
   const [hw,ww,wcap]=RC_BODY[g]||[0.05,0.03,0],why=[];let s=0;
@@ -695,7 +696,9 @@ async function recoFor(x,opt={}){
   if(LIVE&&!S)return {g,err:'팀컬러 데이터를 확인하지 못해 교체 추천을 보류해요. 잠시 후 다시 시도해 주세요.'};
   const L=cd&&cd.l,D=cd&&cd.d,myG=Math.max(1,Math.min(13,x.grade||1)),T=F.traits||[],TN=F.teamcolors||[];
   const minG=S&&S.wave?S.wave.min:Math.max(1,Math.min(13,+opt.grade||1));   // 물결은 후보별 최소 강화만 강제
-  const items=F.items.map(r=>({id:r[0],name:r[1],ovr:r[2],pc:r[3]||[],h:r[4],w:r[5],nw:r[6],tr:r[7]||[],pay:r[8],games:r[9],tc:(r[10]||[]).map(i=>TN[i])}));
+  const w=F.fields?.length||11,items=F.items.map(r=>({id:r[0],name:r[1],ovr:r[2],pc:r[3]||[],h:r[4],w:r[5],nw:r[6],tr:r[7]||[],pay:r[8],games:r[9],tc:(r[10]||[]).map(i=>TN[i]),q:+r[w]||0,side:+r[w+1]||0}));
+  const side=/^R/.test(x.pos)?1:/^L/.test(x.pos)?2:0;   // 왼쪽만 뛰는 카드를 오른쪽 자리에 권하지 않아요(풀백·측면·윙어)
+  const taken=new Set((dCur.a.recentLineup||[]).filter(p=>p.spId!==x.spId).map(p=>p.spId%1e6));   // 선발에 이미 있는 선수는 다른 시즌 카드도 함께 못 써요
   const mine=items.find(c=>c.id===x.spId), I=ix(x.spId)||[];
   const posOvr=((L&&L.pos)||(D&&D.pos)||[]).filter(p=>RT_GROUP[p[0]]===g).map(p=>+p[1]||0);
   const myOvr=posOvr.length?Math.max(...posOvr):mine?mine.ovr:(L&&L.ovr)||(D&&D.ovr)||I[0]||0;
@@ -710,22 +713,24 @@ async function recoFor(x,opt={}){
   const keep=S?S.active.filter(t=>myTc.includes(t.name)):[];
   const need=keep.slice().sort((a,b)=>(+b.club)-(+a.club)||b.n-a.n)[0]||null, bonusTc=need?null:(S&&S.active.find(t=>t.club)||S&&S.main);
   const pick=(lo,hi,reqTc)=>{const out=[];
-    items.forEach(c=>{if(c.id===x.spId)return;const choices=[];for(let grade=minG;grade<=13;grade++){const p=pdec(c.pc[grade-1]);if(p)choices.push({grade,p})}if(!choices.length)return;
-      let choice;if(budget)choice=choices.filter(z=>z.p<=budget).sort((a,b)=>b.grade-a.grade||a.p-b.p)[0];
-      else if(myPrice)choice=choices.filter(z=>z.p>=myPrice*lo&&z.p<=myPrice*hi).sort((a,b)=>(b.grade-a.grade)||a.p-b.p)[0];
-      else choice=choices[0];if(!choice)return;const {grade,p}=choice;let ratio=0;
+    items.forEach(c=>{if(c.id===x.spId||taken.has(c.id%1e6)||(c.side&&side&&c.side!==side))return;const choices=[];for(let grade=minG;grade<=13;grade++){const p=pdec(c.pc[grade-1]);if(p)choices.push({grade,p,quiet:c.q>>(grade-1)&1})}if(!choices.length)return;
+      let choice;if(budget)choice=choices.filter(z=>z.p<=budget).sort((a,b)=>a.quiet-b.quiet||b.grade-a.grade||a.p-b.p)[0];
+      else if(myPrice)choice=choices.filter(z=>z.p>=myPrice*lo&&z.p<=myPrice*hi).sort((a,b)=>a.quiet-b.quiet||b.grade-a.grade||a.p-b.p)[0];
+      else choice=choices.find(z=>!z.quiet)||choices[0];if(!choice)return;const {grade,p,quiet}=choice;let ratio=0;
       if(reqTc&&!c.tc.includes(reqTc.name))return;
       if(budget){if(p>budget)return;ratio=myPrice?p/myPrice:0}   // 예산 모드: 입력한 금액 이하 전부
       else if(myPrice){ratio=p/myPrice;if(ratio<lo||ratio>hi)return}else if(Math.abs(c.ovr-myOvr)>3)return;
       if(myOvr&&c.ovr<myOvr-1)return;
       const sc=recoScore(g,me,c,budget?0:ratio);
       sc.s+=((GRADE_BONUS[grade]||0)-(GRADE_BONUS[myG]||0))*.35;sc.why.push(`${grade}강 추천`);
+      const gain=myOvr?c.ovr-myOvr+(GRADE_BONUS[grade]||0)-(GRADE_BONUS[myG]||0):null;   // 강화까지 넣은 실제 OVR 차이
+      sc.why=sc.why.filter(t=>!t.startsWith('OVR '));if(gain>0)sc.why.unshift(`강화 포함 OVR +${gain}`);
       const shared=keep.filter(t=>c.tc.includes(t.name)).map(t=>t.name);
       if(bonusTc&&c.tc.includes(bonusTc.name)){sc.s+=3;shared.push(bonusTc.name)}
       sc.s+=shared.length*0.6;
       if(myPay&&c.pay){const dp=c.pay-myPay;sc.s-=Math.max(0,dp)*0.6;if(dp<=-2)sc.why.push(`급여 ${dp}`)}
-      if(sc.s>=0.5)out.push({...c,grade,price:p,ratio,shared:[...new Set(shared)],...sc})});
-    out.sort((a,b)=>b.s-a.s);const list=[],per={};
+      if(sc.s>=0.5)out.push({...c,grade,quiet,gain,price:p,ratio,shared:[...new Set(shared)],...sc})});
+    out.sort((a,b)=>(a.gain<0)-(b.gain<0)||a.quiet-b.quiet||b.s-a.s);const list=[],per={};   // 지금보다 OVR이 낮아지는 카드, 거래 드묾은 뒤로
     for(const c of out){const pid=c.id%1e6;if((per[pid]=(per[pid]||0)+1)>2)continue;list.push(c);if(list.length>=5)break}
     return list};
   let list=pick(RC_LO,RC_HI,need),wide=false;
@@ -748,7 +753,7 @@ function recoHTML(x,R){
   const pc=r=>{const v=Math.round((r-1)*100);return v>0?`+${v}%`:v<0?`${v}%`:'±0%'};
   const rows=R.list.map(c=>{const d=R.me.ovr?c.ovr-R.me.ovr:null,dp=R.me.pay&&c.pay?c.pay-R.me.pay:null;
     const nt=c.tr.map(i=>R.T[i]).filter(t=>t&&(t[2]||NEW_TRAITS.has(t[0]))).map(t=>t[1]!=null?`<img class="rc-tr" src="${traitIcon(t[1])}" alt="${esc(t[0])}" title="${esc(t[0])}" ${hideBad}>`:`<span class="rc-trn">${esc(t[0])}</span>`).join('');
-    return `<li><button type="button" class="rc-item" data-rc-sp="${c.id}" data-g="${c.grade}"><span class="rc-nm">${sch(Math.floor(c.id/1e6))}<b>${esc(c.name)}</b>${gch(c.grade)}${nt}</span>
+    return `<li><button type="button" class="rc-item" data-rc-sp="${c.id}" data-g="${c.grade}"><span class="rc-nm">${sch(Math.floor(c.id/1e6))}<b>${esc(c.name)}</b>${gch(c.grade)}${c.quiet?QUIET_TAG:''}${nt}</span>
 <span class="rc-meta"><span>OVR <b>${c.ovr}</b>${d!=null?` <em class="${d>0?'up':d<0?'dn':''}">${d>0?'+'+d:d===0?'±0':d}</em>`:''}</span><span>${c.grade}강 <b>${fmtBP(c.price)}</b>${c.ratio?` <em class="${c.ratio<1?'up':c.ratio>1.05?'dn':''}">${pc(c.ratio)}</em>`:''}</span><span>급여 <b>${c.pay||'-'}</b>${dp!=null?` <em class="${dp<0?'up':dp>0?'dn':''}">${dp>0?'+'+dp:dp===0?'±0':dp}</em>`:''}</span><span>${c.h?`${c.h}cm · ${c.w}kg`:'키·몸무게 정보 없음'}</span></span>
 ${c.shared.length?`<span class="rc-tcs">${c.shared.map(t=>`<i>${esc(t)}</i>`).join('')}</span>`:''}${c.why.length?`<span class="rc-why">${c.why.slice(0,3).map(w=>`<i>${esc(w)}</i>`).join('')}</span>`:''}</button></li>`}).join('');
   return recoHead(x)+tcLine+base+(R.wide?'<p class="rc-empty">팀컬러를 유지하는 같은 가격대 후보가 없어서 가격 범위를 넓혀(0.4~2.5배) 찾았어요.</p>':'')+`<ul class="rc-list">${rows}</ul>`+note;
@@ -885,7 +890,7 @@ function dKeeperScore(x,a){
  if(Number.isFinite(ga)&&!against)tip.push('팀 실점 '+ga.toFixed(2)+'/경기 · 비교 표본 부족, 점수 제외');
  if(Number.isFinite(cs)&&!clean)tip.push('팀 무실점 '+(cs*100).toFixed(1)+'% · 비교 표본 부족, 점수 제외');
  tip.push('팀 실점·무실점은 수비 전체 영향 · 최대 20% 반영','개인 선방률은 API 미제공 · 추정하지 않음','반복 평점 부진 '+repeat+'/'+ratings.length+'경기 · 교체 판단 '+(confirmed?'근거 충족':'보류'));
- return {value,grade:dGrade(value),basis:'GK 전용 종합 평가',details,coverage:tw,weight:100,weak,keeper:true,confirmed,tip};
+ return {value,grade:dGrade(value),basis:'GK 전용 종합 평가',why:{mine:own.avg,ref:ref.avg,items:[]},details,coverage:tw,weight:100,weak,keeper:true,confirmed,tip};
 }
 function dRoleScore(x,a){
  const g=RT_GROUP[x.pos],w=D_ROLE_WEIGHTS[g];if(!(x.roleApps>=5))return null;if(g==='GK')return dKeeperScore(x,a);if(!w)return null;
@@ -917,7 +922,7 @@ function dRoleScore(x,a){
  if(Number.isFinite(mineRating)&&Number.isFinite(refRating)&&refRating>0)tip.push('평점 '+mineRating.toFixed(2)+' / '+refRating.toFixed(2));
  if(parts.some(p=>p[2]==='출전 승률 참고'))tip.push('출전 '+(x.w/x.apps*100).toFixed(1)+'% / 미출전 '+((a.W-x.w)/(a.n-x.apps)*100).toFixed(1)+'%');
  if(weight<100)tip.push('비교 불가 항목 제외 · 비중 재배분');
- return {value,grade:dGrade(value),basis:role.basis,details:[...role.details,...parts.map(p=>p[2]+' '+Math.round(p[0])+'점')],coverage:role.coverage,weight,tip,weak:[...new Set([...role.weak,...(rank?.weak||[])])]};
+ return {value,grade:dGrade(value),basis:role.basis,why:{mine:mineRating,ref:refRating,items:role.evidence},details:[...role.details,...parts.map(p=>p[2]+' '+Math.round(p[0])+'점')],coverage:role.coverage,weight,tip,weak:[...new Set([...role.weak,...(rank?.weak||[])])]};
 }
 function dReinforce(x){return x.action==='교체 검토'||x.action==='우선 보강'}
 function dPlayerAction(x,role,old){
@@ -936,12 +941,14 @@ function dTeamDiagnosis(a){
 }
 function dRatePlayers(a){
  const by={};a.players.forEach(x=>(by[RT_GROUP[x.pos]||x.pos]??=[]).push(x));
- Object.values(by).forEach(list=>{list.forEach(x=>{const old=dAssessPlayer(x,list),role=!a.sample?dRoleScore(x,a):null;Object.assign(x,old);x.eval=role?.value??null;x.evalGrade=role?.grade??null;x.evalBasis=role?.basis??null;x.keeperRef=!!role?.keeper;x.scoreTip=role?.tip||null;x.action=dPlayerAction(x,role,old);x.low=dReinforce(x);x.reason=role?role.basis+' · '+x.roleApps+'경기 · '+(role.keeper?'팀 지표 최대 20% · ':'역할 지표 '+role.coverage+'/80 · 종합 가중치 '+role.weight+'% · ')+role.details.join(' / ')+(role.keeper?'':' · '+old.reason):'포지션별 비교 표본 부족';x.posRank=null;x.reco=null});list.filter(x=>x.eval!=null).sort((x,y)=>y.eval-x.eval).forEach((x,i,arr)=>{x.posRank=`${i+1}/${arr.length}`})})
+ Object.values(by).forEach(list=>{list.forEach(x=>{const old=dAssessPlayer(x,list),role=!a.sample?dRoleScore(x,a):null;Object.assign(x,old);x.eval=role?.value??null;x.evalGrade=role?.grade??null;x.evalBasis=role?.basis??null;x.why=role?.why??null;x.keeperRef=!!role?.keeper;x.scoreTip=role?.tip||null;x.action=dPlayerAction(x,role,old);x.low=dReinforce(x);x.reason=role?role.basis+' · '+x.roleApps+'경기 · '+(role.keeper?'팀 지표 최대 20% · ':'역할 지표 '+role.coverage+'/80 · 종합 가중치 '+role.weight+'% · ')+role.details.join(' / ')+(role.keeper?'':' · '+old.reason):'포지션별 비교 표본 부족';x.posRank=null;x.reco=null});list.filter(x=>x.eval!=null).sort((x,y)=>y.eval-x.eval).forEach((x,i,arr)=>{x.posRank=`${i+1}/${arr.length}`})})
 }
 function dPriority(a){return a.players.filter(dReinforce).sort((x,y)=>(y.action==='우선 보강')-(x.action==='우선 보강')||(x.eval??100)-(y.eval??100)||y.risk-x.risk||y.apps-x.apps)}
 function dReviewPriority(a){
- return dRecentRows(a.players,a.recentLineup,true).filter(x=>x.roleApps>=10&&x.eval!=null&&(dReinforce(x)||x.eval<70||(a.dm&&a.W/a.n<.4&&x.eval<75&&x.posRank?.split('/').every(v=>Number.isFinite(+v))&&+x.posRank.split('/')[1]>=3&&+x.posRank.split('/')[0]===+x.posRank.split('/')[1]))).sort((x,y)=>Number(dReinforce(y))-Number(dReinforce(x))||x.eval-y.eval||y.apps-x.apps).slice(0,4);
+ return dRecentRows(a.players,a.recentLineup,true).filter(x=>x.roleApps>=10&&x.eval!=null&&(dReinforce(x)||x.eval<70||(a.dm&&a.W/a.n<.4&&x.eval<75&&x.posRank?.split('/').every(v=>Number.isFinite(+v))&&+x.posRank.split('/')[1]>=3&&+x.posRank.split('/')[0]===+x.posRank.split('/')[1]))).sort((x,y)=>Number(dReinforce(y))-Number(dReinforce(x))||x.eval-y.eval||y.risk-x.risk||y.apps-x.apps).slice(0,4);
 }
+/* 교체 여부를 말할 만큼 뛴 선수(같은 포지션 10경기 이상)가 최근 선발의 절반은 되어야 '바꿀 자리 없음'이라고 해요. */
+function dEnoughGames(a,rated=true){const rows=dRecentRows(a.players,a.recentLineup,true);return rows.length>0&&rows.filter(x=>x.roleApps>=10&&(!rated||x.eval!=null)).length*2>=rows.length}
 function dReviewStrip(a){
  const rows=dReviewPriority(a);if(!a.enriched||!rows.length)return '';
  return '<div class="d-review-strip"><div class="d-review-head"><b>보강 우선 점검</b><small>교체 확정 아님</small></div><div class="d-review-items">'+rows.map((x,i)=>'<div title="'+esc(x.reason||'')+'"><small>'+(i+1)+'</small><span>'+esc(x.name)+'</span><b>'+x.eval+'점</b></div>').join('')+'</div></div>';
@@ -954,8 +961,8 @@ async function dEnrich(a,seq){
   if(seq!==diagSeq)return;
   dRatePlayers(a);
   const rec=a.recentLineup||[],map=Object.fromEntries(a.players.map(x=>[x.spId,x]));a.recentPlayers=await Promise.all(rec.map(async p=>{const x=map[p.spId];if(!x)return null;if(+p.spGrade===+x.grade)return {...x,pos:p.pos};const grade=+p.spGrade,L=(await cardData(p.spId).catch(()=>null))?.l,price=dExactPrice(L,grade);return {...x,pos:p.pos,grade,price,priceAt:L?.at||null,market:await dMarket(p.spId,grade)}}));if(seq!==diagSeq)return;a.recentPlayers=a.recentPlayers.filter(Boolean);a.valueKnown=a.recentPlayers.filter(x=>x.price>0).length;a.valueMissing=a.recentPlayers.length-a.valueKnown;a.squadValue=a.recentPlayers.reduce((n,x)=>n+(x.price||0),0)||null;
-  const targets=dPriority(a).slice(0,4);
-  await Promise.all(targets.map(async x=>{const R=await recoFor(x,{}).catch(()=>null);if(seq!==diagSeq||!R||!R.list||!R.list[0])return;const c=R.list[0];x.reco={id:c.id,name:c.name,price:c.price,grade:c.grade,need:x.price>0?Math.max(0,c.price-x.price):null}}));
+  const order=dPriority(a),recent=dRecentRows(order,a.recentLineup,true),targets=[...new Set([...recent,...order])].slice(0,4);   // 최근 선발부터
+  await Promise.all(targets.map(async x=>{const R=await recoFor(x,{}).catch(()=>null);if(seq!==diagSeq||!R)return;x.recos=R;const c=R.list?.[0];if(!c)return;x.reco={id:c.id,name:c.name,price:c.price,grade:c.grade,need:x.price>0?Math.max(0,c.price-x.price):null}}));
   if(seq!==diagSeq)return;a.enriched=true;dSaveVisit(dCur.d,a);dRenderReport(dCur.d,a);if(['pstats','growth','ranker'].includes(dTab))dRenderPanel()
 }
 function dPct(value,days,requested,ready){
@@ -984,12 +991,13 @@ function dRenderReport(d,a){
   $('dReportHead').innerHTML=`<div><b>종합 구단 리포트</b><small>최근 ${a.n}경기 · 실제 경기와 수집 시세 기반</small></div><span>${a.enriched?'분석 완료':'선수 시세·팀컬러 분석 중…'}</span>`;
   $('dReport').innerHTML=`<div class="dr-grid dr-insights">
     <div><span>최근 스쿼드 가치</span><b>${a.squadValue?fmtBP(a.squadValue):'계산 중'}</b><small>${a.valueMissing?`${a.valueMissing}명 시세 제외`:`${a.valueKnown||0}명 확인`}</small></div>
-    <div class="dr-priority"><span>우선 보강</span><b>${!a.enriched?'분석 중':worst?esc(dCardLabel(worst)):dRecentRows(a.players,a.recentLineup,true).some(x=>x.action&&x.action!=='평가 보류')?'후보 없음':'판단 보류'}</b><small>${worst?'복수 부진 근거':a.enriched?'최근 출전 기준':'비교 중'}</small></div><div class="dr-style"><span>나의 플레이스타일</span><button type="button" class="dr-style-open" aria-label="플레이스타일 분석 근거 보기"><b>${esc(style.name)}</b><span aria-hidden="true">?</span></button><small>${esc(style.short)}</small></div></div>${dTeamDiagnosis(a)?`<div class="note" style="margin:6px 0;font-size:12px"><b>팀 진단</b> · ${dTeamDiagnosis(a)} (승률 ${Math.round(a.W/a.n*100)}%)</div>`:''}${dReviewStrip(a)}<div class="dr-actions" aria-label="구단 리포트 작업"></div>`
+    <div class="dr-priority"><span>우선 보강</span><b>${!a.enriched?'분석 중':worst?esc(dCardLabel(worst)):dEnoughGames(a)?'후보 없음':'판단 보류'}</b><small>${worst?'복수 부진 근거':a.enriched?'최근 출전 기준':'비교 중'}</small></div><div class="dr-style"><span>나의 플레이스타일</span><button type="button" class="dr-style-open" aria-label="플레이스타일 분석 근거 보기"><b>${esc(style.name)}</b><span aria-hidden="true">?</span></button><small>${esc(style.short)}</small></div></div>${dTeamDiagnosis(a)?`<div class="note" style="margin:6px 0;font-size:12px"><b>팀 진단</b> · ${dTeamDiagnosis(a)} (승률 ${Math.round(a.W/a.n*100)}%)</div>`:''}${dReviewStrip(a)}<div class="dr-actions" aria-label="구단 리포트 작업"></div>`
   const styleButton=$('dReport').querySelector('.dr-style-open');styleButton.addEventListener('click',()=>{const box=$('dStyleDialog');$('dStyleName').textContent=style.name;const details=$('dStyleDetail');details.style.whiteSpace='pre-line';details.textContent=[style.detail,'','경기력 평가 (같은 경기 상대 기준)',...a.diagnosis.profile.axes.map(([label,value])=>label+' '+(value===null?'평가 보류':value+'점'))].join('\n');$('dStyleMode').textContent=a.dm?'감독모드 팀의 경기 성향':'공식경기 플레이 성향';if(!box.open)box.showModal()});
   const actions=$('dReport').querySelector('.dr-actions');
  $('dReportShell').querySelector('.d-report-image')?.remove();
  if(!d.sample&&a.n>0){const b=document.createElement('button');b.type='button';b.className='d-report-image fg-health-cta';b.innerHTML='<span class="fg-health-copy"><strong>내 스쿼드 분석 결과표</strong><small>경기 기록 기반 분석 · 이미지 저장 및 공유</small></span><span class="fg-health-arrow" aria-hidden="true">›</span>';b.addEventListener('click',()=>dOpenImage(d,a));$('dReportHead').after(b)}
  if(dImageData?.d===d)dDrawImage();
+  window.FGDiagSpot?.render(d,a,worst);
   if(a.enriched&&a.recentPlayers?.length&&!d.sample){const b=document.createElement('button');b.type='button';b.className='ghost dr-action';b.title='최근 스쿼드를 AI 스쿼드에서 개선 추천';b.setAttribute('aria-label',b.title);b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 1.2 4.1L15 8l-3.8 1.9L10 14l-1.2-4.1L5 8l3.8-1.9L10 2Zm5 10 .7 2.3L18 15.5l-2.3 1.2L15 19l-.7-2.3-2.3-1.2 2.3-1.2L15 12Z"/></svg><span>AI 개선</span>';b.addEventListener('click',()=>{try{sessionStorage.setItem('fg-squad-recent-v1',JSON.stringify({players:a.recentPlayers.map(p=>({id:+p.spId,grade:+p.grade,pos:p.pos,name:p.name,review:dReinforce(p)}))}));location.assign('/squad/?import=1')}catch(e){location.assign('/squad/')}});actions.appendChild(b)}
 
   if(!d.sample&&a.recentLineup?.length){const b=document.createElement('button');b.type='button';b.className='ghost dr-action';b.title='최근 경기 선발을 내 카드 시세판에 담기';b.setAttribute('aria-label',b.title);b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8L5 17l1.1-5.5L2 7.7 7.6 7Z"/></svg><span>팀 시세 담기</span>';b.addEventListener('click',()=>{b.disabled=true;myCards().then(m=>m.addTeam(a.recentLineup,b)).catch(e=>alert(e.message)).finally(()=>{b.disabled=false})});actions.appendChild(b)}
@@ -1264,9 +1272,9 @@ async function runDiag(nick){
   if(LIVE&&!d.sample)window.FGMetric?.(metricKey,'ok',Date.now()-diagStarted);
   $('dUpdated').textContent=`마지막 조회 ${new Date().toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}`;
   dLoadTeamcolors(d,a,seq);
-  Promise.allSettled([dLoadRanker(a,dMode,seq),dLoadRating(a,dMode,seq)]).then(()=>{if(seq===diagSeq)dEnrich(a,seq)});
+  Promise.allSettled([dLoadRanker(a,dMode,seq),dLoadRating(a,dMode,seq)]).then(()=>{if(seq===diagSeq)return dEnrich(a,seq)}).catch(()=>{if(seq===diagSeq&&!a.enriched)window.FGDiagSpot?.clear()});
 }
-function dClear(){['dCards','dPanel','dMatches','dSum','dReport','dReportHead'].forEach(id=>$(id).innerHTML='');$('dTip').hidden=true;$('dReportShell').hidden=true;$('dTc').hidden=true;$('dAllN').textContent=''}
+function dClear(){['dCards','dPanel','dMatches','dSum','dReport','dReportHead'].forEach(id=>$(id).innerHTML='');$('dTip').hidden=true;window.FGDiagSpot?.clear();$('dReportShell').hidden=true;$('dTc').hidden=true;$('dAllN').textContent=''}
 $('dForm').addEventListener('submit',e=>{
   e.preventDefault();
   $('dQuick').open=false;
@@ -1355,16 +1363,22 @@ function updateMeta(){
   const ws=when?`${when.getMonth()+1}/${when.getDate()} ${String(when.getHours()).padStart(2,'0')}:${String(when.getMinutes()).padStart(2,'0')}`:'';
   $('cMeta').textContent=(LIVE?`전체 ${CARDS.length.toLocaleString()}장`:`미리보기 ${CARDS.length}장`)+(n?` · 능력치·시세 ${n.toLocaleString()}장${ws?' ('+ws+' 갱신)':''}`:'');
 }
-function searchCards(){
-  const q=$('cq').value.trim(), sid=+$('cSeason').value||0, sort=$('cSort').value;
-  const toks=q.split(/\s+/).filter(Boolean).map(norm), whole=norm(q), first=toks[0]||'';
-  let r=CARDS.filter(c=>{
+/* 이름·시즌 조건 검사(조건 찾기 finder.js도 같이 써요). 조건이 없으면 null */
+function cardMatcher(){
+  const q=$('cq').value.trim(), sid=+$('cSeason').value||0;
+  const toks=q.split(/\s+/).filter(Boolean).map(norm), whole=norm(q), sns={};
+  if(!sid&&!toks.length)return null;
+  return c=>{
     if(sid&&c.sid!==sid)return false;
     if(!toks.length)return true;
-    const sn=norm(sname(c.sid));
+    const sn=sns[c.sid]??=norm(sname(c.sid));
     if(sn===whole)return true;
     return toks.every(t=>c.key.includes(t)||sn.includes(t));
-  });
+  };
+}
+function searchCards(){
+  const sort=$('cSort').value, first=norm($('cq').value.trim().split(/\s+/)[0]||''), hit=cardMatcher();
+  let r=hit?CARDS.filter(hit):CARDS.slice();
   if($('cTrade').checked)r=r.filter(c=>{const x=ix(c.id);return x&&x[3]>0});
   const ov=c=>(ix(c.id)||[])[0]||0, pr=c=>(ix(c.id)||[])[3]||0;
   const st=c=>first&&c.key.startsWith(first)?1:0;
@@ -1381,7 +1395,7 @@ function cardHTML(c){
   return staticCardIds.has(c.id)?`<a class="ccard" data-sp="${c.id}" href="/cards/${c.id}/">${body}</a>`:`<button type="button" class="ccard" data-sp="${c.id}">${body}</button>`;
 }
 function renderCards(){
-  if(!cardsReady)return;
+  if(!cardsReady||window.FGFinder?.draw(cLimit))return;
   const r=searchCards();
   $('cCount').textContent=r.length?`${r.length.toLocaleString()}장 찾았어요`:'검색 결과가 없어요. 이름 일부만 넣어 보세요(예: 손흥민 → 흥민).';
   $('cRes').innerHTML=r.slice(0,cLimit).map(cardHTML).join('');
@@ -1390,7 +1404,7 @@ function renderCards(){
 let cT;$('cq').addEventListener('input',()=>{clearTimeout(cT);cT=setTimeout(()=>{cLimit=60;renderCards();if(cardsReady&&$('cq').value.trim()){window.FGUsage?.('card_search');window.FGMetric?.('card_search',searchCards().length?'ok':'empty',0)}},500)});
 ['cSeason','cSort','cTrade'].forEach(id=>$(id).addEventListener('change',()=>{cLimit=60;renderCards()}));
 $('cMore').addEventListener('click',()=>{cLimit+=60;renderCards()});
-$('cRes').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b&&!(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){e.preventDefault();openCard(+b.dataset.sp)}});
+$('cRes').addEventListener('click',e=>{const b=e.target.closest('[data-sp]');if(b&&!(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)){e.preventDefault();const g=+b.dataset.grade||1;g>1?FGOpenCard(+b.dataset.sp,g):openCard(+b.dataset.sp)}});
 
 /* ---------- 카드 상세 (FC온라인·데이터센터 스타일) ---------- */
 const CDN='https://fco.dn.nexoncdn.co.kr/live/externalAssets/common/';
@@ -1596,6 +1610,7 @@ function renderCard(){
   }else if(pmTabL==='price'){
     pmLoadMove(c.id);
     tabL=L&&L.price?`<div class="pm2-pnow"><span>${g}강 현재가</span><b>${price>0?fmtBP(price):'거래 불가'}</b>${at?`<small>${fmtAt(at)} 기준</small>`:''}</div>
+      <div class="pm2-graph" id="pmGraph" hidden></div>
       <div class="pm2-ptable"><div class="pm2-phead"><span>강화</span><b>현재가</b>${pmMoveHead().map(x=>`<i>${x}</i>`).join('')}</div>${L.price.map((p,i)=>`<button type="button" data-g="${i+1}" class="${i+1===g?'on':''}"><span class="gchip g-${GRADE_CLS(i+1)}">${i+1}</span><b>${p>0?fmtBP(p):'-'}</b>${pmMoveCells(i)}</button>`).join('')}</div>`
       :`<p class="muted pm2-empty">${loading?'불러오는 중이에요…':'시세를 아직 수집하지 않았어요.'}</p>`;
   }else{
@@ -1653,6 +1668,7 @@ function renderCard(){
   <div class="pm2-others"><div class="pm2-oh">같은 선수 다른 시즌 <small>${others.length}장</small></div>${others.length?`<div class="pm2-orow">${others.map(o=>{const x=ix(o.id);return `<button type="button" data-sp="${o.id}">${bigBadge(o.sid)}${x&&x[0]?`<b class="${fcCls(x[0])}">${x[0]}</b>`:''}</button>`}).join('')}</div>`:'<p class="muted">다른 시즌 카드가 없어요.</p>'}</div>
  </div>`;
   myCards().then(m=>m.paint($('pmBody'))).catch(()=>{});
+  if($('pmGraph'))priceGraph($('pmGraph'),c.id,g,L&&L.at);
 }
 function closeCard(){$('pmodal').hidden=true;document.body.style.overflow='';pmCard=null}
 $('pmClose').addEventListener('click',closeCard);
@@ -1688,6 +1704,9 @@ if(LIVE){
   if(k){const m=k.split('|')[1];if(m!==dMode){dMode=m;$('dMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m))}$('dNick').value=FG_SNAP[k].basic.nickname;runDiag($('dNick').value)}
 }
 document.addEventListener('fg:view',e=>{if(['cards','sim','trade'].includes(e.detail))ensureCards()});
+/* 카드 검색의 조건 찾기(finder.js)는 그 화면이 열릴 때만 받아요. */
+{const src=(document.currentScript?.src||'/assets/js/app.js').replace('/app.js','/finder.js');let asked=false;
+document.addEventListener('fg:view',e=>{if(e.detail!=='cards'||!LIVE||asked)return;asked=true;const s=document.createElement('script');s.src=src;s.onerror=()=>{asked=false;s.remove()};document.head.append(s)})}
 // 카드 줄에 마우스를 올리면 미리 받아 두어 상세 창이 바로 채워지게 해요.
 document.addEventListener('pointerover',e=>{if(!cardsP&&e.pointerType==='mouse'&&e.target.closest?.('[data-card],[data-rc-sp]'))ensureCards()},{passive:true});
 {const h=location.hash.replace('#',''),bv=document.body.dataset.view;
@@ -1837,6 +1856,14 @@ document.querySelectorAll("[data-fg-index]").forEach(initFGIndex);
 /* 내 카드(★)·시세판: 코드는 mycards.js에 있고 카드 창·시세 페이지·진단에서 쓸 때만 받아요. */
 const MY_CARDS_SRC=(document.currentScript?.src||'/assets/js/app.js').replace('/app.js','/mycards.js');let myCardsP=null;
 function myCards(){return window.FGMyCards?Promise.resolve(FGMyCards):myCardsP||(myCardsP=new Promise((ok,no)=>{const s=document.createElement('script');s.src=MY_CARDS_SRC;s.onload=()=>ok(window.FGMyCards);s.onerror=()=>{myCardsP=null;s.remove();no(Error('내 카드 기능을 불러오지 못했어요.'))};document.head.append(s)}))}
+/* 시세 탭의 30일 그래프: 코드(price-graph.js)와 데이터는 탭을 열 때만 받고, 못 받으면 기존 표만 보여요. 끄기: site/config.json SHOW_PRICE_GRAPH */
+let priceGraphP=null;
+function priceGraph(el,id,grade,at){
+  if(!LIVE||!document.documentElement.hasAttribute('data-price-graph'))return;
+  const go=()=>window.FGPriceGraph?.mount(el,{id,grade,at,format:fmtBP});
+  if(window.FGPriceGraph)return go();
+  (priceGraphP||(priceGraphP=new Promise((ok,no)=>{const s=document.createElement('script');s.src=MY_CARDS_SRC.replace('/mycards.js','/price-graph.js');s.onload=ok;s.onerror=()=>{priceGraphP=null;s.remove();no()};document.head.append(s)}))).then(()=>{if(el.isConnected)go()}).catch(()=>{});
+}
 document.addEventListener('fg:member',e=>{const m=e.detail;window.FGMember=!!m&&!m.suspended&&!m.needsPolicy});
 if($('myCards')){const go=()=>myCards().catch(()=>{});if(/"items":\[\{/.test(ls('fifagosu.my-cards.v1')||'')||document.readyState==='complete')go();else window.addEventListener('load',go,{once:true})}
 

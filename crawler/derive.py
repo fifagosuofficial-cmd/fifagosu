@@ -11,6 +11,7 @@
   hist/dates.json                      이력 날짜 목록·날짜별 갱신 카드 수
   hist/{spid%200}.json                 {spid: [[1강…], [5강…], [8강…], [11강…], [13강…]]} 날짜 순서와 같은 위치
   rules/*.json                         crawler/rules/ 손 관리 규칙표 사본
+  market/all_card_history/{0..199}.json 전체 카드 1~13강 최근 45일 시세 (1년 보관본은 price_archive.py)
   market/summary.json                  홈 '오늘의 시장': 강화별 급등·급락·인기 TOP, 시장 지수, 신규 카드
   diag/market.json, market-{0..199}.json 전적 진단: 카드별 현재 시세와 1·7·30일 등락 조회
   diag/opponent-teamcolors.json       전적 진단: 상대 카드 ID별 시즌 소속 클럽·국가 팀컬러
@@ -36,8 +37,10 @@ import requests
 
 try:
     from .market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves
+    from .fg_index import load_recent
 except ImportError:  # python crawler/derive.py 실행 경로
     from market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves
+    from fg_index import load_recent
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("FG_DATA", ROOT / "data"))
@@ -50,6 +53,7 @@ META_URLS = {
 }
 GRADES = [1, 5, 8, 11, 13]          # 실사용 강화 단계 (마스터플랜 1-1 #5)
 KEEP_DAYS = 90
+MARKET_KEEP_DAYS = 45                # 사이트가 비교하는 최대 30일 + 여유. 그 이전은 price-history 브랜치에 보관(price_archive.py)
 DROP_GUARD = 0.8                     # Skip a suspicious partial legacy snapshot.
 NEW_CARD_CAP = 3000                  # 하루 신규 카드가 이보다 많으면 이상으로 보고 기준선을 덮지 않음
 
@@ -289,14 +293,14 @@ def step_market_history(data, date):
                     points[:] = [point for point in points if point[0] != date]
                 points.append(replacement)
                 points.sort(key=lambda point: point[0])
-                cutoff = (dt.date.fromisoformat(date) - dt.timedelta(days=KEEP_DAYS - 1)).isoformat()
+                cutoff = (dt.date.fromisoformat(date) - dt.timedelta(days=MARKET_KEEP_DAYS - 1)).isoformat()
                 grades[str(grade)] = [point for point in points if point[0] >= cutoff]
         save(path, shard)
     counts[idx] = len(today)
     meta["basis"] = "full-list-snapshots"
     meta["grades"] = MARKET_GRADES
-    meta["dates"] = dates[-KEEP_DAYS:]
-    meta["counts"] = counts[-KEEP_DAYS:]
+    meta["dates"] = dates[-MARKET_KEEP_DAYS:]
+    meta["counts"] = counts[-MARKET_KEEP_DAYS:]
     save(meta_path, meta)
     return {"market_history_days": len(meta["dates"]), "market_history_cards": len(today)}
 
@@ -407,10 +411,8 @@ def step_ranker_market(data, date):
     """전체 카드 가격 이력으로 급등·급락, 인기 카드, 시장 지수를 함께 만든다."""
     data = Path(data)
     listed = {}
-    history = {}
     for n in range(SHARDS):
         listed.update(load(data / "list" / f"{n}.json", {}))
-        history.update(load(data / "market" / "all_card_history" / f"{n}.json", {}))
 
     # 메인 "인기 카드"는 챔피언스/상위 랭커 표본이 아니라, 수집한 전체
     # 선수카드 목록의 사용 경기 수를 기준으로 보여 준다.
@@ -432,6 +434,7 @@ def step_ranker_market(data, date):
 
     history_meta = load(data / "market" / "all_card_history_dates.json", {"dates": []})
     history_dates = history_meta.get("dates") or []
+    history = load_recent(data, history_dates)
     latest_history_date = min(dt.date.fromisoformat(date), dt.date.fromisoformat(history_dates[-1])) if history_dates else dt.date.fromisoformat(date)
 
     def compute_moves():

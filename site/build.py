@@ -37,8 +37,11 @@ from event_calendar import category as calendar_category, official_url as offici
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
 from fg_index import build_index, build_popular, load_recent  # noqa: E402
 from guide_facts import build_facts  # noqa: E402
+from card_finder import write_finder_files  # noqa: E402
 from analysis_posts import published  # noqa: E402
+from analysis_weekly import load_weekly  # noqa: E402
 import fixtures as fixtures_mod  # noqa: E402
+import price_graph  # noqa: E402
 
 # 고정 페이지: (출력 파일, 템플릿, 경로, 제목, 설명, sitemap 포함 여부, 추가 값)
 MAIN_T = "index.html"
@@ -934,6 +937,11 @@ def main(argv=None):
     data_dir = (ROOT / a.data) if not Path(a.data).is_absolute() else Path(a.data)
     arcade_price_pool(data_dir, out)
     squad_catalog(data_dir, out)
+    try:
+        write_finder_files(data_dir, out)
+    except Exception as e:  # noqa: BLE001 - 조건 찾기 파일이 없어도 나머지 사이트는 배포
+        shutil.rmtree(out / "assets" / "finder-data", ignore_errors=True)
+        print(f"::warning::카드 찾기 파일을 만들지 못했어요: {type(e).__name__}: {str(e)[:180]}")
     today = dt.datetime.now(KST).strftime("%Y-%m-%d")
     news = load_news(data_dir, today)
     market = refresh_popular_market_cards(data_dir, _load(data_dir / "market" / "summary.json"))
@@ -978,10 +986,14 @@ def main(argv=None):
     show_press = cfg.get("SHOW_PRESS", False)
     # 이용자가 늘 때까지 숨긴 기능. true로 바꾸면 메뉴·화면이 그대로 돌아와요(거래소는 functions/api/trade.js의 OPEN도 같이).
     show_board, show_chat, show_trade = (cfg.get(k, False) for k in ("SHOW_BOARD", "SHOW_CHAT", "SHOW_TRADE"))
+    # 카드 창 "시세" 탭의 30일 그래프. 끄면 데이터 파일도 만들지 않아요.
+    show_price_graph = price_graph.publish(data_dir, out / "data" / "price-graph", cfg.get("SHOW_PRICE_GRAPH", True))
     view_pages = [p for p in VIEW_PAGES if show_trade or p[2] != "trade"]
     # 예약 글은 공개일부터 나가요. 미리보기 배포만 FG_SHOW_SCHEDULED=1로 전부 보여줘요.
     analysis = published(today, os.environ.get("FG_SHOW_SCHEDULED") == "1")
-    common = dict(show_press=show_press, show_board=show_board, show_chat=show_chat, show_trade=show_trade, analysis_posts=analysis, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
+    # 매주 금요일 자동으로 나가는 시장 글. 수집 작업이 저장해 둔 완성본을 그대로 읽어요.
+    analysis = sorted(analysis + load_weekly(data_dir, today), key=lambda p: p["date"], reverse=True)
+    common = dict(show_press=show_press, show_board=show_board, show_chat=show_chat, show_trade=show_trade, show_price_graph=show_price_graph, analysis_posts=analysis, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   offline_preview=a.offline_preview,
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None, og_image=None)
     sim_initial = _load(Path(a.sim_initial)) if a.sim_initial else None

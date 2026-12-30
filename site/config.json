@@ -6,6 +6,7 @@
   "SHOW_BOARD": false,
   "SHOW_CHAT": false,
   "SHOW_TRADE": false,
+  "SHOW_PRICE_GRAPH": true,
   "ads": {
     "_설명": "애드센스 연결 설정 완료. 실제 수동 광고 단위 ID는 승인 및 수익화 허용, 필요한 동의 설정 확인 후 등록. ID가 없으면 광고 단위를 요청하지 않음.",
     "enabled": true,

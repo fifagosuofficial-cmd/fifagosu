@@ -172,6 +172,12 @@ jobs:
           workingDirectory: dist
           command: pages deploy . --project-name=fifagosu --branch=${{ github.ref_name == 'main' && 'main' || 'renewal' }}
 
+      - name: 검색엔진에 오늘 바뀐 주소 알리기 (IndexNow)
+        if: github.ref_name == 'main' && env.CF_TOKEN != ''
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python tools/indexnow.py dist
+
       - name: 운영 패치노트 확인
         if: github.event_name == 'push' && github.ref_name == 'main' && env.CF_TOKEN != ''
         run: |

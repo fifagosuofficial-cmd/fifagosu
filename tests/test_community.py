@@ -30,7 +30,7 @@ def test_community_pages_and_seo(tmp_path):
         assert "community.js" in html
         assert 'name="robots" content="noindex"' in html
     home = (out / "index.html").read_text("utf-8")
-    assert "선수 거래소" in home and 'href="/board/"' in home
+    assert "선수 거래소" not in home and "/board/" not in home and "실시간 채팅" not in home
     sm = (out / "sitemap.xml").read_text("utf-8")
     for name in ("board", "trade", "mypage", "admin"):
         assert f"https://fifagosu.com/{name}/" not in sm
@@ -60,8 +60,8 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
     out.mkdir()
     (out / "calc.html").write_text("old", encoding="utf-8")
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["트렌드 리포트", "AI 스쿼드", "메타 연구소", "전적 진단", "게시판", "킥킥"]
-    groups = [["소식", ["FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "선수 거래소", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]]]
+    expected = ["트렌드 리포트", "AI 스쿼드", "메타 연구소", "전적 진단", "킥킥"]
+    groups = [["소식", ["FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]]]
     for file in ("index.html", "board/index.html", "news/index.html", "analysis/index.html", "patch/index.html", "sim/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         bubble = doc.select_one("nav.menu > a.nav-diag-feature .fg-diag-bubble")
@@ -87,7 +87,6 @@ def test_ad_slots_are_ready_but_do_not_load_network_without_ids(tmp_path):
         "diag.html": "diag-1",
         "cards.html": "cards-1",
         "sim/index.html": "sim-1",
-        "trade/index.html": "trade-1",
         "guide/index.html": "guide-1",
         "news/index.html": "news-1",
         "patch/index.html": "patch-1",
@@ -140,7 +139,7 @@ def test_three_ad_positions_public_only(tmp_path):
     from bs4 import BeautifulSoup
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    for file in ("index.html","diag.html","cards.html","market/index.html","sim/index.html","trade/index.html","guide/index.html","news/index.html","analysis/index.html","patch/index.html","squad/index.html","board/index.html"):
+    for file in ("index.html","diag.html","cards.html","market/index.html","sim/index.html","guide/index.html","news/index.html","analysis/index.html","patch/index.html","squad/index.html","board/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"),"html.parser")
         assert doc.select_one('[data-ad-layout="public"]')
         for side in ("side-left","side-right"):
@@ -155,11 +154,11 @@ def test_page_specific_middle_ad_positions(tmp_path):
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
     soup = lambda file: BeautifulSoup((out / file).read_text("utf-8"),"html.parser")
-    for file, slot, after in (("diag.html","diag-1","dSecs"),("cards.html","cards-1","cRes"),("trade/index.html","trade-1","trList")):
+    for file, slot, after in (("diag.html","diag-1","dSecs"),("cards.html","cards-1","cRes")):
         doc = soup(file)
         assert doc.select_one(f'[data-ad-slot="{slot}"]').find_next_sibling()["id"] == after
     # Each page ships only its own view, so other screens are not repeated as hidden text.
-    for file, view in (("index.html","v-home"),("market/index.html","v-market"),("sim/index.html","v-sim"),("trade/index.html","v-trade"),("guide/official.html","v-guide")):
+    for file, view in (("index.html","v-home"),("market/index.html","v-market"),("sim/index.html","v-sim"),("guide/official.html","v-guide")):
         assert {x["id"] for x in soup(file).select("main")} == {view,"v-diag","v-cards"}
     doc = soup("sim/index.html")
     for panel, slot in (("simEff","sim-1"),("simEnh","sim-enh-1"),("simPack","sim-pack-1"),("simCash","sim-cash-1")):
@@ -316,12 +315,12 @@ def test_primary_menu_links_survive_spa_path_changes(tmp_path):
     from urllib.parse import urljoin
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["/analysis/", "/news/", "/patch/", "/events/", "/market/", "/trade/", "/cards", "/sim/", "/sim/enhance/", "/sim/pack/", "/sim/cash/", "/squad/", "/meta-lab/", "/diag", "/board/", "/fun/"]
-    for file in ("index.html", "diag.html", "sim/index.html", "trade/index.html", "guide/index.html", "board/index.html", "news/index.html", "squad/index.html"):
+    expected = ["/analysis/", "/news/", "/patch/", "/events/", "/market/", "/cards", "/sim/", "/sim/enhance/", "/sim/pack/", "/sim/cash/", "/squad/", "/meta-lab/", "/diag", "/fun/"]
+    for file in ("index.html", "diag.html", "sim/index.html", "guide/index.html", "board/index.html", "news/index.html", "squad/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         hrefs = [a["href"] for a in doc.select("nav.menu a")]
         assert hrefs == expected, file
-        for route in ("/", "/diag", "/sim/", "/trade/", "/guide/", "/board/"):
+        for route in ("/", "/diag", "/sim/", "/guide/", "/board/"):
             assert [urljoin("https://fifagosu.com" + route, href) for href in hrefs] == ["https://fifagosu.com" + href for href in expected]
         assert doc.select_one(".fg-account-icon")["href"] == "/mypage/"
 

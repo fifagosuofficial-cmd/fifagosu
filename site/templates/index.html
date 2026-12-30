@@ -17,8 +17,8 @@
     </div></div>
     <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view in ('market','trade','cards') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">시세<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
       <a href="/market/" data-view="market"{% if view=='market' %} aria-current="page"{% endif %}><b>시세 동향</b><small>오늘 오른 카드·내린 카드 한눈에</small></a>
-      <a href="/trade/" data-view="trade"{% if view=='trade' %} aria-current="page"{% endif %}><b>선수 거래소</b><small>강화별 최근 거래가 검색</small></a>
-      <a href="/cards" data-view="cards"{% if view=='cards' %} aria-current="page"{% endif %}><b>카드 검색</b><small>시즌·포지션·능력치로 전체 카드 찾기</small></a>
+{% if show_trade %}      <a href="/trade/" data-view="trade"{% if view=='trade' %} aria-current="page"{% endif %}><b>선수 거래소</b><small>팝니다·삽니다 희망가 게시판</small></a>
+{% endif %}      <a href="/cards" data-view="cards"{% if view=='cards' %} aria-current="page"{% endif %}><b>카드 검색</b><small>이름·시즌으로 전체 카드 찾기</small></a>
     </div></div>
     <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view=='sim' or (active is defined and active=='sim') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">강화·팩<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
       <a href="/sim/"{% if (view=='sim' or (active is defined and active=='sim')) and (sim_tab|default('win') in ('win','top')) %} aria-current="page"{% endif %}><b>강화 효율</b><small>한방 강화·회수율 비교</small></a>
@@ -29,8 +29,8 @@
     <a href="/squad/"{% if view=='squad' %} aria-current="page"{% endif %}>AI 스쿼드</a>
     <a href="/meta-lab/"{% if active is defined and active=='meta-lab' %} aria-current="page"{% endif %}>메타 연구소</a>
     <a class="core nav-diag-feature" href="/diag" data-view="diag"{% if view=='diag' %} aria-current="page"{% endif %}><svg class="fg-diag-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14M6 13l4-5 3 3 4-6"/><path d="M14 5h3v3"/></svg><span>전적 진단</span><span class="fg-diag-bubble" aria-hidden="true">내 약점 찾기!</span></a>
-    <a href="/board/"{% if view=='board' %} aria-current="page"{% endif %}>게시판</a>
-    <a href="/fun/" class="nav-fun" title="축구 미니게임·테스트"><svg class="fg-fun-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6h11a4 4 0 0 1 3.9 3.2l1.2 5.6a3 3 0 0 1-5.1 2.8l-2.1-2.1H8.6l-2.1 2.1a3 3 0 0 1-5.1-2.8l1.2-5.6A4 4 0 0 1 6.5 6Z"/><path d="M7 9v5M4.5 11.5h5M16 10h.01M19 13h.01"/></svg><span class="fg-fun-copy"><span>킥킥</span><small aria-hidden="true"></small></span></a>
+{% if show_board %}    <a href="/board/"{% if view=='board' %} aria-current="page"{% endif %}>게시판</a>
+{% endif %}    <a href="/fun/" class="nav-fun" title="축구 미니게임·테스트"><svg class="fg-fun-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6h11a4 4 0 0 1 3.9 3.2l1.2 5.6a3 3 0 0 1-5.1 2.8l-2.1-2.1H8.6l-2.1 2.1a3 3 0 0 1-5.1-2.8l1.2-5.6A4 4 0 0 1 6.5 6Z"/><path d="M7 9v5M4.5 11.5h5M16 10h.01M19 13h.01"/></svg><span class="fg-fun-copy"><span>킥킥</span><small aria-hidden="true"></small></span></a>
   </nav>
 {% endblock %}
 {% block content %}
@@ -118,8 +118,9 @@
     <div class="mk-chips" data-new-cards>{% for x in market.newCards[:16] %}<button type="button" data-card="{{ x.id }}" aria-haspopup="dialog" title="{{ x.n|e }} 선수 정보"><span class="home-new-face"><img src="https://fco.dn.nexoncdn.co.kr/live/externalAssets/common/playersAction/p{{ x.id }}.png" alt="" loading="lazy" onerror="this.remove()"></span>{{ M.season(x.s) }}<b>{{ x.n|e }}</b>{% if x.pp %}<em class="hn-line"><i>{{ x.pp }}</i> {{ x.po or x.o }}{% if x.fl is not none %}<span class="hn-feet" role="img" aria-label="왼발 {{ x.fl }}, 오른발 {{ x.fr }}"><svg class="hn-foot{% if x.fl == 5 %} max{% endif %}" viewBox="0 0 17.4 28.4" width="14" height="23" aria-hidden="true"><g><path d="M8 1C12.6 1 15.6 3.6 15.8 8.2 16 11.6 15 13.8 13.7 15.7 12.7 17.2 12.5 18.8 13.1 20.6 13.8 22.8 13.5 25.7 10.7 26.9 8.3 27.9 5.3 27.1 4.1 24.7 2.7 21.9 1.9 18.1 1.7 14.5 1.5 10.1 1.5 6.1 3.5 3.5 4.7 1.9 6.2 1 8 1Z"/></g><text x="8.4" y="19.2" text-anchor="middle">{{ x.fl }}</text></svg><svg class="hn-foot{% if x.fr == 5 %} max{% endif %}" viewBox="0 0 17.4 28.4" width="14" height="23" aria-hidden="true"><g transform="translate(17.4 0) scale(-1 1)"><path d="M8 1C12.6 1 15.6 3.6 15.8 8.2 16 11.6 15 13.8 13.7 15.7 12.7 17.2 12.5 18.8 13.1 20.6 13.8 22.8 13.5 25.7 10.7 26.9 8.3 27.9 5.3 27.1 4.1 24.7 2.7 21.9 1.9 18.1 1.7 14.5 1.5 10.1 1.5 6.1 3.5 3.5 4.7 1.9 6.2 1 8 1Z"/></g><text x="9" y="19.2" text-anchor="middle">{{ x.fr }}</text></svg></span>{% endif %}</em>{% elif x.o %}<em>{{ x.o }}</em>{% endif %}</button>{% endfor %}</div>
   </section>
   {% endif %}
-  <section class="portal-list home-community"><h2><span class="section-icon" aria-hidden="true">○</span> 커뮤니티 인기글<a href="/board/?category=popular">더보기 →</a></h2><ul data-portal-posts="popular" aria-live="polite"><li class="portal-empty">인기글을 불러오는 중입니다.</li></ul><div class="home-community-latest"><h3>최신 게시글</h3><ul data-portal-posts="all" aria-live="polite"><li class="portal-empty">최신글을 불러오는 중입니다.</li></ul></div></section>
-  {% if news and news.events %}<div class="portal-events home-events">{{ N.events_box(news.events[:8], news.events|length) }}</div>{% endif %}
+{% if show_board %}  <section class="portal-list home-community"><h2><span class="section-icon" aria-hidden="true">○</span> 커뮤니티 인기글<a href="/board/?category=popular">더보기 →</a></h2><ul data-portal-posts="popular" aria-live="polite"><li class="portal-empty">인기글을 불러오는 중입니다.</li></ul><div class="home-community-latest"><h3>최신 게시글</h3><ul data-portal-posts="all" aria-live="polite"><li class="portal-empty">최신글을 불러오는 중입니다.</li></ul></div></section>
+{% else %}  <section class="portal-list home-community home-guides"><h2><span class="section-icon" aria-hidden="true">○</span> FC온라인 가이드<a href="/guide/">더보기 →</a></h2><ul>{% for slug, label in [('official','공식경기 등급과 승급 점수'),('manager','감독모드 전술과 선수 고르기'),('grade','강화 단계별 OVR과 성공 확률'),('tc','팀컬러 조건과 보너스'),('season','시즌과 선수 카드 보는 법'),('market','급여와 이적시장 수수료')] %}<li><a href="/guide/{{ slug }}">{{ label }}</a></li>{% endfor %}</ul><div class="home-community-latest"><h3>계산기·시뮬레이터</h3><ul>{% for path, label in [('/sim/','강화 효율 순위'),('/sim/enhance/','강화 시뮬레이터'),('/sim/pack/','팩 오픈 시뮬레이터'),('/sim/cash/','현질 효율 계산기'),('/squad/','예산 맞춤 AI 스쿼드'),('/meta-lab/','메타 연구소')] %}<li><a href="{{ path }}">{{ label }}</a></li>{% endfor %}</ul></div></section>
+{% endif %}  {% if news and news.events %}<div class="portal-events home-events">{{ N.events_box(news.events[:8], news.events|length) }}</div>{% endif %}
   </div>
 </main>{% endif %}
 
@@ -364,8 +365,8 @@
 
 </main>{% endif %}
 
-<!-- ================= 선수 거래소 ================= -->
-{% if view=='trade' or offline_preview|default(false) %}<main id="v-trade" class="wrap newsp trp"{% if view!='trade' %} hidden{% endif %}>
+{# ================= 선수 거래소 (SHOW_TRADE) ================= #}
+{% if show_trade and (view=='trade' or offline_preview|default(false)) %}<main id="v-trade" class="wrap newsp trp"{% if view!='trade' %} hidden{% endif %}>
   <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">선수 거래소</h1></div><button type="button" class="go tr-write-btn" id="trWriteBtn">글쓰기</button></header>
 
   <!-- 글쓰기 -->
@@ -519,10 +520,10 @@
 <script src="{{ root }}assets/js/news.js?v={{ ver }}" defer></script>
 <script src="{{ root }}assets/js/fixtures.js?v={{ ver }}" defer></script>
 <script src="{{ root }}assets/js/mobile.js?v={{ ver }}" defer></script>
-<script>window.FG_ROUTES={"home":"/","market":"/market/","diag":"/diag","cards":"/cards","guide":"/guide/","sim":"/sim/","trade":"/trade/"};window.FG_TITLES={{ titles }};window.FG_SIM_PAGE={{ sim_tab|default("win")|tojson }};</script>
+<script>window.FG_ROUTES={"home":"/","market":"/market/","diag":"/diag","cards":"/cards","guide":"/guide/","sim":"/sim/"{% if show_trade %},"trade":"/trade/"{% endif %}};window.FG_TITLES={{ titles }};window.FG_SIM_PAGE={{ sim_tab|default("win")|tojson }};</script>
 <script src="{{ root }}assets/js/diag-tools.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/match-diagnosis.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/app.js?v={{ ver }}"></script>
 <script src="{{ root }}assets/js/sim.js?v={{ ver }}"></script>
-<script src="{{ root }}assets/js/trade.js?v={{ ver }}"></script>
-{% endblock %}
+{% if show_trade %}<script src="{{ root }}assets/js/trade.js?v={{ ver }}"></script>
+{% endif %}{% endblock %}

@@ -48,14 +48,14 @@ VIEW_PAGES = [
     ("trade/index.html", "/trade/", "trade", "FC온라인 선수 거래소 — 팝니다·삽니다 희망가 게시판 | 피파고수",
      "FC온라인 선수 카드를 팔고 싶은 가격, 사고 싶은 가격을 올리고 피파고수 시세와 비교해 보세요."),
     ("market/index.html", "/market/", "market", "FC온라인 시세 급등락 TOP 100 | 피파고수",
-     "실제 수집 시세로 계산한 FC온라인 급등·급락 TOP 100을 기간·강화·시즌·등락률·BP 변동액별로 확인하세요."),
+     "실제 수집 시세로 계산한 FC온라인(옛 피파온라인4) 급등·급락 TOP 100을 기간·강화·시즌·등락률·BP 변동액별로 확인하세요."),
     ("index.html", "/", "home", "피파고수 — FC온라인 전적 진단·전체 카드 검색",
-     "FC온라인 공식경기·감독모드 최근 30~100경기로 약점을 진단하고, 모든 시즌 선수 카드를 검색하세요. "
-  "강화별 시세·능력치, AI 스쿼드, 강화·현질 효율, 게시판까지."),
+     "FC온라인(옛 피파온라인4) 공식경기·감독모드 최근 30~100경기로 약점을 진단하고, 모든 시즌 선수 카드를 검색하세요. "
+  "강화별 시세·능력치, AI 스쿼드, 강화·현질 효율까지."),
     ("diag.html", "/diag", "diag", "FC온라인 전적검색·전적 진단 — 선수별 기록과 스쿼드 분석 | 피파고수",
-     "구단주 닉네임으로 최근 공식경기·감독모드 전적을 검색하세요. 승률과 선수별 평점, 득점·실점 패턴, 상대 팀컬러별 성적을 비교해 내 스쿼드의 약점을 찾을 수 있어요."),
+     "FC온라인(옛 피파온라인4) 구단주 닉네임으로 최근 공식경기·감독모드 전적을 검색하세요. 승률과 선수별 평점, 득점·실점 패턴, 상대 팀컬러별 성적을 비교해 내 스쿼드의 약점을 찾을 수 있어요."),
     ("cards.html", "/cards", "cards", "FC온라인 선수 카드 검색 — OVR·능력치·강화별 시세 | 피파고수",
-     "FC온라인 전체 시즌 선수 카드를 검색하고 OVR, 세부 능력치 34개, 1~13강 강화별 시세를 확인하세요."),
+     "FC온라인(옛 피파온라인4) 전체 시즌 선수 카드를 검색하고 OVR, 세부 능력치 34개, 1~13강 강화별 시세를 확인하세요."),
     ("guide/index.html", "/guide/", "guide", "FC온라인 게임 가이드 — 등급·감독모드·강화·팀컬러 | 피파고수",
      "FC온라인 공식경기 등급, 감독모드, 강화, 팀컬러, 시즌, 급여·이적시장 규칙을 정리했어요."),
 ]
@@ -810,9 +810,30 @@ function renderAds(opt={}){
                  f'<script defer src="/assets/js/social.js?v={ver}"></script>\n'
                  f'<link rel="stylesheet" href="/assets/css/gosunyang.css?v={ver}">\n'
                  f'<script defer src="/assets/js/gosunyang.js?v={ver}"></script>\n</head>')
-    replace_once("</body>", (SITE / "templates" / "_social.html").read_text("utf-8") + "\n</body>")
+    social = Environment(loader=FileSystemLoader(SITE / "templates")).get_template("_social.html").render(show_chat=cfg.get("SHOW_CHAT", False))
+    replace_once("</body>", social + "\n</body>")
     html = prerender_fun_hub(html)
     path.write_text(html, encoding="utf-8")
+
+
+# IndexNow(네이버·빙에 새 글을 알리는 방식)의 소유 확인용 공개 값이에요. 비밀번호가 아니에요.
+INDEXNOW_KEY = "b7f0c2d94e6a4b1f8d35c9e07a62f41d"
+
+
+def analysis_feed(posts, site_url):
+    """트렌드 리포트 새 글 목록(RSS 2.0). 네이버 서치어드바이저에 제출할 수 있어요."""
+    from email.utils import format_datetime
+    stamp = lambda d: format_datetime(dt.datetime.fromisoformat(d).replace(tzinfo=KST))
+    items = "".join(
+        f"<item><title>{escape(p['title'])}</title><link>{site_url}/analysis/{p['slug']}</link>"
+        f"<guid isPermaLink=\"true\">{site_url}/analysis/{p['slug']}</guid><category>{escape(p['cat'])}</category>"
+        f"<description>{escape(p['desc'])}</description><pubDate>{stamp(p['date'])}</pubDate></item>" for p in posts)
+    built = f"<lastBuildDate>{stamp(max(p['date'] for p in posts))}</lastBuildDate>" if posts else ""
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
+            f"<title>피파고수 트렌드 리포트</title><link>{site_url}/analysis/</link>"
+            f'<atom:link href="{site_url}/analysis/feed.xml" rel="self" type="application/rss+xml"/>'
+            "<description>FC온라인 시세와 경기 기록을 직접 모아 계산한 글</description><language>ko</language>"
+            f"{built}{items}</channel></rss>\n")
 
 
 def prerender_fun_hub(html):
@@ -951,9 +972,12 @@ def main(argv=None):
                  "teams": fixtures_mod.TEAM_KO}
     # 크롤링한 언론 기사 노출 스위치. 끄면 홈·메뉴·/press/·기사 이동 페이지가 모두 빠져요.
     show_press = cfg.get("SHOW_PRESS", False)
+    # 이용자가 늘 때까지 숨긴 기능. true로 바꾸면 메뉴·화면이 그대로 돌아와요(거래소는 functions/api/trade.js의 OPEN도 같이).
+    show_board, show_chat, show_trade = (cfg.get(k, False) for k in ("SHOW_BOARD", "SHOW_CHAT", "SHOW_TRADE"))
+    view_pages = [p for p in VIEW_PAGES if show_trade or p[2] != "trade"]
     # 예약 글은 공개일부터 나가요. 미리보기 배포만 FG_SHOW_SCHEDULED=1로 전부 보여줘요.
     analysis = published(today, os.environ.get("FG_SHOW_SCHEDULED") == "1")
-    common = dict(show_press=show_press, analysis_posts=analysis, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
+    common = dict(show_press=show_press, show_board=show_board, show_chat=show_chat, show_trade=show_trade, analysis_posts=analysis, news=news, fixtures=fixtures, fx_config=fx_config, market=market, market_seasons=market_seasons, SITE_URL=site_url, ver=ver, cfg=cfg, contact=cfg.get("CONTACT_EMAIL") or "",
                   offline_preview=a.offline_preview,
                   updated=dt.datetime.now(KST).strftime("%Y-%m-%d"), og_title=None, og_description=None, og_image=None)
     sim_initial = _load(Path(a.sim_initial)) if a.sim_initial else None
@@ -976,7 +1000,7 @@ def main(argv=None):
     grade_rows = guide_grades()
     guide_facts = build_facts(data_dir, grade_rows)
     sitemap = []
-    titles = json.dumps({v: t for _, _, v, t, _ in VIEW_PAGES}, ensure_ascii=False)
+    titles = json.dumps({v: t for _, _, v, t, _ in view_pages}, ensure_ascii=False)
     url = lambda path: site_url + ("/" if path == "/" else path)
 
     def render(fname, tpl, path, title, desc, in_map, root="", **extra):
@@ -994,7 +1018,7 @@ def main(argv=None):
         if in_map:
             sitemap.append(url(path))
 
-    for fname, path, view, title, desc in VIEW_PAGES:
+    for fname, path, view, title, desc in view_pages:
         # /guide/는 여섯 가이드를 한 장에 모은 화면이라 각 가이드만 검색에 올려요.
         render(fname, MAIN_T, path, title, desc, view not in ("trade", "guide"), view=view, root="../" if "/" in fname else "")
     for card in card_details:
@@ -1070,6 +1094,11 @@ def main(argv=None):
     market_shards(data_dir, out / "data" / "assets-market")
     if (out / "fun" / "index.html").exists():
         sitemap.append(site_url + "/fun/")
+    if not show_trade:
+        shutil.rmtree(out / "trade", ignore_errors=True)
+    (out / "analysis" / "feed.xml").write_text(analysis_feed(analysis, site_url), encoding="utf-8")
+    if INDEXNOW_KEY:
+        (out / f"{INDEXNOW_KEY}.txt").write_text(INDEXNOW_KEY, encoding="utf-8")
 
     ads_client = cfg.get("ads", {}).get("adsense_client", "")
     if ads_client.startswith("ca-pub-") and ads_client[7:].isdigit():
@@ -1086,7 +1115,14 @@ def main(argv=None):
         "Allow: /api/shop$\nAllow: /api/shop?\n"
         "Disallow: /user/\nDisallow: /preview/\nDisallow: /mypage/\nDisallow: /admin/\n\n"
         f"Sitemap: {site_url}/sitemap.xml\n", encoding="utf-8")
-    urls = "".join(f"<url><loc>{u}</loc></url>" for u in sitemap)
+    # 실제로 내용이 바뀐 날을 아는 주소에만 수정일을 넣어요. 모르는 주소는 비워 둬요.
+    changed = {url(f"/analysis/{p['slug']}"): p["date"] for p in analysis}
+    if analysis:
+        changed[url("/analysis/")] = max(p["date"] for p in analysis)
+    if market and market.get("date"):
+        changed.update({url(p): market["date"] for p in ("/", "/market/", "/sim/")})
+    lastmod = lambda u: f"<lastmod>{changed[u]}</lastmod>" if u in changed else ""
+    urls = "".join(f"<url><loc>{u}</loc>{lastmod(u)}</url>" for u in sitemap)
     (out / "sitemap.xml").write_text(
         f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n',
         encoding="utf-8")
@@ -1094,7 +1130,8 @@ def main(argv=None):
     (out / "_headers").write_text("/\n  Cache-Control: no-cache, must-revalidate\n/index.html\n  Cache-Control: no-cache, must-revalidate\n/sw.js\n  Cache-Control: no-cache, must-revalidate\n/assets/manifest.webmanifest\n  Cache-Control: no-cache, must-revalidate\n", encoding="utf-8")
     # 옛 주소 호환: /index.html → /
     (out / "_redirects").write_text("/index.html / 301\n/guide/patch /patch/ 301\n/calc /sim/ 301\n/calc.html /sim/ 301\n"
-                                    + ("" if show_press else "/press /analysis/ 302\n/press/* /analysis/ 302\n"), encoding="utf-8")
+                                    + ("" if show_press else "/press /analysis/ 302\n/press/* /analysis/ 302\n")
+                                    + ("" if show_trade else "/trade /market/ 302\n/trade/* /market/ 302\n"), encoding="utf-8")
 
     n = sum(1 for p in out.rglob("*") if p.is_file())
     data_dir = ROOT / a.data

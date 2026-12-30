@@ -12,6 +12,8 @@
  * 안전장치: 비밀번호는 PBKDF2 해시로만 저장, IP는 해시로만 저장(도배 제한용), 같은 IP 10분 3개·하루 20개,
  *   현금·계정 거래 문구 차단, 14일 지난 글은 목록에서 숨기고 30일 지나면 삭제.
  */
+/** 거래소를 닫아 두는 동안 false. 다시 열 때는 site/config.json 의 SHOW_TRADE 와 함께 true 로 바꿔요. */
+const OPEN = false;
 const DAY = 86400;
 const SHOW_DAYS = 14;
 const KEEP_DAYS = 30;
@@ -133,6 +135,11 @@ async function change(db, b, action) {
 
 export async function onRequest({ request, env }) {
   const db = env.TRADE_DB;
+  if (!OPEN) {
+    // 새 글은 받지 않고, 보관 기한(30일)이 지난 글만 정리해요.
+    if (db) await db.prepare('DELETE FROM trade_posts WHERE created < ?').bind(Math.floor(Date.now() / 1000) - KEEP_DAYS * DAY).run().catch(() => {});
+    return json(410, { code: 'closed', message: '선수 거래소는 지금 운영하지 않아요.' });
+  }
   if (!db) return json(503, { code: 'no_db', message: '선수 거래소 저장소가 아직 연결되지 않았어요. 곧 열려요!' });
   const url = new URL(request.url);
   try {

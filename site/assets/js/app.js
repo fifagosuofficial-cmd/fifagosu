@@ -992,6 +992,7 @@ function dRenderReport(d,a){
  if(dImageData?.d===d)dDrawImage();
   if(a.enriched&&a.recentPlayers?.length&&!d.sample){const b=document.createElement('button');b.type='button';b.className='ghost dr-action';b.title='최근 스쿼드를 AI 스쿼드에서 개선 추천';b.setAttribute('aria-label',b.title);b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 1.2 4.1L15 8l-3.8 1.9L10 14l-1.2-4.1L5 8l3.8-1.9L10 2Zm5 10 .7 2.3L18 15.5l-2.3 1.2L15 19l-.7-2.3-2.3-1.2 2.3-1.2L15 12Z"/></svg><span>AI 개선</span>';b.addEventListener('click',()=>{try{sessionStorage.setItem('fg-squad-recent-v1',JSON.stringify({players:a.recentPlayers.map(p=>({id:+p.spId,grade:+p.grade,pos:p.pos,name:p.name,review:dReinforce(p)}))}));location.assign('/squad/?import=1')}catch(e){location.assign('/squad/')}});actions.appendChild(b)}
 
+  if(!d.sample&&a.recentLineup?.length){const b=document.createElement('button');b.type='button';b.className='ghost dr-action';b.title='최근 경기 선발을 내 카드 시세판에 담기';b.setAttribute('aria-label',b.title);b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m10 2 2.4 5 5.6.7-4.1 3.8 1.1 5.5-5-2.8L5 17l1.1-5.5L2 7.7 7.6 7Z"/></svg><span>팀 시세 담기</span>';b.addEventListener('click',()=>{b.disabled=true;myCards().then(m=>m.addTeam(a.recentLineup,b)).catch(e=>alert(e.message)).finally(()=>{b.disabled=false})});actions.appendChild(b)}
   if(a.enriched&&!d.sample&&a.n>0){const b=document.createElement('button');b.type='button';b.className='ghost dr-action';b.title='내 진단 기록에 저장';b.setAttribute('aria-label',b.title);b.innerHTML='<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3h10l2 2v12H4V3Zm3 0v5h6V3M7 17v-5h6v5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>진단 저장</span>';b.addEventListener('click',async()=>{b.disabled=true;try{const nickname=d.basic.nickname,body='최근 '+a.n+'경기 · 승률 '+Math.round(a.W/a.n*100)+'%'+(a.squadValue?' · 최근 스쿼드 가치 '+fmtBP(a.squadValue):'')+(best?' · 우수 선수 '+dCardLabel(best):'')+(worst?' · 우선 보강 '+dCardLabel(worst):'');const r=await fetch('/api/community/diagnosis',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nickname,body})});const j=await r.json();if(!r.ok)throw Error(j.message);b.querySelector('span').textContent='저장 완료'}catch(err){alert('저장 실패: '+err.message);b.disabled=false}});actions.appendChild(b)}
 
 }
@@ -1295,7 +1296,7 @@ if(LIVE){const q=new URLSearchParams(location.search),nick=q.get('nick');if(nick
 /* ================= 리뉴얼: 공식 시즌 배지 · 전체 카드 검색 (넥슨 Open API만 사용) ================= */
 /* 시즌 배지: seasonid.json 의 공식 seasonImg 를 그대로 표시, 이미지를 못 불러오면 시즌 이름 배지로 대체 */
 function seasonImg(id){const s=SEASONS[id];if(!s)return '';return s[3]||(s[2]?SEASON_IMG(id):'')}
-const sch=id=>{const n=sname(id),fam=(SEASONS[id]||['','special'])[1],u=seasonImg(id),t=`<span class="ssn ssn-${fam}" title="${esc(n)}"${u?' hidden':''}>${esc(n)}</span>`;return u?`<img class="ssnimg" src="${esc(u)}" alt="${esc(n)}" title="${esc(n)}" loading="lazy" onerror="this.nextElementSibling.hidden=false;this.remove()">${t}`:t};
+const sch=id=>{const n=sname(id),fam=(SEASONS[id]||['','special'])[1],u=seasonImg(id),t=`<span class="ssn ssn-${fam}" title="${esc(n)}"${u?' hidden':''}>${esc(n)}</span>`;return u?`<img class="ssnimg" src="${esc(u)}" alt="${esc(n)}" title="${esc(n)}" loading="lazy" onerror="this.nextElementSibling?.removeAttribute('hidden');this.remove()">${t}`:t};
 async function loadSeasons(){
   if(seasonsLoaded)return;
   if(!seasonsPromise)seasonsPromise=metaJSON('seasonid').then(list=>{
@@ -1539,13 +1540,23 @@ function openCard(id){
   window.FGUsage?.("card_detail");
   const c=CARDS.find(x=>x.id===id)||{id,name:'',sid:Math.floor(id/1e6),pid:id%1e6};
   pmCard=c;pmGrade=1;pmAdaptation=5;pmData=null;pmTabL='feat';pmTabR='stat';pmTcName='';pmTcCount=0;pmGradeTcName='';pmGradeTcCount=0;pmRelName='';
-  pmRelationList=null;pmRelationLoading=LIVE;pmRelationFailed=!LIVE;
+  pmRelationList=null;pmRelationLoading=LIVE;pmRelationFailed=!LIVE;pmMove=null;
   renderCard();
   $('pmodal').hidden=false;document.body.style.overflow='hidden';
   cardData(id).then(d=>{if(pmCard&&pmCard.id===id){pmData=d;renderCard()}});
   if(!cardsReady)ensureCards().then(()=>{if(cardsReady&&pmCard&&pmCard.id===id){pmCard=CARDS.find(x=>x.id===id)||pmCard;renderCard()}});
   if(LIVE)loadPlayerRelations(id).then(items=>{if(pmCard&&pmCard.id===id){pmRelationList=items;pmRelationLoading=false;pmRelationFailed=false;renderCard()}}).catch(()=>{if(pmCard&&pmCard.id===id){pmRelationList=[];pmRelationLoading=false;pmRelationFailed=true;renderCard()}});
 }
+/* 시세 탭의 강화별 1·7·30일 변동: 탭을 열 때 그 카드가 든 묶음 하나만 받아요. */
+let pmMove=null;
+function pmLoadMove(id){
+  if(pmMove&&pmMove.id===id)return;
+  const mine=pmMove={id,rows:null};
+  Promise.all(Array.from({length:MAX_GRADE},(_,i)=>dMarket(id,i+1).catch(()=>null))).then(rows=>{if(pmMove!==mine)return;mine.rows=rows;if(pmCard&&pmCard.id===id&&pmTabL==='price')renderCard()});
+}
+/* 전날 수집이 빠졌으면 실제로 비교한 날수를 머리글에 적어요. */
+function pmMoveHead(){return [1,7,30].map((d,k)=>{const x=((pmMove&&pmMove.rows)||[]).find(r=>r&&Number.isFinite(r.days[k]));return (x?x.days[k]:d)+'일'})}
+function pmMoveCells(i){const rows=pmMove&&pmMove.rows,r=rows&&rows[i];return ['p1','p7','p30'].map((k,n)=>{const v=r?r[k]:null;return Number.isFinite(v)?`<i class="${v>0?'up':v<0?'down':''}" title="${r.days[n]}일 전 시세와 비교">${v>0?'+':''}${Math.abs(v)>=1000?Math.round(v).toLocaleString():v.toFixed(1)}%</i>`:`<i>${rows?'-':'…'}</i>`}).join('')}
 window.FGOpenCard=(id,grade=1)=>{openCard(Number(id));const g=Number(grade);if(Number.isInteger(g)&&g>=1&&g<=MAX_GRADE){pmGrade=g;renderCard()}};
 function renderCard(){
   const c=pmCard, g=pmGrade, b=GRADE_BONUS[g]||0, d=pmData, L=d&&d.l, D=d&&d.d;
@@ -1583,8 +1594,9 @@ function renderCard(){
       +row2('특성',`<div class="pm2-trs">${trIcons(D.traits)||'<span class="muted">없음</span>'}</div>`)
       :`<p class="muted pm2-empty">${loading?'불러오는 중이에요…':'세부 정보는 아직 수집 대기 중이에요.'}</p>`;
   }else if(pmTabL==='price'){
+    pmLoadMove(c.id);
     tabL=L&&L.price?`<div class="pm2-pnow"><span>${g}강 현재가</span><b>${price>0?fmtBP(price):'거래 불가'}</b>${at?`<small>${fmtAt(at)} 기준</small>`:''}</div>
-      <div class="pm2-ptable">${L.price.map((p,i)=>`<button type="button" data-g="${i+1}" class="${i+1===g?'on':''}"><span class="gchip g-${GRADE_CLS(i+1)}">${i+1}</span><b>${p>0?fmtBP(p):'-'}</b></button>`).join('')}</div>`
+      <div class="pm2-ptable"><div class="pm2-phead"><span>강화</span><b>현재가</b>${pmMoveHead().map(x=>`<i>${x}</i>`).join('')}</div>${L.price.map((p,i)=>`<button type="button" data-g="${i+1}" class="${i+1===g?'on':''}"><span class="gchip g-${GRADE_CLS(i+1)}">${i+1}</span><b>${p>0?fmtBP(p):'-'}</b>${pmMoveCells(i)}</button>`).join('')}</div>`
       :`<p class="muted pm2-empty">${loading?'불러오는 중이에요…':'시세를 아직 수집하지 않았어요.'}</p>`;
   }else{
     tabL=D&&D.clubs&&D.clubs.length?D.clubs.map(x=>row2(esc(x[0]),`<b>${esc(x[1])}</b>${x[2]?' <em class="pm2-rent">임대</em>':''}`)).join(''):`<p class="muted pm2-empty">${loading?'불러오는 중이에요…':'클럽 경력 정보가 없어요.'}</p>`;
@@ -1619,7 +1631,7 @@ function renderCard(){
    <section class="pm2-l">
     <div class="pm2-id">
      <div class="pm2-txt">
-      <div class="pm2-name">${bigBadge(c.sid)}<b id="pmTitle">${esc(name)}</b><div class="pm2-quick">${document.documentElement.hasAttribute('data-show-board')?`<a aria-label="선수 후기" title="선수 후기" href="/board/?category=review&amp;card=${encodeURIComponent(c.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-4.5A9 9 0 1 1 21 11.5Z"/><circle cx="8" cy="11.5" r=".9" fill="currentColor"/><circle cx="12" cy="11.5" r=".9" fill="currentColor"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/></svg></a>`:''}<button type="button" id="fgFavoriteMember" aria-label="관심 선수 확인 중" aria-pressed="false" disabled>★</button></div></div>
+      <div class="pm2-name">${bigBadge(c.sid)}<b id="pmTitle">${esc(name)}</b><div class="pm2-quick">${document.documentElement.hasAttribute('data-show-board')?`<a aria-label="선수 후기" title="선수 후기" href="/board/?category=review&amp;card=${encodeURIComponent(c.id)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-4.5A9 9 0 1 1 21 11.5Z"/><circle cx="8" cy="11.5" r=".9" fill="currentColor"/><circle cx="12" cy="11.5" r=".9" fill="currentColor"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/></svg></a>`:''}<button type="button" id="fgFavoriteMember" data-mc="${c.id}:${g}" data-mc-name="${esc(name)}" aria-label="내 카드에 담기" aria-pressed="false" disabled>★</button></div></div>
       ${main?`<div class="pm2-ovr"><span class="mp">${esc(main[0])}</span><b>${ovrNow}</b>${pos.length>1?`<div class="pm2-alt">${pos.slice(1).map(p=>`<span>${esc(p[0])} <b>${(p[1]||0)+b+adaptDelta+tcOverall}</b></span>`).join('')}</div>`:''}</div>`:''}
       <div class="pm2-meta"><span>${esc(sname(c.sid))}</span>${D?`<i>|</i><span>${esc(String(D.nation||'').split(',')[0])}</span>${flagImg(D.nationId)}`:''}${foot?'<i aria-hidden="true">|</i>':''}<div class="pm2-feet">${foot?`<span class="pm2-foot2"><b class="${foot.main==='L'?'on':''}">${foot.l}</b><b class="${foot.main==='R'?'on':''}">${foot.r}</b></span>`:''}</div></div>
       <div class="pm2-phys">${pay?`<span>급여</span><span class="hex">${pay}</span>`:''}${D?`<i>|</i><span>${D.height||'-'}cm</span><i>|</i><span>${D.weight||'-'}kg</span><i>|</i><span>${esc(D.body||'-')}</span>`:''}</div>
@@ -1640,7 +1652,7 @@ function renderCard(){
   </div>
   <div class="pm2-others"><div class="pm2-oh">같은 선수 다른 시즌 <small>${others.length}장</small></div>${others.length?`<div class="pm2-orow">${others.map(o=>{const x=ix(o.id);return `<button type="button" data-sp="${o.id}">${bigBadge(o.sid)}${x&&x[0]?`<b class="${fcCls(x[0])}">${x[0]}</b>`:''}</button>`}).join('')}</div>`:'<p class="muted">다른 시즌 카드가 없어요.</p>'}</div>
  </div>`;
-  void pmFavoriteRefresh();
+  myCards().then(m=>m.paint($('pmBody'))).catch(()=>{});
 }
 function closeCard(){$('pmodal').hidden=true;document.body.style.overflow='';pmCard=null}
 $('pmClose').addEventListener('click',closeCard);
@@ -1810,11 +1822,11 @@ function initFGIndex(root){
 document.querySelectorAll("[data-fg-index]").forEach(initFGIndex);
 
 
-// Community integration: explicit member action, no background account data upload.
-let pmFavoriteSeq=0,pmFavoriteBusy=false;
-function pmFavoritePaint(button,saved){button.disabled=false;button.setAttribute("aria-pressed",String(saved));button.title=saved?"관심 선수 해제":"관심 선수 저장";button.setAttribute("aria-label",button.title)}
-async function pmFavoriteRefresh(){const button=document.getElementById("fgFavoriteMember");if(!button||!pmCard)return;const seq=++pmFavoriteSeq,id=pmCard.id,grade=pmGrade;try{const r=await fetch("/api/community/favorite?card_id="+id+"&grade="+grade,{cache:"no-store"});if(!r.ok)throw Error("조회 실패");const d=await r.json();if(seq===pmFavoriteSeq&&button.isConnected)pmFavoritePaint(button,!!d.saved)}catch{if(seq===pmFavoriteSeq&&button.isConnected){button.title="관심 선수 조회 실패";button.setAttribute("aria-label",button.title)}}}
-document.addEventListener("click",async e=>{const button=e.target.closest("#fgFavoriteMember");if(!button||!pmCard||pmFavoriteBusy||button.disabled)return;const id=pmCard.id,grade=pmGrade,name=document.getElementById("pmTitle")?.textContent||String(id),remove=button.getAttribute("aria-pressed")==="true";pmFavoriteBusy=true;button.disabled=true;try{const r=await fetch("/api/community/favorite",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({card_id:id,grade,name,remove})});const d=await r.json();if(!r.ok)throw Error(d.message||"요청 실패");if(button.isConnected)pmFavoritePaint(button,!remove)}catch(err){alert(err.message);if(button.isConnected)pmFavoritePaint(button,remove)}finally{pmFavoriteBusy=false;void pmFavoriteRefresh()}});
+/* 내 카드(★)·시세판: 코드는 mycards.js에 있고 카드 창·시세 페이지·진단에서 쓸 때만 받아요. */
+const MY_CARDS_SRC=(document.currentScript?.src||'/assets/js/app.js').replace('/app.js','/mycards.js');let myCardsP=null;
+function myCards(){return window.FGMyCards?Promise.resolve(FGMyCards):myCardsP||(myCardsP=new Promise((ok,no)=>{const s=document.createElement('script');s.src=MY_CARDS_SRC;s.onload=()=>ok(window.FGMyCards);s.onerror=()=>{myCardsP=null;s.remove();no(Error('내 카드 기능을 불러오지 못했어요.'))};document.head.append(s)}))}
+document.addEventListener('fg:member',e=>{const m=e.detail;window.FGMember=!!m&&!m.suspended&&!m.needsPolicy});
+if($('myCards')){const go=()=>myCards().catch(()=>{});if(/"items":\[\{/.test(ls('fifagosu.my-cards.v1')||'')||document.readyState==='complete')go();else window.addEventListener('load',go,{once:true})}
 
 // Diagnostic tooltips live under body, outside the scrolling/sticky table.
 (()=>{const panel=document.getElementById('dPanel');if(!panel)return;

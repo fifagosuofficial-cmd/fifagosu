@@ -705,3 +705,15 @@ test("public board bootstrap is independent of pending or rejected member reques
    assert.equal(elements.fcWrite.disabled,true);
  }
 });
+test("favorites list returns only the signed-in member's own cards and nothing for guests or outdated consent",async()=>{
+ const {sql,env}=fixture();
+ try{
+  for(const [who,card] of [["a",100000001],["b",100000002]])assert.equal((await callFixture(env,"favorite",{card_id:card,grade:5,name:"선수"},who)).status,200);
+  assert.deepEqual((await callFixture(env,"favorites")).data,{member:false,favorites:[]});
+  assert.deepEqual((await callFixture(env,"favorites",null,"b")).data,{member:true,favorites:[{card_id:100000002,grade:5,name:"선수"}]});
+  assert.equal((await callFixture(env,"favorite",{card_id:100000002,grade:5,remove:true},"b")).status,200);
+  assert.deepEqual((await callFixture(env,"favorites",null,"b")).data.favorites,[]);
+  sql.exec("UPDATE members SET policy='old' WHERE id='a'");
+  assert.deepEqual((await callFixture(env,"favorites",null,"a")).data,{member:false,favorites:[]});
+ }finally{sql.close()}
+});

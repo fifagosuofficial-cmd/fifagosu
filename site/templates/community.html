@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block head %}<link rel="stylesheet" href="{{ root }}assets/css/community.css?v={{ ver }}">{% if view=="mypage" %}<link rel="stylesheet" href="/assets/css/club-assets.css?v={{ ver }}">{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{{ root }}assets/css/community.css?v={{ ver }}">{% if view=="mypage" %}<link rel="stylesheet" href="/assets/css/club-assets.css?v={{ ver }}"><link rel="stylesheet" href="/assets/css/mycards.css?v={{ ver }}">{% endif %}{% endblock %}
 {% block content %}
 <main class="fg-community" data-screen="{{ view }}">
 <header{% if view=="board" %} id="fcBoardHeading"{% endif %} class="fc-heading{% if view!='admin' %} fg-page-title{% endif %}">
@@ -30,4 +30,4 @@
 
 </main>
 {% endblock %}
-{% block scripts %}{% if view=="admin" %}<script defer src="{{ root }}assets/js/market-report.js?v={{ ver }}"></script>{% endif %}{% if view=="mypage" %}<script defer src="/assets/js/club-assets.js?v={{ ver }}"></script>{% endif %}<script defer src="{{ root }}assets/js/community.js?v={{ ver }}"></script>{% endblock %}
+{% block scripts %}{% if view=="admin" %}<script defer src="{{ root }}assets/js/market-report.js?v={{ ver }}"></script>{% endif %}{% if view=="mypage" %}<script defer src="/assets/js/club-assets.js?v={{ ver }}"></script><script defer src="/assets/js/mycards.js?v={{ ver }}"></script>{% endif %}<script defer src="{{ root }}assets/js/community.js?v={{ ver }}"></script>{% endblock %}

@@ -1,8 +1,11 @@
 """Read-only smoke test of the deployed chat and feedback interface."""
-import base64, hashlib, json, os, ssl, time, urllib.request, urllib.error
+import base64, hashlib, json, os, pathlib, ssl, time, urllib.request, urllib.error
 from http.client import HTTPSConnection
 
 HOST = "fifagosu.com"
+# 숨긴 기능은 화면에 없어야 정상이에요.
+CFG = json.loads((pathlib.Path(__file__).resolve().parents[1] / "site/config.json").read_text("utf-8"))
+SHOW_CHAT, SHOW_TRADE = CFG.get("SHOW_CHAT", False), CFG.get("SHOW_TRADE", False)
 def request(path, accept="*/*"):
     return urllib.request.Request("https://" + HOST + path, headers={
         "User-Agent":"FIFAGOSU-deploy-smoke/1.0", "Cache-Control":"no-cache",
@@ -16,8 +19,9 @@ def verify():
     stamp = str(time.time_ns())
     for path in ("/", "/board/", "/diag", "/fun/"):
         html = get(path + "?fgverify=" + stamp)
-        assert html.count('id="fgChatToggle"') == 1, path
-        assert 'aria-labelledby="fgChatTitle" hidden' in html, path
+        assert html.count('id="fgChatToggle"') == int(SHOW_CHAT), path
+        assert html.count('id="fgContactOpen"') == int(not SHOW_CHAT), path
+        assert ('aria-labelledby="fgChatTitle" hidden' in html) == SHOW_CHAT, path
         assert '피파고수에게 건의하기' in html, path
         assert 'name="consent"' not in html.split('id="fgContactDialog"',1)[1].split("</dialog>",1)[0], path
         if path == "/board/":
@@ -145,6 +149,16 @@ def verify():
         print("AdSense public verification unavailable:", type(e).__name__)
     js = get("/assets/js/social.js?fgverify=" + stamp)
     assert "setChatOpen(chat.hidden)" in js and 'node("time"' not in js
+    if not SHOW_TRADE:
+        try:
+            get("/api/trade")
+            raise AssertionError("Closed trade board still answers")
+        except urllib.error.HTTPError as e:
+            assert e.code == 410, e.code
+        print("Closed trade board OK (410)")
+    if not SHOW_CHAT:
+        print("Chat is hidden; WebSocket check skipped")
+        return
     state = json.loads(get("/api/community/live-chat"))
     assert state.get("version") == 2 and state.get("canWrite") is False, state
     key = base64.b64encode(os.urandom(16)).decode()

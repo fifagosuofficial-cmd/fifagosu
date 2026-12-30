@@ -1289,7 +1289,7 @@ $('dPanel').addEventListener('change',e=>{if(e.target.hasAttribute('data-change-
 
 /* 공유 링크: 개인 BP·구매가는 URL에 넣지 않아요. */
 let dQueryStarted=false;
-if(LIVE){const q=new URLSearchParams(location.search),nick=q.get('nick');if(nick){dQueryStarted=true;const mode=q.get('mode'),count=+q.get('count');if(['50','52'].includes(mode))dMode=mode;if([30,50,100].includes(count))dCount=count;$('dNick').value=nick;$('dMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===dMode));$('dCount').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.n===dCount));runDiag(nick)}}
+if(LIVE){const q=new URLSearchParams(location.search),nick=q.get('nick');if(nick){dQueryStarted=true;const mode=q.get('mode'),count=+q.get('count');if(['50','52'].includes(mode))dMode=mode;if([30,50,100].includes(count))dCount=count;$('dNick').value=nick;$('dMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===dMode));$('dCount').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.n===dCount));queueMicrotask(()=>runDiag(nick))}}   // 아래쪽 함수까지 모두 준비된 뒤에 시작해요
 
 
 /* ================= 리뉴얼: 공식 시즌 배지 · 전체 카드 검색 (넥슨 Open API만 사용) ================= */

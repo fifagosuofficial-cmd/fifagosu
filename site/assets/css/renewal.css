@@ -1483,8 +1483,8 @@ body[data-view="home"] .home-notices .portal-headlines a:hover > span:not(:first
 .fg-asset-scroll :is(th, td) { border-color: var(--fg-border) !important; }
 .fg-asset-scroll th, .fg-value-figure figcaption { color: var(--fg-text-subtle) !important; }
 /* Floating chat button: dark with lime icon instead of a bright lime disc. */
-#fgChatToggle.fg-chat-toggle { background: #18201C !important; color: var(--fg-primary) !important; border: 1px solid rgba(120,243,33,.4) !important; box-shadow: 0 8px 24px rgba(0,0,0,.45) !important; }
-#fgChatToggle.fg-chat-toggle:hover { background: #1F2A24 !important; border-color: rgba(120,243,33,.7) !important; }
+.fg-floating-chat > .fg-chat-toggle { background: #18201C !important; color: var(--fg-primary) !important; border: 1px solid rgba(120,243,33,.4) !important; box-shadow: 0 8px 24px rgba(0,0,0,.45) !important; }
+.fg-floating-chat > .fg-chat-toggle:hover { background: #1F2A24 !important; border-color: rgba(120,243,33,.7) !important; }
 /* +1 grade is black site-wide (FC Online badge colours). */
 .g-black { background: linear-gradient(135deg, #3a3f44, #1d2124) !important; color: #E6E9EB !important; }
 .gb.g-black, .pm2-grade-menu button.g-black { background: #2b2f33 !important; border-color: #454b50 !important; color: #fff !important; }

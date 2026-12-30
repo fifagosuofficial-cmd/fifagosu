@@ -104,8 +104,10 @@ def page_issue(broken, today):
             "휴대폰으로 fifagosu.com을 열어 보고, 1시간 뒤에도 안 열리면 확인이 필요해요."}
 
 
-def post_issues(feed, posts, dates, today, evening):
-    """예약 글과 금요일 시장 글이 사이트(RSS)에 올라왔는지. posts: (주소, 공개일, 제목)."""
+def post_issues(feed, posts, dates, today, evening, weekly=True):
+    """예약 글과 금요일 시장 글이 사이트(RSS)에 올라왔는지. posts: (주소, 공개일, 제목).
+
+    weekly=False: 수집이 아직 돌거나 시세 고장을 이미 알리는 중이라 주간 글은 다음 점검에서 봐요."""
     due = today if evening else today - dt.timedelta(days=1)
     out = []
     for slug, day, title in posts:
@@ -113,6 +115,8 @@ def post_issues(feed, posts, dates, today, evening):
             title = title if len(title) <= 40 else title[:39] + "…"
             out.append({"key": f"post:{slug}", "text": f"{ago(dt.date.fromisoformat(day), today)} 올라왔어야 할 글이 안 보여요.\n제목: {title}\n"
                         "다음 자동 작업이 다시 올려요. 내일도 사이트에 없으면 확인이 필요해요."})
+    if not weekly:
+        return out
     try:
         from analysis_weekly import FIRST
         from weekly_market import MIN_DAYS, WEEK
@@ -125,7 +129,8 @@ def post_issues(feed, posts, dates, today, evening):
             print(f"주간 글: 시세가 {len(week)}일뿐이라 쉬는 주예요.")
         else:
             out.append({"key": f"post:weekly-{friday}", "text": f"{ago(friday, today)} 나갔어야 할 이번 주 시장 글이 없어요.\n다른 화면에는 영향이 없어요.\n"
-                        "토요일 새벽에 한 번 더 만들어요. 그래도 없으면 이번 주는 쉬고 다음 금요일에 나가요."})
+                        + ("이번 주는 쉬고 다음 금요일에 다시 나가요. 두 주 이어지면 확인이 필요해요." if (today - friday).days + evening >= 2
+                           else "토요일 새벽에 한 번 더 만들어요. 그래도 없으면 이번 주는 쉬고 다음 금요일에 나가요.")})
     return out
 
 
@@ -178,7 +183,7 @@ def attempt(label, action, default=None):
 
 
 def recent_runs():
-    runs = [r for file in DEPLOYS for r in github(f"actions/workflows/{file}/runs?branch=main&per_page=6")["workflow_runs"]]
+    runs = [r for file in DEPLOYS for r in github(f"actions/workflows/{file}/runs?branch=main&per_page=30")["workflow_runs"]]
     crawling = any(r["status"] != "completed" and r["event"] != "push" and "/crawl.yml" in r["path"] for r in runs)
     done = sorted((r for r in runs if r["status"] == "completed"), key=lambda r: r["updated_at"], reverse=True)
     states = []
@@ -201,6 +206,7 @@ def inspect(now):
     live = attempt("시세 날짜", lambda: json.loads(text)) if text else None
     saved = attempt("저장된 시세 날짜", lambda: github("contents/data/market/all_card_history_dates.json?ref=data", raw=True))
     latest = lambda meta: dt.date.fromisoformat(meta["dates"][-1])
+    price = None
     if live and live.get("dates"):
         price = price_issue(latest(live), latest(saved) if saved else latest(live), today, evening, crawling)
         issues += [price, None if price else short_issue(live, today)]
@@ -210,7 +216,7 @@ def inspect(now):
     feed = site("/analysis/feed.xml") if not broken and not deploy else None
     if feed:
         posts = [(p["slug"], p["date"], p["title"]) for p in published(today.isoformat())]
-        issues += attempt("새 글", lambda: post_issues(feed, posts, (live or {}).get("dates") or [], today, evening), [])
+        issues += attempt("새 글", lambda: post_issues(feed, posts, (live or {}).get("dates") or [], today, evening, not (crawling or price)), [])
     flows = attempt("자동 작업 상태", lambda: [(w["path"].split("/")[-1], w["name"], w["state"]) for w in github("actions/workflows?per_page=100")["workflows"]], [])
     issues += off_issues(flows, today)
     commit = attempt("마지막 코드 변경일", lambda: github("commits?sha=main&per_page=1")[0]["commit"]["committer"]["date"])

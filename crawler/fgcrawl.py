@@ -411,6 +411,32 @@ def hot_seasons(store, n):
     return ranked[:n]
 
 
+# 넥슨이 잠깐 빈 목록을 오류 표시 없이 보낼 때가 있어요(2026-12-08·17·21·23).
+# 그대로 믿으면 그날 시세에서 카드가 통째로 빠지므로, 최근 카드 수보다 줄면 쉬었다 다시 받아요.
+SHORT_MIN = 5                   # 이만큼 이상 줄어야 이상으로 봐요 (1% 이상이면서)
+SHORT_RATE = 0.01
+SHORT_TRIES = 3                 # 한 시즌을 다시 받는 최대 횟수
+REST_MINUTES = (3, 5, 10, 15)   # 빈 목록이 이어질 때 쉬는 시간. 마지막 값을 계속 써요
+
+
+def known_cards(store):
+    """시즌별로 최근에 받은 카드 수. 넥슨에서 사라진 카드는 사흘 뒤부터 세지 않아요."""
+    seen = {}
+    for rec in store.all("list").values():
+        if rec.get("at"):
+            seen.setdefault(rec["spid"] // 1_000_000, []).append(rec["at"])
+    out = {}
+    for sid, stamps in seen.items():
+        floor = (dt.datetime.fromisoformat(max(stamps)) - dt.timedelta(days=3)).isoformat(timespec="seconds")
+        out[sid] = sum(stamp >= floor for stamp in stamps)
+    return out
+
+
+def looks_short(count, expected):
+    missing = expected - count
+    return missing > 0 and (count == 0 or missing >= max(SHORT_MIN, expected * SHORT_RATE))
+
+
 def cmd_list(client, store, mode, minutes, hot_n=30, full_snapshot=False):
     deadline = time.time() + minutes * 60
     all_seasons = fetch_seasons()
@@ -434,25 +460,61 @@ def cmd_list(client, store, mode, minutes, hot_n=30, full_snapshot=False):
         new = [s for s in all_seasons if s not in known]             # 처음 보는 시즌은 항상 포함
         seasons = new + [s for s in hot_seasons(store, hot_n) if s not in new]
     log(f"시세 수집({mode}): {len(seasons)}개 시즌")
-    done = 0
-    for sid in seasons:
+    expected = known_cards(store)
+    todo = [int(sid) for sid in seasons]
+    tries, gaps = {}, {}         # 시즌 → 다시 받은 횟수, 아직 모자란 카드 수
+    done = streak = rests = 0
+    while todo:
         if time.time() > deadline:
             log("시간 예산 소진 — 다음 실행에서 이어서")
             break
+        sid = todo.pop(0)
         got, complete, trunc = list_season(client, sid, deadline)
+        short = complete and looks_short(len(got), expected.get(sid, 0))
         stamp = now_iso()
         for rec in got.values():
             rec["at"] = stamp
             store.put("list", rec)
-        if complete:
+        note = "" if complete else " (중단)"
+        if short:
+            tries[sid] = tries.get(sid, 0) + 1
+            gaps[sid] = expected[sid] - len(got)
+            note = f" (최근 {expected[sid]}장보다 적음, {tries[sid]}/{SHORT_TRIES}번째)"
+        elif complete:
             store.state["seasons"][str(sid)] = stamp
+            gaps.pop(sid, None)
             done += 1
-        log(f"  시즌 {sid}: {len(got)}장{'' if complete else ' (중단)'}{f', 200장 초과 구간 {trunc}개' if trunc else ''}"
+        log(f"  시즌 {sid}: {len(got)}장{note}{f', 200장 초과 구간 {trunc}개' if trunc else ''}"
             f" · 누적 요청 {client.count}회 {client.bytes / 1e6:.0f}MB")
         store.save()
-    if mode == "full" and done == len(seasons):
+        if not complete:
+            todo.insert(0, sid)  # 시간이 다 된 시즌. 위에서 멈춰요
+            continue
+        if not short:
+            streak = rests = 0
+            continue
+        streak += 1
+        if tries[sid] < SHORT_TRIES:
+            todo.append(sid)     # 다른 시즌을 먼저 받고 맨 뒤에서 다시 받아요
+        # 연달아 모자라거나 다시 받을 시즌만 남았으면 넥슨 쪽 문제로 보고, 요청을 멈추고 기다려요.
+        if todo and (streak >= 2 or all(other in tries for other in todo)):
+            minutes_off = REST_MINUTES[min(rests, len(REST_MINUTES) - 1)]
+            rests += 1
+            if time.time() + minutes_off * 60 > deadline:
+                log("빈 목록이 이어져서 오늘은 여기까지만 받아요")
+                break
+            log(f"  빈 목록이 이어져 {minutes_off}분 쉬고 다시 받아요")
+            time.sleep(minutes_off * 60)
+    missing = sum(gaps.values())
+    if missing:
+        log(f"다시 받아도 모자란 카드: {missing}장 · 시즌 {sorted(gaps)}")
+    # 1%까지는 실제로 사라진 카드로 보고 완료 처리해요. 더 많이 비면 그날은 부분 수집이라 시세 이력에 남기지 않아요.
+    finished = not todo and missing <= sum(expected.values()) * SHORT_RATE
+    if mode == "full" and finished:
         store.state["full_at"] = now_iso()
         store.state.pop("full_started", None)
+    elif mode == "full":
+        print(f"::warning title=전체 시세 수집 미완료::남은 시즌 {len(todo)}개 · 모자란 카드 {missing}장", flush=True)
     store.state["hot"] = hot_seasons(store, hot_n)
     store.save()
     return done

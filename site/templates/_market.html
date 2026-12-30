@@ -1,9 +1,11 @@
 {# 홈 '오늘의 시장' 조각 — 데이터는 build.py가 data/market/summary.json에서 넣어요. #}
 
+{# app.js fmtBP와 같은 표기: 큰 단위 두 개, 천 단위 쉼표 #}
 {% macro bp(n) -%}
 {%- if not n -%}-{%- else -%}
-{%- set jo = (n // 1000000000000)|int -%}{%- set eok = ((n % 1000000000000) // 100000000)|int -%}{%- set man = ((n % 100000000) // 10000)|int -%}
-{%- if jo %}{{ jo }}조{% if eok %} {{ eok }}억{% endif %}{% elif eok %}{{ eok }}억{% if man %} {{ '{:,}'.format(man) }}만{% endif %}{% else %}{{ '{:,}'.format(man) }}만{% endif -%}
+{%- set jo = (n // 1000000000000)|int -%}{%- set eok = ((n % 1000000000000) // 100000000)|int -%}{%- set man = ((n % 100000000) // 10000)|int -%}{%- set rest = (n % 10000)|int -%}
+{%- set parts = (['{:,}조'.format(jo)] if jo else []) + (['{:,}억'.format(eok)] if eok else []) + (['{:,}만'.format(man)] if man else []) + (['{:,}'.format(rest)] if rest and not jo and not eok else []) -%}
+{{ parts[:2]|join(' ') or '-' }}
 {%- endif -%}
 {%- endmacro %}
 

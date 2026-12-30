@@ -6,10 +6,15 @@ import json
 import sys
 from pathlib import Path
 
-from market_rank import MAX_SAFE_INTEGER
+try:
+    from .market_rank import MAX_SAFE_INTEGER
+except ImportError:  # python crawler/... and site/build.py import path
+    from market_rank import MAX_SAFE_INTEGER
 
 BASIS = "fg-breadth-chain-v1"
 BASE = 1000.0
+RECENT_DAYS = 10        # Longest site comparison is 7 days; the rest absorbs missed scans.
+KEEP_VALID = 3          # Ranking needs up to three observations (market_rank.MIN_OBSERVATIONS).
 
 
 def load(path, default):
@@ -21,6 +26,41 @@ def load(path, default):
 
 def valid(value):
     return type(value) is int and 0 < value <= MAX_SAFE_INTEGER
+
+
+def recent_cutoff(dates, days=RECENT_DAYS):
+    """First day to keep: ``days`` before the newest snapshot, and never later than the one before it."""
+    dates = sorted({day for day in dates if day})
+    if not dates:
+        return ""
+    cutoff = (dt.date.fromisoformat(dates[-1]) - dt.timedelta(days=days)).isoformat()
+    return min(cutoff, dates[-2]) if len(dates) > 1 else cutoff
+
+
+def trim(rows, cutoff):
+    """Points from ``cutoff`` on, extended back until three valid prices are included."""
+    keep = len(rows)
+    found = 0
+    while keep and (rows[keep - 1][0] >= cutoff or found < KEEP_VALID):
+        keep -= 1
+        found += valid(rows[keep][1])
+    return rows[keep:]
+
+
+def load_recent(data, dates, days=RECENT_DAYS):
+    """``{card: {grade: [(date, price), ...]}}`` limited to the days the site compares.
+
+    Shards are read one at a time, so memory stays flat however long the window is.
+    """
+    folder = Path(data) / "market" / "all_card_history"
+    cutoff = recent_cutoff(dates, days)
+    names = {}          # One shared string per date instead of one per price point.
+    out = {}
+    for shard in range(200):
+        for card, grades in load(folder / f"{shard}.json", {}).items():
+            out[card] = {grade: [(names.setdefault(day, day), value) for day, value in trim(rows, cutoff)]
+                         for grade, rows in grades.items()}
+    return out
 
 
 def new_card_dates(data):

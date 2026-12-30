@@ -57,6 +57,7 @@ jobs:
           rm -rf dist/data/prob
           rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json dist/data/market/summary.json
           rm -rf dist/data/weekly
+          rm -rf dist/data/market/all_card_history
           python - <<'PY'
           from pathlib import Path
           files = [p for p in Path("dist").rglob("*") if p.is_file()]

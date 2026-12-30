@@ -73,6 +73,15 @@ jobs:
         if: github.event_name != 'push'
         run: python crawler/fg_index.py data
 
+      - name: 시세 장기 보관 (price-history 브랜치에 빠진 날짜만 추가)
+        id: price_archive
+        if: github.event_name != 'push' || github.ref_name == 'main'
+        continue-on-error: true      # 배포는 계속하고, 맨 끝에서 실패로 알려요. 빠진 날짜는 다음 실행이 채워요.
+        timeout-minutes: 12
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python crawler/price_archive.py data
+
       - name: data 브랜치에 저장 (기록 없이 최신 1개만 유지)
         if: github.event_name != 'push' || (github.ref_name == 'main' && contains(github.event.head_commit.message, '[repair-dr]'))
         env:
@@ -145,6 +154,8 @@ jobs:
             rm -rf dist/data/prob
             rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json
             rm -rf dist/data/weekly
+            # 카드별 전체 시세 이력은 빌드에만 쓰고 사이트에는 올리지 않아요.
+            rm -rf dist/data/market/all_card_history
           fi
 
       - name: Check Pages asset sizes
@@ -177,3 +188,9 @@ jobs:
         continue-on-error: true
         timeout-minutes: 12
         run: python tools/warm_boost_cache.py --limit 24
+
+      - name: 시세 장기 보관 결과 확인
+        if: always() && steps.price_archive.outcome == 'failure'
+        run: |
+          echo "::error::시세 장기 보관에 실패했어요. 45일 안에 다시 성공하면 빠진 날짜가 채워져요."
+          exit 1

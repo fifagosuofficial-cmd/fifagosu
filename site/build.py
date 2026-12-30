@@ -35,7 +35,7 @@ from news_classify import clean_news_items  # noqa: E402
 from asset_market import market_shards  # noqa: E402
 from event_calendar import category as calendar_category, official_url as official_event_url  # noqa: E402
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
-from fg_index import build_index  # noqa: E402
+from fg_index import build_index, load_recent  # noqa: E402
 from guide_facts import build_facts  # noqa: E402
 from analysis_posts import published  # noqa: E402
 import fixtures as fixtures_mod  # noqa: E402
@@ -445,10 +445,10 @@ def market_period_views(data_dir, market):
     end_day = dt.date.fromisoformat(end)
     grades = list(range(1, 14))
     minimum = market.get("indexMinimum", 30)
-    listed, history = {}, {}
+    listed = {}
     for shard in range(200):
         listed.update(_load(data_dir / "list" / f"{shard}.json") or {})
-        history.update(_load(data_dir / "market" / "all_card_history" / f"{shard}.json") or {})
+    history = load_recent(data_dir, dates)
     new_dates = {}
     for item in ((_load(data_dir / "market" / "new_cards.json") or {}).get("items") or []):
         if item.get("id") is not None:
@@ -555,7 +555,7 @@ def market_period_views(data_dir, market):
             "defaultSort": default_sort, "fallback": periods[str(days)]["fallback"],
             "items": period_items if ready else [],
         }
-    market["fgIndex"] = build_index(data_dir, history, dates, listed, new_dates, minimum)
+    market["fgIndex"] = build_index(data_dir, dates=dates, new_dates=new_dates, minimum=minimum)
     market["periods"] = periods
     market["grades"] = grades
     market["_rankPayloads"] = payloads

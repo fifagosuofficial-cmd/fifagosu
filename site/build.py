@@ -35,7 +35,7 @@ from news_classify import clean_news_items  # noqa: E402
 from asset_market import market_shards  # noqa: E402
 from event_calendar import category as calendar_category, official_url as official_event_url  # noqa: E402
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
-from fg_index import build_index, load_recent  # noqa: E402
+from fg_index import build_index, build_popular, load_recent  # noqa: E402
 from guide_facts import build_facts  # noqa: E402
 from analysis_posts import published  # noqa: E402
 import fixtures as fixtures_mod  # noqa: E402
@@ -364,9 +364,9 @@ def arcade_price_pool(data_dir, out):
     for grade in (1, 5, 8):
         cards = []
         for row in pool.get("items", []):
-            if not isinstance(row, list) or len(row) != 4:
+            if not isinstance(row, list) or len(row) < 4:
                 continue
-            card_id, name, _, prices = row
+            card_id, name, _, prices = row[:4]
             try:
                 price = prices[grade-1]
                 card_id = int(card_id)
@@ -556,6 +556,8 @@ def market_period_views(data_dir, market):
             "items": period_items if ready else [],
         }
     market["fgIndex"] = build_index(data_dir, dates=dates, new_dates=new_dates, minimum=minimum)
+    market["popularIndex"] = {"points": [{"date": p["date"], "value": round(p["value"], 2)}
+                                         for p in build_popular(data_dir)["points"]]}
     market["periods"] = periods
     market["grades"] = grades
     market["_rankPayloads"] = payloads
@@ -712,6 +714,8 @@ def squad_catalog(data_dir, out):
         m = re.fullmatch(r"(.*?)\s*\((.*)\)", label)
         names = [label, m.group(1), m.group(2)] if m else [label]
         seasons[str(s.get("seasonId"))] = set().union(*(clubs.get(norm(x), set()) for x in names))
+    # 13비트: (강화 - 1)번째 비트가 켜지면 최근 한 달 가격이 거의 안 바뀐 단계예요.
+    quiet = {row[0]: row[4] for row in (_load(data_dir / "market/pool.json") or {}).get("items") or [] if len(row) > 4}
     by_pos = {p: [] for p in positions}
     counts = {}
     dates = set()
@@ -757,7 +761,7 @@ def squad_catalog(data_dir, out):
                 seen.add(p[0])
                 traits = [str(t[0] if isinstance(t, list) and t else t) for t in (d.get("traits") or []) if t]
                 games = l.get("games")
-                by_pos[p[0]].append([spid, name, l.get("season") or str(spid // 1000000), pay, p[1], prices, weak, sv, sorted(ids), at, games if type(games) is int and games >= 0 else None, d.get("height"), traits, foot])
+                by_pos[p[0]].append([spid, name, l.get("season") or str(spid // 1000000), pay, p[1], prices, weak, sv, sorted(ids), at, games if type(games) is int and games >= 0 else None, d.get("height"), traits, foot, quiet.get(spid, 0)])
     target = out / "assets" / "squad-data"
     target.mkdir(parents=True, exist_ok=True)
     def write(name, value):

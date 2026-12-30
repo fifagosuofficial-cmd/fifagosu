@@ -105,3 +105,11 @@ main.sq .sq-masthead > a {
 }
 main.sq .sq-masthead > a:hover,
 main.sq .sq-masthead > a:focus-visible { color: #112e2a; background: #a9eed3; }
+/* 다크 모드 선수 교체 창: 제목과 표 머리글이 밝은 바탕에 묻히지 않게 */
+html[data-theme="dark"] .sq-picker-modal{border-color:#2a3d33}
+html[data-theme="dark"] .sq-picker-head{background:#14211b;border-bottom-color:#24372d}
+html[data-theme="dark"] .sq-picker-head h2{color:#f2f7f4}
+html[data-theme="dark"] .sq-picker-head small{color:#78f321}
+html[data-theme="dark"] .sq-picker-modal .sq-search-table th{background:#1a2620;color:#cfe0d7}
+html[data-theme="dark"] .sq-picker-body section+section{border-top-color:#24372d}
+html[data-theme="dark"] .sq-picker-modal .sq-weaker{color:#f0b27a}

@@ -1757,3 +1757,14 @@ body{background:var(--bg);font-size:14px}.page-wide>.wrap,body[data-view="market
 
 /* Genuine navigation links retain the existing compact tab appearance. */
 .sim-tabs a,.eff-mode a{text-decoration:none;box-sizing:border-box;min-width:0}.eff-mode a{text-align:center}.sim-tabs a:focus-visible,.eff-mode a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* 홈 지수의 두 번째 선(인기 카드)과 선 이름 */
+.fg-index{--fgix-pop:#E9B949}html[data-theme="light"] .fg-index{--fgix-pop:#9A6700}
+.fgix-pop{fill:none;stroke:var(--fgix-pop);stroke-width:1.2;stroke-linejoin:round}.fgix-pop-end{fill:var(--fgix-pop)}.fgix-tip{white-space:pre-line}
+.fgix-name{fill:var(--muted);font:700 11px var(--f-body);paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round;pointer-events:none}.fgix-name.up{fill:var(--up)}.fgix-name.down{fill:var(--down)}.fgix-name-pop{fill:var(--fgix-pop)}
+
+/* "거래 드묾" 표시 (AI 스쿼드·강화 순위) */
+.quiet-tag{display:inline-block;padding:1px 4px;border-radius:4px;background:#FFF1CF;color:#7A4B00;font:700 10px/1.4 var(--f-body);white-space:nowrap;cursor:help}.quiet-tag:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+html[data-theme="dark"] .eff-row .quiet-tag{background:#3A2E12;color:#F2CB6C}
+.er-metric .quiet-tag{margin-left:5px}.sq-search-player .quiet-tag{margin-top:2px}.sq-card-bottom .quiet-tag{order:-1;flex:1 1 100%;text-align:center}
+.quiet-tip{position:fixed;z-index:9999;max-width:min(340px,calc(100vw - 16px));padding:7px 10px;border-radius:7px;border:1px solid #ffffff30;background:#16211C;color:#fff;font:500 12px/1.45 var(--f-body);word-break:keep-all;box-shadow:0 4px 16px #0004;pointer-events:none}.quiet-tip[hidden]{display:none}

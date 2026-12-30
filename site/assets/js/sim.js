@@ -73,13 +73,13 @@ function effInit(){
 let effRawMemo=null;
 function calculateEffRows(pool,fee,down){
   const rows=[];
-  for(const [id,name,ovr,pr] of pool){
+  for(const [id,name,ovr,pr,quiet=0] of pool){
     for(let g=1;g<MAX;g++){
       const buy=pr[g-1],up=pr[g];if(!buy||!up||buy<1e6)continue;
       const p=SUCC[g]/100,fg=down&&g>=5?g-1:g,failV=pr[fg-1];
       if(!Number.isFinite(p)||!failV)continue;
       const ret=(p*up+(1-p)*failV)*(1-fee),netUp=up*(1-fee);
-      rows.push({id:Number(id),name,ovr,g,p,buy,up,mat:0,plan:null,inv:buy,ret,netUp,rr:ret/buy,ev:ret-buy,win:netUp-buy,failV});
+      rows.push({id:Number(id),name,ovr,g,p,buy,up,mat:0,plan:null,inv:buy,ret,netUp,rr:ret/buy,ev:ret-buy,win:netUp-buy,failV,quiet:!!(quiet>>g&1)});
     }
   }
   return rows;
@@ -112,9 +112,11 @@ function effLifeScore(r){
   const profit=Math.min(1,Math.log1p(r.win/1e8)/Math.log1p(1000));
   return 50*roi+30*probability+20*profit;
 }
+// 팔 가격이 '거래 드묾'이면 그 값에 팔린다고 보기 어려워 뒤로 보내요. 회수율·지수 계산은 그대로예요.
 function effCandidateOrder(rows,mode,order='score'){
-  if(mode!=='win')return [...rows].sort((a,b)=>b.rr-a.rr);
-  return rows.filter(r=>r.win>0).map(r=>({...r,lifeScore:effLifeScore(r)})).sort((a,b)=>(order==='profit'?b.win-a.win||b.lifeScore-a.lifeScore:b.lifeScore-a.lifeScore||b.win-a.win)||a.id-b.id||a.g-b.g);
+  const last=(a,b)=>(a.quiet?1:0)-(b.quiet?1:0);
+  if(mode!=='win')return [...rows].sort((a,b)=>last(a,b)||b.rr-a.rr);
+  return rows.filter(r=>r.win>0).map(r=>({...r,lifeScore:effLifeScore(r)})).sort((a,b)=>last(a,b)||(order==='profit'?b.win-a.win||b.lifeScore-a.lifeScore:b.lifeScore-a.lifeScore||b.win-a.win)||a.id-b.id||a.g-b.g);
 }
 function initialEffRanking(pool,cache,now,mode){
   const plans=new Map();
@@ -167,7 +169,7 @@ function effRow(r,i,kind){
     '<span class="er-who"><span class="er-name">'+bigBadge(Math.floor(r.id/1e6))+'<b>'+H(r.name)+'</b></span>'+
     '<span class="er-step">'+gchip(r.g)+'<i>→</i>'+gchip(r.g+1)+'<em>현재 OVR '+currentOvr(r.ovr,r.g)+' · 성공 확률 '+(r.p*100).toFixed(1).replace(/\.0$/,"")+'%</em></span></span>'+
     '<span class="er-main"><small>'+(win?"종합지수":"회수율")+'</small>'+main+'</span>'+
-    '<span class="er-money'+(win?' er-money-life':' er-money-return')+'">'+metric("총 투자금",money(r.inv),"",r.inv)+metric("재료비",r.mat?money(r.mat):"미포함","",r.mat||null,'data-material="'+currentOvr(r.ovr,r.g)+'" data-material-grade="'+r.g+'" role="button" tabindex="0" title="최저가 재료 조합 보기"')+metric("성공 시 시세",money(r.up),"",r.up)+metric("성공 시 순이익",signed(r.win),r.win>=0?"up":"dn",r.win)+metric(win?"회수율":"성공 수익률",win?r.rr.toFixed(2):(r.win/r.inv*100).toFixed(1)+"%",win?(r.rr>=1?"up":"dn"):(r.win>=0?"up":"dn"))+(win?metric("성공 수익률",(r.win/r.inv*100).toFixed(1)+"%","up"):"")+'</span>'+
+    '<span class="er-money'+(win?' er-money-life':' er-money-return')+'">'+metric("총 투자금",money(r.inv),"",r.inv)+metric("재료비",r.mat?money(r.mat):"미포함","",r.mat||null,'data-material="'+currentOvr(r.ovr,r.g)+'" data-material-grade="'+r.g+'" role="button" tabindex="0" title="최저가 재료 조합 보기"')+metric("성공 시 시세"+(r.quiet?'<i class="quiet-tag" data-quiet="sell" role="button" tabindex="0">거래 드묾</i>':""),money(r.up),"",r.up)+metric("성공 시 순이익",signed(r.win),r.win>=0?"up":"dn",r.win)+metric(win?"회수율":"성공 수익률",win?r.rr.toFixed(2):(r.win/r.inv*100).toFixed(1)+"%",win?(r.rr>=1?"up":"dn"):(r.win>=0?"up":"dn"))+(win?metric("성공 수익률",(r.win/r.inv*100).toFixed(1)+"%","up"):"")+'</span>'+
     '<span class="er-meter'+(win?' er-score-meter':'')+'" aria-hidden="true"><i style="width:'+w+'%"></i><u></u></span></button>';
 }
 function effRender(){

@@ -22,7 +22,9 @@ def test_domain_metadata_and_sitemap(tmp_path):
         assert doc.select_one('meta[property="og:image"]')["content"].startswith(DOMAIN + "/")
     sitemap = ET.parse(out / "sitemap.xml")
     urls = [x.text for x in sitemap.findall(".//{*}loc")]
-    assert not sitemap.findall(".//{*}lastmod")
+    # 수정일은 실제로 바뀐 날을 아는 트렌드 리포트에만(시세 자료가 있으면 홈·시세·강화도) 넣어요.
+    dated = [u.find("{*}loc").text for u in sitemap.findall(".//{*}url") if u.find("{*}lastmod") is not None]
+    assert dated and all(u.startswith(DOMAIN + "/analysis/") for u in dated)
     assert urls and all(x.startswith(DOMAIN + "/") for x in urls)
     assert DOMAIN + "/diag" in urls
     # 같은 내용이 겹치는 주소는 사이트맵에서 빼요.

@@ -48,4 +48,4 @@
 <section id="sqLoading" class="sq-loading" role="status" aria-live="polite" aria-atomic="true" hidden><span class="sq-loading-spinner" aria-hidden="true"></span><strong id="sqLoadingTitle">스쿼드를 추천하고 있습니다</strong><p id="sqLoadingText">선수 데이터를 불러오는 중…</p><progress id="sqLoadingProgress" max="3" value="0" aria-label="추천 진행 상황"></progress><small>예산 · 급여 · 강화 조건을 검증하고 있습니다.</small></section>
 </main>
 {% endblock %}
-{% block scripts %}<script defer src="{{ root }}assets/js/squad-engine.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad-bonus.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad.js?v={{ ver }}"></script>{% endblock %}
+{% block scripts %}<script defer src="{{ root }}assets/js/quiet-tip.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad-engine.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad-bonus.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad.js?v={{ ver }}"></script>{% endblock %}

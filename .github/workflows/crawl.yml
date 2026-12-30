@@ -73,6 +73,12 @@ jobs:
         if: github.event_name != 'push'
         run: python crawler/fg_index.py data
 
+      - name: 이번 주 시장 글 (금요일에만 새로 만들고, 나간 글은 그대로 둬요)
+        if: github.event_name != 'push'
+        continue-on-error: true      # 글을 못 만들어도 시세 저장과 배포는 계속해요. 토요일 수집이 한 번 더 시도해요.
+        timeout-minutes: 10
+        run: python site/analysis_weekly.py data
+
       - name: 시세 장기 보관 (price-history 브랜치에 빠진 날짜만 추가)
         id: price_archive
         if: github.event_name != 'push' || github.ref_name == 'main'
@@ -154,6 +160,7 @@ jobs:
             rm -rf dist/data/prob
             rm -f dist/data/state.json dist/data/weekly-samples.json dist/data/meta-lab-samples.json
             rm -rf dist/data/weekly
+            rm -rf dist/data/analysis-weekly   # 글 페이지로 이미 나가요
             # 카드별 전체 시세 이력은 빌드에만 쓰고 사이트에는 올리지 않아요.
             rm -rf dist/data/market/all_card_history
           fi

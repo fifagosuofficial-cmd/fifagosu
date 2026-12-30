@@ -1,28 +1,74 @@
 name: Kakao operations report
+# 하루 두 번 사이트가 잘 도는지 확인해요. 고장일 때만 카카오로 알리고, 아침에는 전날 보고도 보내요.
+# 카카오로 못 보내면 이 작업이 실패로 끝나서 깃허브가 저장소 계정 메일로 알려 줘요.
 on:
   schedule:
-    - cron: "0 23 * * *"
+    - cron: "0 23 * * *"     # 08:00 KST: 전날 보고 + 점검
+    - cron: "10 11 * * *"    # 20:10 KST: 점검 (아침 보고가 실패했으면 그때 다시 보내요)
   workflow_dispatch:
-permissions:
-  id-token: write
+    inputs:
+      test:
+        description: "시험 알림 한 통 보내기"
+        type: boolean
+        default: false
+permissions: {}
 concurrency:
   group: kakao-ops
   cancel-in-progress: false
 jobs:
   daily:
+    name: 사이트 점검과 카카오 보고
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 12
+    permissions:
+      id-token: write
+      contents: read
+      actions: read
     env:
       URL: https://fifagosu.com/api/community/ops/kakao/daily
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 사이트 점검 (고장이면 카카오 알림)
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python tools/ops_check.py --note "$RUNNER_TEMP/note.json" ${{ inputs.test && '--test' || '' }}
       - name: Request the previous KST day's report
+        if: ${{ !cancelled() }}
         run: |
           set -euo pipefail
           token=$(curl --max-time 15 -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$URL" | jq -er .value)
           echo "::add-mask::$token"
-          code=$(curl --max-time 55 -sS -o "$RUNNER_TEMP/kakao-ops.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $token" "$URL")
+          test -s "$RUNNER_TEMP/note.json" || echo '{}' > "$RUNNER_TEMP/note.json"
+          code=$(curl --max-time 55 -sS -o "$RUNNER_TEMP/kakao-ops.json" -w '%{http_code}' -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" --data-binary "@$RUNNER_TEMP/note.json" "$URL")
           if [[ "$code" != 200 ]]; then
             jq -r '.message // "Report request failed"' "$RUNNER_TEMP/kakao-ops.json"
             exit 1
           fi
           jq -e 'select(.status == "disabled" or .status == "already_sent" or .status == "sent")' "$RUNNER_TEMP/kakao-ops.json"
+
+  keep-schedules:
+    name: 예약 작업이 꺼지지 않게 연장
+    # 깃허브는 공개 저장소에 60일 동안 활동이 없으면 예약 작업을 꺼요. 45일이 지나면 켜 두기를 다시 신청해요.
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: 45일 넘게 코드 변경이 없으면 다시 켜기
+        run: |
+          set -euo pipefail
+          last=$(gh api "repos/$GH_REPO/commits?sha=main&per_page=1" --jq '.[0].commit.committer.date')
+          days=$(( ($(date +%s) - $(date -d "$last" +%s)) / 86400 ))
+          echo "마지막 코드 변경 후 ${days}일"
+          if (( days < 45 )); then exit 0; fi
+          for file in crawl.yml news.yml kakao-ops.yml warm-boost-cache.yml probability-collect.yml asset-daily.yml; do
+            gh api -X PUT "repos/$GH_REPO/actions/workflows/$file/enable" && echo "연장: $file"
+          done

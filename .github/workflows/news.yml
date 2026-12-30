@@ -67,6 +67,7 @@ jobs:
           rm -rf dist/data/prob
           rm -f dist/data/weekly-samples.json dist/data/meta-lab-samples.json
           rm -rf dist/data/weekly
+          rm -rf dist/data/analysis-weekly
           rm -rf dist/data/market/all_card_history
           rm -f dist/data/state.json
 

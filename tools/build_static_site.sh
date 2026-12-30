@@ -6,6 +6,9 @@ previous_sitemap=$(mktemp)
 trap 'rm -f "$snapshot" "$previous_sitemap"' EXIT
 rm -f "$snapshot"
 
+# 매일 수집이 채워 두는 값이에요. 저장된 데이터에 아직 없을 때만(첫 배포) 여기서 계산해요.
+python crawler/fg_index.py data --mark-quiet || echo "::warning::Rarely traded marks unavailable."
+
 if ! node tools/build_sim_initial.cjs data "$snapshot"; then
   echo "::warning::No verified enhancement material snapshot. The runtime calculator remains available."
 fi

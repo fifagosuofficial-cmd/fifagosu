@@ -85,9 +85,9 @@ PAGES = [
     ("squad/index.html", "squad.html", "/squad/", "FC온라인 AI 스쿼드 추천 — 예산·급여 맞춤 | 피파고수",
      "보유 BP와 급여, 팀컬러, 포메이션에 맞춘 선수 조합을 자동으로 추천해요.", True),
     ("patch/index.html", "patch.html", "/patch/", "FC온라인 패치노트 — 업데이트·밸런스·개선 내역 | 피파고수",
-     "FC온라인 공식 업데이트·패치·밸런스 조정 공지를 날짜순으로 모아 핵심만 요약했어요. 매일 자동 갱신.", True),
+     "FC온라인 공식 업데이트·패치·밸런스 조정 공지를 날짜순으로 모아 핵심만 요약했어요. 매일 자동 갱신.", False),
     ("news/index.html", "news.html", "/news/", "FC온라인 소식 — 공지·점검·업데이트·이벤트 | 피파고수",
-     "넥슨 FC온라인 공식 공지·점검·업데이트·이벤트를 핵심만 요약해 하루 4번 모아 보여줘요.", True),
+     "넥슨 FC온라인 공식 공지·점검·업데이트·이벤트를 핵심만 요약해 하루 4번 모아 보여줘요.", False),
     ("press/index.html", "news.html", "/press/", "축구 뉴스 — 해외축구·국내축구·FC온라인 기사 | 피파고수",
      "EPL·라리가 등 해외축구와 K리그 국내축구, FC온라인 관련 기사 제목과 원문 링크를 모아요.", False),
     ("about.html", "pages/about.html", "/about", "피파고수 소개", "피파고수가 어떤 사이트인지, 데이터는 어디서 오는지 소개해요.", True),
@@ -873,6 +873,12 @@ def main(argv=None):
         with PixelImage.open(pixel_art) as art:
             assert art.size == (1848,1584) and art.format == "WEBP", "Invalid pixel atlas"
             art.verify()
+        # Reports need one scene at a time: cut lossless 264px tiles so visitors skip the 5MB atlas.
+        with PixelImage.open(pixel_art) as art:
+            for tile in range(42):
+                left, top = tile % 7 * 264, tile // 7 * 264
+                art.crop((left, top, left + 264, top + 264)).save(
+                    pixel_art.with_name(f"scene-{tile}.webp"), "WEBP", lossless=True, method=4)
         report_js = out / "assets" / "js" / "gosunyang.js"
         source = report_js.read_text(encoding="utf-8")
         assert "const pixelEnabled=false;" in source

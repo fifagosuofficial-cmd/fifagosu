@@ -3,7 +3,7 @@
 {% block head %}{% include "_analysis_style.html" %}{% endblock %}
 {% block content %}
 <main class="wrap an-page an-index">
-  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">피파고수 분석</h1><p class="fg-page-title-note">직접 모은 시세와 경기 기록으로 계산한 글이에요.</p></div></header>
+  <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">트렌드 리포트</h1><p class="fg-page-title-note">직접 모은 시세와 경기 기록으로 계산한 글이에요.</p></div></header>
   <div class="an-filter" role="group" aria-label="분류" hidden><button type="button" data-f="" aria-pressed="true">전체 <small>{{ posts|length }}</small></button>{% for c, rows in posts|groupby('cat') %}<button type="button" data-f="{{ c }}" aria-pressed="false">{{ c }} <small>{{ rows|length }}</small></button>{% endfor %}</div>
   <ol class="an-grid" id="anGrid">{% for p in posts %}{{ card(p, loop.first) }}{% endfor %}</ol>
 </main>

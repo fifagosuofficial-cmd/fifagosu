@@ -4,7 +4,7 @@
 <script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "Article", "headline": post.title, "description": post.desc, "image": SITE_URL + post.image, "datePublished": post.date, "inLanguage": "ko", "mainEntityOfPage": canonical, "author": {"@type": "Organization", "name": "피파고수", "url": SITE_URL + "/about"}, "publisher": {"@type": "Organization", "name": "피파고수"}}|tojson }}</script>{% endblock %}
 {% block content %}
 <main class="wrap postpg an-page">
-  <nav class="post-crumb" aria-label="위치"><a href="/analysis/">피파고수 분석</a> › {{ post.cat }}</nav>
+  <nav class="post-crumb" aria-label="위치"><a href="/analysis/">트렌드 리포트</a> › {{ post.cat }}</nav>
   <article class="doc an-post">
     <header class="an-head">
       <img class="an-hero" src="{{ post.image }}" alt="{{ post.title|e }}" width="1200" height="675" fetchpriority="high" decoding="async">
@@ -16,7 +16,7 @@
     <p class="meta an-basis">{{ post.basis }}</p>
   </article>
   <section class="post-rel an-rel">
-    <h2 class="h2-sec">다른 분석</h2>
+    <h2 class="h2-sec">다른 리포트</h2>
     <ol class="an-grid">{% for r in related %}{{ card(r) }}{% endfor %}</ol>
   </section>
 </main>

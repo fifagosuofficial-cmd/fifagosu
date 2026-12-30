@@ -949,6 +949,7 @@ function dReviewStrip(a){
 function dExactPrice(L,grade){const g=Number(grade),v=Number(L?.price?.[g-1]);return Number.isInteger(g)&&g>=1&&g<=13&&Number.isSafeInteger(v)&&v>0?v:null}
 function dPriceText(x){return x.price?'<span title="'+esc(x.priceAt?'수집 시각 '+x.priceAt:'수집 시각 미상')+'">'+fmtBP(x.price)+'</span>':'<span class="muted">조회 불가</span>'}
 async function dEnrich(a,seq){
+  await ensureCards();if(seq!==diagSeq)return;
   await Promise.all(a.players.map(async x=>{const d=await cardData(x.spId).catch(()=>null);if(seq!==diagSeq)return;const L=d&&d.l,I=ix(x.spId)||[];x.pay=(L&&L.pay)||I[2]||null;x.price=dExactPrice(L,x.grade);x.priceAt=L?.at||null;x.market=await dMarket(x.spId,x.grade)}));
   if(seq!==diagSeq)return;
   dRatePlayers(a);
@@ -964,7 +965,7 @@ function dPct(value,days,requested,ready){
   return `<span class="${trend}" title="실제 ${days}일 전 수집가와 비교">${sign}${value.toFixed(1)}%${days!==requested?`<small> · ${days}일 전</small>`:''}</span>`;
 }
 let dImageData=null;const dShareLogo=new Image();dShareLogo.onload=()=>{if(dImageData)dDrawImage()};dShareLogo.src="/site/brand/logo-v2-dark.svg";
-async function dOpenImage(d,a){if(!window.FGDiagTools)return;window.FGUsage?.("diag_image");const box=$('dImageDialog'),entry={d,a};dImageData=entry;$('dImageNick').checked=false;const status=$('dImageStatus'),save=$('dImageDownload'),share=$('dImageShare');save.disabled=share.disabled=true;status.textContent='분석 결과표를 만드는 중…';$('dImageCanvas').hidden=true;if(!box.open)box.showModal();if(window.FGMascot)await Promise.all([FGMascot.ready,FGMascot.loadTypeArt(a.diagnosis.style.id)]);if(dImageData!==entry||!box.open)return;dDrawImage();$('dImageCanvas').hidden=false;save.disabled=share.disabled=false;status.textContent=''}
+async function dOpenImage(d,a){if(!window.FGDiagTools)return;window.FGUsage?.("diag_image");const box=$('dImageDialog'),entry={d,a};dImageData=entry;$('dImageNick').checked=false;const status=$('dImageStatus'),save=$('dImageDownload'),share=$('dImageShare');save.disabled=share.disabled=true;status.textContent='분석 결과표를 만드는 중…';$('dImageCanvas').hidden=true;if(!box.open)box.showModal();if(window.FGMascot)await FGMascot.prepare(a.diagnosis.style);if(dImageData!==entry||!box.open)return;dDrawImage();$('dImageCanvas').hidden=false;save.disabled=share.disabled=false;status.textContent=''}
 function dHealthWorstTime(a){
  const t=a.timing;if(!t||t.total<10||t.total<a.n*.8||t.against<10)return null;
  const x=t.bins.slice().sort((a,b)=>b.a-a.a||a.i-b.i)[0];if(!x||x.a<4||x.a/t.against<.25||t.bins.filter(v=>v.a===x.a).length>1)return null;
@@ -974,7 +975,7 @@ function dDrawImage(){if(!dImageData)return;const {d,a}=dImageData,latest=dRecen
  const best=latest.slice().sort((x,y)=>y.eval-x.eval)[0],review=dReviewPriority(a)[0],date=d.matches[0]?.matchDate?new Date(d.matches[0].matchDate).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'}):'';
  (window.FGMascot?.draw||FGDiagTools.draw)($('dImageCanvas'),{nemesis:a.healthNemesis,worstTime:dHealthWorstTime(a),logo:dShareLogo,style:a.diagnosis.style,diagnosis:a.diagnosis,nickname:$('dImageNick').checked?d.basic.nickname:'',mode:a.dm?'감독모드':'공식경기',date,n:a.n,win:Math.round(a.W/a.n*100),record:a.W+'승 '+a.D+'무 '+a.L+'패',score,grade:score==null?'':dGrade(score),coverage:latest.length+'/'+(a.recentLineup||[]).length+'명 평가'+(!a.enriched?' · 분석 중':''),lines:['공격','미드','수비','GK'].map(name=>({name,value:mean(latest.filter(x=>LINE(x.pos)===name))})),best:player(best),review:player(review),gf:(a.gf/a.n).toFixed(2),ga:(a.ga/a.n).toFixed(2)});
 }
-async function dImageSave(share){const c=$('dImageCanvas'),status=$('dImageStatus');try{if(window.FGMascot)await Promise.all([FGMascot.ready,FGMascot.loadTypeArt(dImageData?.a.diagnosis.style.id)]);if(dShareLogo.decode){await dShareLogo.decode().catch(()=>{})}dDrawImage();const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob)throw Error('이미지 생성 실패');const file=new File([blob],'피파고수_스쿼드_분석_결과표.png',{type:'image/png'});if(share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'피파고수 전적진단'});return}const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent=share?'이미지 저장 후 공유해 주세요.':'이미지 저장을 요청했습니다.'}catch(e){if(e.name!=='AbortError')status.textContent=e.message||'저장 실패'}}
+async function dImageSave(share){const c=$('dImageCanvas'),status=$('dImageStatus');try{if(window.FGMascot)await FGMascot.prepare(dImageData?.a.diagnosis.style);if(dShareLogo.decode){await dShareLogo.decode().catch(()=>{})}dDrawImage();const blob=await new Promise(resolve=>c.toBlob(resolve,'image/png'));if(!blob)throw Error('이미지 생성 실패');const file=new File([blob],'피파고수_스쿼드_분석_결과표.png',{type:'image/png'});if(share&&navigator.canShare?.({files:[file]})){await navigator.share({files:[file],title:'피파고수 전적진단'});return}const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=file.name;document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent=share?'이미지 저장 후 공유해 주세요.':'이미지 저장을 요청했습니다.'}catch(e){if(e.name!=='AbortError')status.textContent=e.message||'저장 실패'}}
 $('dImageNick').addEventListener('change',dDrawImage);$('dImageClose').addEventListener('click',()=>$('dImageDialog').close());$('dImageDownload').addEventListener('click',()=>dImageSave(false));$('dImageShare').addEventListener('click',()=>dImageSave(true));$('dImageDialog').addEventListener('close',()=>{dImageData=null;$('dImageStatus').textContent=''});
 function dRenderReport(d,a){
   const style=a.diagnosis.style;
@@ -1230,14 +1231,16 @@ async function metaJSON(name){
   try{const r=await fetch((window.FG_DATA||'/data')+'/meta/'+name+'.json');if(r.ok)return await r.json()}catch(e){}
   return fetchJSON('/static/fconline/meta/'+name+'.json');
 }
+let spidListP=null;
+const spidList=()=>spidListP||(spidListP=metaJSON('spid').catch(e=>{spidListP=null;throw e}));
 async function names(ids){
-  if(!spidMap)spidMap=metaJSON('spid').then(a=>Object.fromEntries(a.map(x=>[x.id,x.name])));
+  if(!spidMap)spidMap=spidList().then(a=>Object.fromEntries(a.map(x=>[x.id,x.name])));
   const m=await spidMap;return Object.fromEntries(ids.map(id=>[id,m[id]]));
 }
 let diagSeq=0;
 async function runDiag(nick){
   nick=(nick||'').trim();if(!nick)return;window.FGUsage?.(dMode==='52'?'diag_manager':'diag_official');
-  const seq=++diagSeq,diagStarted=Date.now(),metricKey=dMode==='52'?'diag_manager':'diag_official';recoClose();$('dTip').hidden=true;
+  const seq=++diagSeq,diagStarted=Date.now(),metricKey=dMode==='52'?'diag_manager':'diag_official';recoClose();$('dTip').hidden=true;ensureCards();
   let d;
   if(LIVE){
     try{runDiag.ctrl&&runDiag.ctrl.abort()}catch(e){}
@@ -1323,6 +1326,9 @@ const STAT_LABELS=[['sprintspeed','속력'],['acceleration','가속력'],['finis
 let CARDS=[], cardsReady=false, cLimit=60;
 const norm=t=>String(t).toLowerCase().replace(/[\s·.\-]/g,'');
 function buildCards(arr){CARDS=arr.map(([id,name])=>({id,name,sid:Math.floor(id/1e6),pid:id%1e6,key:norm(name)}))}
+/* 전체 카드 목록(약 1.6MB)은 카드 검색·시뮬레이터·거래소에서 바로, 다른 화면에서는 카드를 열거나 진단할 때 받아요 */
+let cardsP=null;
+const ensureCards=()=>cardsP||(cardsP=initCards());
 async function initCards(){
   $('cCount').textContent='카드 목록을 불러오는 중이에요…';
   const initialIndex=loadIdx();
@@ -1330,11 +1336,11 @@ async function initCards(){
   try{
     if(LIVE){
       await loadSeasons();
-      const a=await metaJSON('spid');
+      const a=await spidList();
       buildCards(a.map(x=>[x.id,x.name]));
       spidMap=Promise.resolve(Object.fromEntries(a.map(x=>[x.id,x.name])));
     }else buildCards(FG_PREVIEW_CARDS);
-  }catch(e){$('cCount').textContent='카드 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';return}
+  }catch(e){$('cCount').textContent='카드 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';cardsP=null;return}
   const cnt={};CARDS.forEach(c=>cnt[c.sid]=(cnt[c.sid]||0)+1);
   const sids=Object.keys(cnt).map(Number).sort((a,b)=>sname(a).localeCompare(sname(b),'ko'));
   $('cSeason').innerHTML='<option value="">전체 시즌</option>'+sids.map(s=>`<option value="${s}">${esc(sname(s))} (${cnt[s]})</option>`).join('');
@@ -1537,6 +1543,7 @@ function openCard(id){
   renderCard();
   $('pmodal').hidden=false;document.body.style.overflow='hidden';
   cardData(id).then(d=>{if(pmCard&&pmCard.id===id){pmData=d;renderCard()}});
+  if(!cardsReady)ensureCards().then(()=>{if(cardsReady&&pmCard&&pmCard.id===id){pmCard=CARDS.find(x=>x.id===id)||pmCard;renderCard()}});
   if(LIVE)loadPlayerRelations(id).then(items=>{if(pmCard&&pmCard.id===id){pmRelationList=items;pmRelationLoading=false;pmRelationFailed=false;renderCard()}}).catch(()=>{if(pmCard&&pmCard.id===id){pmRelationList=[];pmRelationLoading=false;pmRelationFailed=true;renderCard()}});
 }
 window.FGOpenCard=(id,grade=1)=>{openCard(Number(id));const g=Number(grade);if(Number.isInteger(g)&&g>=1&&g<=MAX_GRADE){pmGrade=g;renderCard()}};
@@ -1668,7 +1675,9 @@ if(LIVE){
   const ks=window.FG_SNAP?Object.keys(FG_SNAP):[];const k=ks.find(x=>FG_SNAP[x].matches.length>=5);
   if(k){const m=k.split('|')[1];if(m!==dMode){dMode=m;$('dMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.mode===m))}$('dNick').value=FG_SNAP[k].basic.nickname;runDiag($('dNick').value)}
 }
-initCards();
+document.addEventListener('fg:view',e=>{if(['cards','sim','trade'].includes(e.detail))ensureCards()});
+// 카드 줄에 마우스를 올리면 미리 받아 두어 상세 창이 바로 채워지게 해요.
+document.addEventListener('pointerover',e=>{if(!cardsP&&e.pointerType==='mouse'&&e.target.closest?.('[data-card],[data-rc-sp]'))ensureCards()},{passive:true});
 {const h=location.hash.replace('#',''),bv=document.body.dataset.view;
  if(VIEWS.includes(h))show(h);else if(bv&&bv!=='home'&&VIEWS.includes(bv))show(bv,true);}
 window.addEventListener('popstate',()=>{const R=window.FG_ROUTES||{};const p=location.pathname.replace(/\.html$/,'').replace(/(.)\/$/,'$1');const v=Object.keys(R).find(k=>R[k].replace(/(.)\/$/,'$1')===p)||(p.startsWith('/guide')?'guide':p.startsWith('/market')?'market':p.startsWith('/sim')?'sim':p.startsWith('/trade')?'trade':'home');show(v,true);if(window.FG_TITLES&&FG_TITLES[v])document.title=FG_TITLES[v]});
@@ -1726,7 +1735,9 @@ function initMarketDashboard(root){
   loadSeasons().then(()=>{hydrateSeasonBadges(root);season.value=state.season;if(state.season&&!season.value){state.season='';if(started)render()}}).catch(()=>{});
   if(!detail&&currentPanel().dataset.defaultSort==='pct')state.sort='pct';
   syncControls();if(!detail)updateLinks();
-  const activate=()=>{if(detail&&!root.closest('main').hidden&&!started){started=true;render()}};
+  // 기본 조건의 TOP 100은 HTML에 이미 있으므로 필터·정렬을 바꿀 때만 전체 후보(수 MB)를 받아요.
+  const readyInHTML=()=>matchesInitial()&&actualDay===1&&root.dataset.initialSort==='impact';
+  const activate=()=>{if(detail&&!root.closest('main').hidden&&!started){started=true;if(readyInHTML()){syncControls();updateLinks()}else render()}};
   activate();document.addEventListener('fg:view',activate);
 }
 document.querySelectorAll('[data-market-dashboard]').forEach(initMarketDashboard);

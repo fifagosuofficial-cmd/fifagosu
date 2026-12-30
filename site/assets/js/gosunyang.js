@@ -186,11 +186,29 @@ const memeTypes=["pending","balanced","late","gate","attack","finish","bp","swap
 const pixelEnabled=false; // enabled by build.py only when the verified artwork is present
 const pixelArt="/assets/report/football-pixel.webp?v=62586471";
 let atlas=null,loaded=false,pixel=false;
-const ready=typeof Image==="undefined"?Promise.resolve(false):new Promise(resolve=>{
+let atlasRequest=null;
+// The whole atlas is several MB, so it is only a fallback for the single-scene files below.
+function loadScenes(){return atlasRequest||(atlasRequest=typeof Image==="undefined"?Promise.resolve(false):new Promise(resolve=>{
  function loadFallback(){atlas=new Image();atlas.onload=()=>{loaded=atlas.naturalWidth===2880&&atlas.naturalHeight===2240;resolve(loaded)};atlas.onerror=()=>resolve(false);atlas.src="/assets/report/football-memes.svg?v=1"}
  if(!pixelEnabled){loadFallback();return}
  atlas=new Image();atlas.onload=()=>{if(atlas.naturalWidth!==1848||atlas.naturalHeight!==1584){loadFallback();return}pixel=true;loaded=true;resolve(true)};atlas.onerror=loadFallback;atlas.src=pixelArt;
-});
+}))}
+// build.py cuts the approved atlas into lossless 264px files, in memeTypes order.
+const sceneTiles=new Map(),sceneRequests=new Map();
+function loadScene(id){
+ const tile=memeTypes.indexOf(id);
+ if(!pixelEnabled||tile<0||typeof Image==="undefined")return Promise.resolve(false);
+ if(!sceneRequests.has(tile))sceneRequests.set(tile,new Promise(resolve=>{
+  const image=new Image();
+  image.onload=()=>{const valid=image.naturalWidth===264&&image.naturalHeight===264;if(valid)sceneTiles.set(tile,image);resolve(valid)};
+  image.onerror=()=>resolve(false);
+  image.src="/assets/report/scene-"+tile+".webp?v=62586471";
+ }));
+ return sceneRequests.get(tile);
+}
+function sceneTile(id){const src=sceneTiles.get(memeTypes.indexOf(id));return src?{src,sw:264,sh:264,sx:0,sy:0}:null}
+// Loads just the picture for this result type; falls back to the full artwork.
+function prepare(style){const id=style?.id;return (typeTiles[id]?loadTypeArt(id):loadScene(style?.art||id)).then(ok=>ok||loadScenes())}
 const isReady=()=>loaded;
 function sceneSource(id){const tile=Math.max(0,memeTypes.indexOf(id));const cols=pixel?7:6,sw=pixel?264:480,sh=pixel?264:320;return {src:atlas,tile,sw,sh,sx:tile%cols*sw,sy:Math.floor(tile/cols)*sh,kind:pixel?"pixel":"football"}}
 function heroScene(c,id,x,y,w,h,newArt=null){
@@ -247,7 +265,7 @@ function draw(canvas,d){
  text(d.nickname||"구단주명 비공개",44,142,27,fg,750,"left",520);text(d.mode+" · "+(d.diagnosis?.n??d.n)+"경기"+(d.diagnosis?" · 신뢰도 "+d.diagnosis.confidence:""),1036,142,25,muted,600,"right",440);
  const hx=44,hy=176,hw=992,hh=432;
  rect(hx,hy,hw,hh,"#ffffff",18);
- heroScene(c,t.art||t.id,hx,hy,hw,hh,typeArtSource(t.id));
+ heroScene(c,t.art||t.id,hx,hy,hw,hh,typeArtSource(t.id)||sceneTile(t.art||t.id));
  rect(70,201,154,42,"#173b31",10);
  c.save();c.beginPath();if(c.roundRect)c.roundRect(70,201,154,42,10);else c.rect(70,201,154,42);c.strokeStyle="#d6be7a";c.lineWidth=1.5;c.stroke();c.restore();
  text("대표 유형",147,222,23,"#f9e9ba",850,"center");
@@ -283,5 +301,5 @@ function draw(canvas,d){
  rect(44,1506,992,103,"#dce7d6",15);text("분석 소견",67,1531,23,green,850);wrap(t.tip,67,1566,24,945,2);
  text("FIFAGOSU.COM",44,1630,31,"#235347",900);text("선수 비교는 동일 카드·포지션 / 강화 구분 없음",1036,1630,19,muted,600,"right");c.restore();
 }
-const api={types,metrics,priceComparison,classify,profile,sceneSource,heroScene,draw,memeTypes,memeQuips,ready,isReady,loadTypeArt,typeTiles,typeArtSource};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.FGMascot=api;
+const api={types,metrics,priceComparison,classify,profile,sceneSource,heroScene,draw,memeTypes,memeQuips,get ready(){return loadScenes()},isReady,prepare,loadTypeArt,typeTiles,typeArtSource};if(typeof module!=="undefined"&&module.exports)module.exports=api;else root.FGMascot=api;
 })(typeof window!=="undefined"?window:globalThis);

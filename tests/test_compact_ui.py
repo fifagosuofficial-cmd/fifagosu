@@ -65,6 +65,8 @@ def test_market_detail_is_lazy_and_new_seasons_are_rehydrated():
     assert 'id="v-market"' in html and 'data-limit="100"' in html
     assert "fetch(`/market-data/${day}.json`)" in js
     assert "if(detail&&!root.closest('main').hidden&&!started)" in js
+    # The default TOP 100 is already in the HTML, so the full candidate list waits for a filter.
+    assert "if(readyInHTML()){syncControls();updateLinks()}else render()" in js
     assert "hydrateSeasonBadges();" in js
     assert "s.seasonImg||''" in js
     assert ".market-dashboard .mk-panel{display:grid;grid-template-columns:repeat(2" in css
@@ -399,3 +401,18 @@ def test_enhancement_pack_is_separate_from_market_navigation():
             assert f'href="{url}"' in enhancement
             assert f'href="{url}"' not in market
         assert enhancement.count('aria-current="page"') == 4
+
+
+def test_card_list_waits_until_a_page_needs_it():
+    js = (ROOT / "site/assets/js/app.js").read_text("utf-8")
+    assert "\ninitCards();" not in js
+    assert "if(['cards','sim','trade'].includes(e.detail))ensureCards()" in js
+    assert "if(!cardsReady)ensureCards().then(" in js                 # opening a card
+    assert "recoClose();$('dTip').hidden=true;ensureCards();" in js   # running a diagnosis
+
+
+def test_card_window_sits_above_the_header():
+    import re
+    css = (ROOT / "site/assets/css/main.css").read_text("utf-8")
+    modal = int(re.search(r"\.pm\{position:fixed;inset:0;z-index:(\d+)", css).group(1))
+    assert 60 < modal < 10000

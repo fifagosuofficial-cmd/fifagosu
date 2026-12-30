@@ -3,7 +3,8 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),vm=require("nod
 class FakeImage {set src(v){this.url=v;this.complete=true;const newArt=v.includes("stadium-v2-");this.naturalWidth=newArt?768:2880;this.naturalHeight=newArt?768:2240;this.onload?.()}}
 global.Image=FakeImage;
 const M=require("../site/assets/js/gosunyang.js");
-assert.equal(M.isReady(),true);
+assert.equal(M.isReady(),false,"the multi-megabyte atlas must not load until a report needs it");
+M.ready;assert.equal(M.isReady(),true);
 const base={n:30,win:.45,gf:1.8,ga:1.6,shN:30,shots:240,shotsPer:8,finish:.225,onTarget:.55,onFinish:.40,outside:.25,passRate:.81,posN:30,pos:50,duelRate:.52,aerialRate:.52,throughRate:.50,throughShare:.08,longShare:.1,clean:.2,tackleRate:.65,blockRate:.65,throughPer:3,passesPer:60,tacklesPer:10,oppOn:4,oppShots:8,yellows:.2,reds:0,drawRate:.16,volatility:1.5,maxWin:2,maxLoss:2,closeN:10,closeWin:.5,leadN:12,leadWin:.65,leadAnyN:15,leadLoss:.20,trailN:12,comebackWin:.25,timingN:30,against:48,forGoals:54,lateAgainst:10,lateFor:10,decisiveLate:2,earlyFirst:5,midN:30,crossN:30,cross:60,passes:1800,changes:0};
 const good={gf:2.8,shotsPer:12,finish:.29,onTarget:.68,onFinish:.54,ga:1.3,clean:.51,tackleRate:.73,blockRate:.73,pos:57,passRate:.9,duelRate:.7,throughRate:.73,throughPer:5.5,leadWin:.88,leadLoss:.12,closeWin:.8,lateAgainst:6,lateFor:16,comebackWin:.45,volatility:1.2,maxLoss:2,win:.75};
 const cases=[["bombard",{gf:4.2}],["finish",{finish:.05,shotsPer:13}],["off",{onTarget:.25}],["assassin",{shotsPer:5,finish:.4,gf:2}],["longshot",{outside:.65}],["cross",{cross:300,passes:1500}],["counter",{pos:38,gf:2.4}, {style:{name:"역습 성향"}}],["attack",{gf:3.5,ga:3.1}],["gate",{ga:4}],["wall",{ga:.5,clean:.6}],["bus",{pos:35,ga:.7,shotsPer:5}],["keeper",{oppOn:10}],["header",{headAgainst:.55}],["tackle",{tacklesPer:18,tackleRate:.35}],["cards",{yellows:1.5}],["defweak",{}, {enriched:true,lines:[{name:"수비",value:40},{name:"미드",value:80},{name:"공격",value:80}]}],["late",{lateAgainst:30}],["drama",{decisiveLate:10}],["comeback",{comebackWin:.7}],["first",{earlyFirst:20}],["hold",{leadWin:.95}],["donate",{leadLoss:.6}],["draw",{drawRate:.5}],["close",{closeWin:.95}],["possess",{pos:64,gf:.9}],["passfactory",{passesPer:110,passRate:.95}],["passfail",{passRate:.55}],["through",{throughShare:.22,throughRate:.85}],["longpass",{longShare:.30}],["midfield",{}, {enriched:true,lines:[{name:"수비",value:80},{name:"미드",value:40},{name:"공격",value:80}]}],["physical",{duelRate:.8,aerialRate:.8}],["tiki",{pos:63,passRate:.95,gf:2.8}],["swap",{changes:4}],["bp",{valueChange:{ratio:1.8,beforeWin:.7,afterWin:.3}}],["value",{valueChange:{ratio:.5,beforeWin:.3,afterWin:.7}}],["ace",{aceShare:.65}],["ranklow",{}, {ranker:{n:6,score:35}}],["roller",{volatility:3.8,maxWin:4,maxLoss:4}],["hex",good,{lines:[{name:"미드",value:75}]}],["master",{...good,win:.9,ga:.65,clean:.65},{lines:[{name:"미드",value:75}]}]];
@@ -39,7 +40,7 @@ const reportSource=fs.readFileSync(path.join(__dirname,"../site/assets/js/gosuny
 class PixelImage {set src(v){this.url=v;this.naturalWidth=1848;this.naturalHeight=1584;this.onload?.()}}
 const sandbox={module:{exports:{}},Image:PixelImage};
 vm.runInNewContext(reportSource.replace("const pixelEnabled=false;","const pixelEnabled=true;"),sandbox);
-const PM=sandbox.module.exports;assert.equal(PM.isReady(),true);
+const PM=sandbox.module.exports;assert.equal(PM.isReady(),false);PM.ready;assert.equal(PM.isReady(),true);
 for(let i=0;i<42;i++){const id=PM.memeTypes[i],src=PM.sceneSource(id);assert.equal(src.kind,"pixel");assert.equal(src.tile,i);assert.equal(src.sx,i%7*264);assert.equal(src.sy,Math.floor(i/7)*264)}
 
 
@@ -64,3 +65,19 @@ assert.ok(rendered.includes(winner.name));
 assert.ok(rendered.includes(diag.weak[0].weak));
 assert.ok(rendered.includes(diag.strong[0].strong));
 assert.ok(draws.at(-1)[0].url.includes("stadium-v2-0.png"));
+
+// Each result type downloads one small picture and draws the same pixels as the atlas would.
+{
+ const loaded=[];
+ class SceneImage {set src(v){this.url=v;loaded.push(v);const size=v.includes("/scene-")?264:v.includes("stadium-v2-")?768:0;this.naturalWidth=size;this.naturalHeight=size;if(size)this.onload?.();else this.onerror?.()}}
+ const box={module:{exports:{}},Image:SceneImage,setTimeout,clearTimeout};
+ vm.runInNewContext(reportSource.replace("const pixelEnabled=false;","const pixelEnabled=true;"),box);
+ const S=box.module.exports;
+ assert.deepEqual(loaded,[]);
+ for(const style of V2.catalog.styles){
+  loaded.length=0;S.prepare(style);
+  const own=S.typeTiles[style.id];
+  assert.ok(loaded.every(u=>u.includes(own?"/stadium-v2-":"/scene-"+S.memeTypes.indexOf(style.art)+".webp")),style.id+" "+loaded);
+ }
+}
+console.log("Every report type loads only its own picture.");

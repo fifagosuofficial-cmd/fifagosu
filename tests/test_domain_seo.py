@@ -48,3 +48,16 @@ def test_domain_metadata_and_sitemap(tmp_path):
     for route in ("/api/community/me", "/api/community/traffic", "/api/community/admin",
                   "/api/community/mine", "/api/summary", "/api/boost", "/admin/", "/mypage/"):
         assert not permitted(route)
+
+
+def test_short_notice_lists_stay_out_of_search_but_keep_working(tmp_path):
+    from bs4 import BeautifulSoup
+    out = tmp_path / "site"
+    build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
+    sitemap = (out / "sitemap.xml").read_text("utf-8")
+    for route in ("news", "patch"):
+        doc = BeautifulSoup((out / route / "index.html").read_text("utf-8"), "html.parser")
+        assert doc.select_one('meta[name="robots"]')["content"] == "noindex"
+        assert f"fifagosu.com/{route}/" not in sitemap
+        assert doc.select_one(f'nav.menu a[href="/{route}/"]')
+    assert "https://fifagosu.com/events/" in sitemap

@@ -60,8 +60,8 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
     out.mkdir()
     (out / "calc.html").write_text("old", encoding="utf-8")
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["AI 스쿼드", "메타 연구소", "전적 진단", "게시판", "킥킥"]
-    groups = [["소식", ["피파고수 분석", "FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "선수 거래소", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]]]
+    expected = ["분석", "AI 스쿼드", "메타 연구소", "전적 진단", "게시판", "킥킥"]
+    groups = [["소식", ["FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "선수 거래소", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]]]
     for file in ("index.html", "board/index.html", "news/index.html", "analysis/index.html", "patch/index.html", "sim/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         bubble = doc.select_one("nav.menu > a.nav-diag-feature .fg-diag-bubble")

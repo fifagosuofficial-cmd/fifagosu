@@ -36,6 +36,7 @@ def candidates(pool, checked, tick, bonus, limit=24, attempted=None):
         if not isinstance(row,list) or len(row)<4:
             continue
         spid, _, base_ovr, prices = row[:4]
+        quiet = row[4] if len(row) > 4 else 0
         if (type(spid) is not int or not 10**7<=spid<10**9
                 or type(base_ovr) is not int or not isinstance(prices,list)):
             continue
@@ -56,7 +57,8 @@ def candidates(pool, checked, tick, bonus, limit=24, attempted=None):
             # the three ranking maxima are tracked independently.
             if buy>v["buy"]:
                 v["buy"],v["item"]=buy,(spid,g,ovr)
-            if buy>=1_000_000:
+            # Rankings put rarely traded sale prices last, so they do not lead the warmup either.
+            if buy>=1_000_000 and not quiet>>g&1:
                 v["count"]+=1
                 v["profit"]=max(v["profit"],margin)
                 v["life"]=max(v["life"],life)

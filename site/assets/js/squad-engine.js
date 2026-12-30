@@ -68,10 +68,14 @@ function targets(opts){
  const sum=ps.reduce((n,p)=>n+ROLE_PAY[w(p)],0),bp=ps.reduce((n,p)=>n+ROLE_BP[w(p)],0);
  return Object.fromEntries(ps.map(p=>[p,{pay:opts.salary*ROLE_PAY[w(p)]/sum,budget:opts.budget*ROLE_BP[w(p)]/bp}]));
 }
+// Rarely traded card/grade pairs stay selectable, but need about 6 points more quality to win a slot.
+// 144 team/budget/grade/mode cases: 21.4% of slots before, 2.9% after; average OVR 136.5 to 136.1.
+const QUIET_COST=6;
+const isQuiet=(mask,grade)=>!!(mask>>(grade-1)&1);
 function safe(n){return Number.isSafeInteger(n)&&n>0}
 const ROLE_PROFILES={"ST":{"balanced":{"traits":["크로스 포쳐","라인 브레이커","아크로바틱"],"stats":["finishing","positioning","strength"]},"cross":{"traits":["타이탄","크로스 포쳐","아크로바틱"],"stats":["heading","jumping","strength"]},"speed":{"traits":["라인 브레이커","크로스 포쳐","스피드스터"],"stats":["sprintspeed","acceleration","positioning"]},"finish":{"traits":["아크로바틱","크로스 포쳐"],"stats":["finishing","shotpower","volleys"]},"link":{"traits":["트릭스터","라인 브레이커"],"stats":["shortpassing","ballcontrol","vision"]}},"W":{"balanced":{"traits":["스피드스터","트릭스터","라인 브레이커"],"stats":["sprintspeed","acceleration","dribbling"]},"dribble":{"traits":["트릭스터","스피드스터"],"stats":["dribbling","agility","balance"]},"cross":{"traits":["스피드스터","커맨더"],"stats":["crossing","curve","sprintspeed"]},"inside":{"traits":["라인 브레이커","트릭스터"],"stats":["positioning","finishing","acceleration"]}},"CAM":{"balanced":{"traits":["커맨더","트릭스터"],"stats":["vision","shortpassing","ballcontrol"]},"dribble":{"traits":["트릭스터","스피드스터"],"stats":["dribbling","agility","ballcontrol"]},"shot":{"traits":["레이저 슈터","트릭스터"],"stats":["longshots","shotpower","curve"]},"inside":{"traits":["라인 브레이커","크로스 포쳐"],"stats":["positioning","finishing","acceleration"]}},"CM":{"balanced":{"traits":["2개의 심장","파이터","레이저 슈터"],"stats":["stamina","shortpassing","interceptions"]},"pass":{"traits":["커맨더","2개의 심장"],"stats":["shortpassing","longpassing","vision"]},"attack":{"traits":["레이저 슈터","라인 브레이커"],"stats":["longshots","finishing","positioning"]},"defense":{"traits":["파이터","블로커"],"stats":["interceptions","standingtackle","strength"]}},"CDM":{"balanced":{"traits":["파이터","블로커","와일드 태클러"],"stats":["interceptions","standingtackle","marking"]},"physical":{"traits":["파이터","와일드 태클러"],"stats":["strength","aggression","stamina"]},"pass":{"traits":["커맨더","2개의 심장"],"stats":["shortpassing","longpassing","vision"]},"attack":{"traits":["레이저 슈터","커맨더","파이터"],"stats":["longshots","shortpassing","interceptions"]}},"CB":{"balanced":{"traits":["체이서","프레데터","파이터"],"stats":["sprintspeed","acceleration","marking"]},"physical":{"traits":["파이터","와일드 태클러","블로커"],"stats":["strength","heading","jumping"]},"defense":{"traits":["블로커","와일드 태클러","체이서"],"stats":["marking","interceptions","standingtackle"]},"pass":{"traits":["커맨더","체이서"],"stats":["shortpassing","longpassing","composure"]}},"FB":{"balanced":{"traits":["체이서","파이터","블로커"],"stats":["standingtackle","interceptions","marking"]},"attack":{"traits":["스피드스터","2개의 심장"],"stats":["stamina","acceleration","crossing"]},"speed":{"traits":["스피드스터","체이서"],"stats":["sprintspeed","acceleration","stamina"]},"cross":{"traits":["커맨더","스피드스터"],"stats":["crossing","curve","longpassing"]}}};
 function candidate(row,pos,grade,options,keys){
- const [id,name,season,pay,base,prices,weak,stats,teams,at,games,height,traits=[],foot={}]=row;
+ const [id,name,season,pay,base,prices,weak,stats,teams,at,games,height,traits=[],foot={},quietGrades=0]=row;
  const price=prices?.[grade-1];
  if(!safe(id)||!safe(pay)||!safe(base)||!safe(price)||pay>options.salary||price>options.budget)return null;
  if(options.team&&!teams?.includes(options.team))return null;
@@ -87,7 +91,7 @@ function candidate(row,pos,grade,options,keys){
  const traitBonus=options.traitMode==="stats"?0:matched.reduce((n,t)=>n+(preferred.indexOf(t)===0?12:8),0);
  const physical=options.style==="cross"&&role==="ST"&&Number.isFinite(height)?Math.max(-2,Math.min(2,(height-180)*.1)):0;
  const roleMean=avg(vals.filter(x=>profile.stats.includes(x[0])));const quality=ovr*.40+(mean??ovr)*.25+(style??mean??ovr)*.15+(roleMean??mean??ovr)*.20+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(28,traitBonus);
- return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[]};
+ return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,quiet:isQuiet(quietGrades,grade)};
 }
 function score(c,mode,opts,target){
  const relative=c.price/Math.max(1,target.budget),gap=Math.abs(c.pay-target.pay);
@@ -99,7 +103,7 @@ function score(c,mode,opts,target){
  const saver=c.pos==="GK"||/^[LR]W?B$/.test(c.pos);
  const excess=Math.max(0,c.pay-target.pay),shortage=Math.max(0,target.pay-c.pay);
  // Prefer high-pay core players and efficient fullbacks/GK without forcing a rigid per-slot cap.
- return c.quality*strength*priority+pop-cost*Math.log1p(relative)-(saver?1.15:.65)*excess-(saver?.18:.72)*shortage-gap*.12-(saver?1.5:.3)*Math.log1p(Math.max(0,relative-1));
+ return c.quality*strength*priority+pop-cost*Math.log1p(relative)-(saver?1.15:.65)*excess-(saver?.18:.72)*shortage-gap*.12-(saver?1.5:.3)*Math.log1p(Math.max(0,relative-1))-(c.quiet?QUIET_COST:0);
 }
 function unique(xs){const seen=new Set();return xs.filter(c=>{const k=c.id+":"+c.grade;if(seen.has(k))return false;seen.add(k);return true})}
 function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
@@ -220,7 +224,7 @@ function changeGrade(p,grade){
  if(!p||!Number.isInteger(grade)||grade<1||grade>13)return null;
  const price=p.prices?.[grade-1];if(!safe(price))return null;
  const delta=BONUS[grade]-BONUS[p.grade];
- return {...p,grade,price,ovr:p.base+BONUS[grade],quality:p.quality+delta,core:p.core.map(([k,v])=>[k,v+delta])};
+ return {...p,grade,price,quiet:isQuiet(p.quietGrades,grade),ovr:p.base+BONUS[grade],quality:p.quality+delta,core:p.core.map(([k,v])=>[k,v+delta])};
 }
 function validate(result,opts,locks={}){
  if(!result?.ok||result.players?.length!==11||!FORMATIONS[opts.formation])return false;

@@ -13,6 +13,7 @@
   rules/*.json                         crawler/rules/ 손 관리 규칙표 사본
   market/all_card_history/{0..199}.json 전체 카드 1~13강 최근 45일 시세 (1년 보관본은 price_archive.py)
   market/summary.json                  홈 '오늘의 시장': 강화별 급등·급락·인기 TOP, 시장 지수, 신규 카드
+  market/pool.json                     카드별 1~13강 시세 [id, 이름, OVR, 시세 13개, 거래 드묾 13비트(없으면 생략)]
   diag/market.json, market-{0..199}.json 전적 진단: 카드별 현재 시세와 1·7·30일 등락 조회
   diag/opponent-teamcolors.json       전적 진단: 상대 카드 ID별 시즌 소속 클럽·국가 팀컬러
   reco/{GK,CB,FB,DM,CM,WM,AM,W,ST}.json 전적 진단 '대체 추천' 후보(포지션 묶음별, 그룹당 약 300KB 이하)
@@ -37,10 +38,10 @@ import requests
 
 try:
     from .market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves
-    from .fg_index import load_recent
+    from .fg_index import load_recent, mark_quiet
 except ImportError:  # python crawler/derive.py 실행 경로
     from market_rank import MAX_SAFE_INTEGER, merge_market_moves, rank_market_moves
-    from fg_index import load_recent
+    from fg_index import load_recent, mark_quiet
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = Path(os.environ.get("FG_DATA", ROOT / "data"))
@@ -900,6 +901,10 @@ def run(data=DATA, date=None, meta_get=None, no_meta=False, client=None):
         except Exception as e:  # 홈 요약 실패가 수집 저장을 막지 않게
             log("시장 요약 실패:", e.__class__.__name__, str(e)[:180])
             summary["market"] = "error"
+        try:
+            summary["quiet_cards"] = mark_quiet(data)
+        except Exception as e:  # 거래 드묾 표시가 없어도 시세는 그대로 보여요
+            log("거래 드묾 계산 실패:", e.__class__.__name__, str(e)[:180])
     try:
         summary.update(step_reco(data))
     except Exception as e:  # 추천 후보 실패도 수집 저장을 막지 않게(이전 파일 유지)

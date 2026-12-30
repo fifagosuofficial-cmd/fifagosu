@@ -420,6 +420,10 @@ dialog::backdrop { background: rgba(6, 13, 17, .62); backdrop-filter: blur(2px);
 .portal-login-button:hover { color: var(--fg-primary) !important; }
 .home-lower-grid { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(280px,.75fr) minmax(280px,.75fr); gap: 14px; align-items: stretch; min-width: 0; }
 .home-lower-grid > * { min-width: 0; max-width: 100%; }
+@media (min-width: 761px) {
+  #v-home .home-lower-grid:not(:has(> .mk-new)) { grid-template-columns: minmax(0,1.25fr) minmax(0,1fr); }
+  #v-home .home-lower-grid:not(:has(> .mk-new)) > .home-events { grid-column: auto; }
+}
 #homeNewCards { overflow: hidden; padding: 13px 14px; }
 #homeNewCards h2 { margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--fg-border); font-size: 15px; }
 #homeNewCards .mk-chips { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; }

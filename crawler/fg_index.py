@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -15,6 +16,20 @@ BASIS = "fg-breadth-chain-v1"
 BASE = 1000.0
 RECENT_DAYS = 10        # Longest site comparison is 7 days; the rest absorbs missed scans.
 KEEP_VALID = 3          # Ranking needs up to three observations (market_rank.MIN_OBSERVATIONS).
+
+SHARDS = 200
+# 거래 드묾: 최근 한 달 동안 가격이 바뀐 날이 10%도 안 되는 카드·강화. 매물이 없다는 뜻은 아니에요.
+QUIET_DAYS = 35
+QUIET_RATIO = 0.1
+QUIET_MIN = 14          # 비교할 날이 이보다 적으면(신규 카드) 판단하지 않아요.
+
+# 인기 카드 지수: 랭커가 최근 7일에 3번 이상 쓴 카드의 5강 시세. FG 지수와 따로 저장해요.
+POPULAR_BASIS = "ranker-grade5-trimmed-chain-v1"
+POPULAR_GRADE = "5"
+POPULAR_USES = 3
+POPULAR_MIN = 100       # 표본이 이보다 적은 날은 전날 카드 묶음을 그대로 써요.
+POPULAR_COVER = 0.7     # 묶음의 70%가 안 되는 날은 건너뛰고 다음 날과 바로 이어요.
+POPULAR_TRIM = 0.1      # 가장 많이 오른 10%와 내린 10%는 빼고 평균 내요.
 
 
 def load(path, default):
@@ -61,6 +76,43 @@ def load_recent(data, dates, days=RECENT_DAYS):
             out[card] = {grade: [(names.setdefault(day, day), value) for day, value in trim(rows, cutoff)]
                          for grade, rows in grades.items()}
     return out
+
+
+def snapshot_dates(data):
+    meta = load(Path(data) / "market/all_card_history_dates.json", {})
+    return sorted(set(meta.get("dates", []))) if meta.get("basis") == "full-list-snapshots" else []
+
+
+def quiet(rows, since=""):
+    """Whether a price changed on under 10% of its observed days. Missed scans are skipped, not counted as still."""
+    prices = [value for day, value in rows if day >= since and valid(value)]
+    days = len(prices) - 1
+    return days >= QUIET_MIN and sum(a != b for a, b in zip(prices, prices[1:])) < QUIET_RATIO * days
+
+
+def quiet_since(dates):
+    return (dt.date.fromisoformat(dates[-1]) - dt.timedelta(days=QUIET_DAYS)).isoformat() if dates else ""
+
+
+def mark_quiet(data, only_missing=False):
+    """Add one 13-bit number per card to market/pool.json: bit (grade - 1) means rarely traded."""
+    data = Path(data)
+    path = data / "market/pool.json"
+    pool = load(path, {})
+    dates = snapshot_dates(data)
+    if not pool.get("items") or not dates or (only_missing and "quiet" in pool):
+        return None
+    since = quiet_since(dates)
+    masks = {}
+    for shard in range(SHARDS):
+        for card, grades in load(data / "market/all_card_history" / f"{shard}.json", {}).items():
+            mask = sum(1 << (int(grade) - 1) for grade, rows in grades.items() if quiet(rows, since))
+            if mask:
+                masks[int(card)] = mask
+    pool["items"] = [row[:4] + ([masks[row[0]]] if row[0] in masks else []) for row in pool["items"]]
+    pool["quiet"] = {"days": QUIET_DAYS, "ratio": QUIET_RATIO, "minimum": QUIET_MIN}
+    write(path, pool)
+    return len(masks)
 
 
 def new_card_dates(data):
@@ -134,17 +186,82 @@ def build_index(data, history=None, dates=None, listed=None, new_dates=None, min
     return {"basis": BASIS, "points": points, "latestSnapshot": dates[-1] if dates else None}
 
 
+def build_popular(data, refresh=False):
+    """Chain the grade-5 prices of cards rankers use; published points never change.
+
+    Each step uses the card list saved with the previous point, so a card that became
+    popular after its price rose cannot lift the index. Only the very first run fills
+    earlier days, with the list known on that day (``backfilledTo``).
+    """
+    data = Path(data)
+    dates = snapshot_dates(data)
+    saved = load(data / "market/popular_index.json", {})
+    if saved.get("basis") != POPULAR_BASIS:
+        saved = {"basis": POPULAR_BASIS, "points": [], "basket": [], "latestSnapshot": None}
+    if not dates or (saved["latestSnapshot"] == dates[-1] and not refresh):
+        return saved
+    usage = load(data / "market/ranker_usage.json", {}).get("cards") or []
+    picked = {str(card["id"]) for card in usage if (card.get("uses") or 0) >= POPULAR_USES}
+    wanted = picked | set(saved["basket"])
+    since = quiet_since(dates)
+    prices, still = {}, set()
+    for shard in range(SHARDS):
+        ids = [card for card in wanted if int(card) % SHARDS == shard]
+        rows_by_card = load(data / "market/all_card_history" / f"{shard}.json", {}) if ids else {}
+        for card in ids:
+            rows = rows_by_card.get(card, {}).get(POPULAR_GRADE, [])
+            prices[card] = {day: value for day, value in rows if valid(value)}
+            if quiet(rows, since):
+                still.add(card)
+    picked = sorted(card for card in picked - still if prices[card])
+    points, basket = list(saved["points"]), saved["basket"]
+    backfilled = saved.get("backfilledTo")
+    if not points:
+        basket, backfilled = picked, dates[-1]
+        first = next((day for day in dates if sum(day in prices[card] for card in basket)
+                      >= POPULAR_COVER * len(basket)), None)
+        if len(basket) < POPULAR_MIN or not first:
+            return saved
+        points = [{"date": first, "value": BASE, "sample": None}]
+    for day in [day for day in dates if day > points[-1]["date"]]:
+        last = points[-1]
+        moves = sorted(math.log(prices[card][day] / prices[card][last["date"]]) for card in basket
+                       if day in prices[card] and last["date"] in prices[card])
+        if len(moves) < POPULAR_COVER * len(basket):
+            continue
+        cut = int(len(moves) * POPULAR_TRIM)
+        kept = moves[cut:len(moves) - cut]
+        points.append({"date": day, "value": round(last["value"] * math.exp(sum(kept) / len(kept)), 8),
+                       "sample": len(moves), "from": last["date"]})
+    return {"basis": POPULAR_BASIS, "points": points, "latestSnapshot": dates[-1], "backfilledTo": backfilled,
+            "basket": picked if len(picked) >= POPULAR_MIN else basket}
+
+
+def write(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), "utf-8")
+    tmp.replace(path)
+
+
 def persist(data):
     data = Path(data)
     result = build_index(data)
     if result["points"]:
-        path = data / "market/fg_index.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(result, ensure_ascii=False, separators=(",", ":")), "utf-8")
-        tmp.replace(path)
+        write(data / "market/fg_index.json", result)
     print(f"FG INDEX: {len(result['points'])} actual snapshot points")
+    try:
+        popular = build_popular(data, refresh=True)
+        if popular["points"]:
+            write(data / "market/popular_index.json", popular)
+        print(f"POPULAR INDEX: {len(popular['points'])} points, {len(popular['basket'])} cards for the next day")
+    except Exception as error:  # noqa: BLE001 — the second line must never stop the daily save and deploy
+        print("::warning::POPULAR INDEX skipped:", error.__class__.__name__, str(error)[:180])
 
 
 if __name__ == "__main__":
-    persist(sys.argv[1] if len(sys.argv) > 1 else "data")
+    folder = next((arg for arg in sys.argv[1:] if not arg.startswith("--")), "data")
+    if "--mark-quiet" in sys.argv:
+        print("QUIET CARDS:", mark_quiet(folder, only_missing=True))
+    else:
+        persist(folder)

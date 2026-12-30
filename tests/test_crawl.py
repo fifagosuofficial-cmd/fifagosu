@@ -139,3 +139,93 @@ def test_dr_missing_detail_is_prioritized(tmp_path):
             assert form["spid"] == 881000002
             return (FX / "preview.html").read_text("utf-8")
     assert fgcrawl.cmd_detail(PreviewClient(), st, 1, 1) == 1
+
+
+class FakeClock:
+    """Runs the crawl loop without real waiting."""
+    def __init__(self):
+        self.now, self.rests = 0.0, []
+
+    def time(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.rests.append(seconds / 60)
+        self.now += seconds
+
+    @staticmethod
+    def strftime(_):
+        return "00:00:00"
+
+
+def run_full(tmp_path, monkeypatch, cards, answer, minutes=270):
+    """cards: {season: known count}, answer(season, minute) -> cards Nexon returns at that moment."""
+    clock, calls = FakeClock(), []
+    monkeypatch.setattr(fgcrawl, "time", clock)
+    monkeypatch.setattr(fgcrawl, "fetch_seasons", lambda: list(cards))
+    store = fgcrawl.Store(tmp_path)
+    for season, count in cards.items():
+        for n in range(count):
+            store.put("list", {"spid": season * 1_000_000 + n, "at": "2026-12-20T05:00:00+09:00", "price": [1], "games": 0})
+        store.state["seasons"][str(season)] = "2026-12-20T05:00:00+09:00"
+
+    def list_season(_client, season, _deadline):
+        count = answer(season, clock.now / 60)
+        clock.now += 60
+        calls.append((season, count))
+        return {season * 1_000_000 + n: {"spid": season * 1_000_000 + n, "price": [2], "games": 0}
+                for n in range(count)}, True, 0
+
+    monkeypatch.setattr(fgcrawl, "list_season", list_season)
+    client = type("C", (), {"count": 0, "bytes": 0})()
+    fgcrawl.cmd_list(client, store, "full", minutes, full_snapshot=True)
+    fresh = sum(r["price"] == [2] for r in store.all("list").values())
+    return store, calls, clock, fresh
+
+
+def test_empty_lists_are_fetched_again_after_a_rest(tmp_path, monkeypatch):
+    cards = {season: 100 for season in range(300, 320)}
+    # Nexon answers with empty lists from minute 5 to minute 20.
+    store, calls, clock, fresh = run_full(tmp_path, monkeypatch, cards,
+                                          lambda season, minute: 0 if 5 <= minute < 20 else 100)
+    assert fresh == 2000 and store.state["full_at"] and "full_started" not in store.state
+    assert clock.rests == [3, 5, 10]          # Waiting, not hammering, while the list stays empty.
+    assert len(calls) <= len(cards) + 5
+
+
+def test_partly_empty_season_is_not_marked_complete(tmp_path, monkeypatch):
+    cards = {319: 600, 320: 100, 321: 100}
+    seen = []
+
+    def answer(season, _minute):
+        seen.append(season)
+        return 150 if season == 319 and seen.count(319) == 1 else cards[season]
+
+    store, calls, clock, fresh = run_full(tmp_path, monkeypatch, cards, answer)
+    assert [season for season, _ in calls] == [319, 320, 321, 319]
+    assert fresh == 800 and clock.rests == [] and store.state["full_at"]
+
+
+def test_long_outage_leaves_the_day_incomplete_instead_of_partial(tmp_path, monkeypatch, capsys):
+    cards = {season: 100 for season in range(300, 320)}
+    store, calls, clock, _ = run_full(tmp_path, monkeypatch, cards, lambda season, minute: 0)
+    assert not store.state["full_at"] and store.state["full_started"]
+    assert len(calls) <= 25 and clock.now <= 270 * 60
+    assert "::warning" in capsys.readouterr().out
+
+
+def test_cards_really_removed_by_nexon_do_not_block_the_day(tmp_path, monkeypatch):
+    cards = {season: 500 for season in range(300, 320)}
+    cards[320] = 40
+    store, calls, clock, _ = run_full(tmp_path, monkeypatch, cards,
+                                      lambda season, _: 20 if season == 320 else cards[season])
+    assert store.state["full_at"] and calls.count((320, 20)) == fgcrawl.SHORT_TRIES
+    assert sum(clock.rests) <= 10
+
+
+def test_known_cards_forget_cards_missing_for_days(tmp_path):
+    store = fgcrawl.Store(tmp_path)
+    for n, at in enumerate(["2026-12-20T05:00:00+09:00", "2026-12-21T05:00:00+09:00", "2026-12-10T05:00:00+09:00"]):
+        store.put("list", {"spid": 319000000 + n, "at": at})
+    assert fgcrawl.known_cards(store) == {319: 2}
+    assert not fgcrawl.looks_short(498, 500) and fgcrawl.looks_short(0, 2) and fgcrawl.looks_short(1630, 6291)

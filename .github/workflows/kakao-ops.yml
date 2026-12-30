@@ -69,6 +69,9 @@ jobs:
           days=$(( ($(date +%s) - $(date -d "$last" +%s)) / 86400 ))
           echo "마지막 코드 변경 후 ${days}일"
           if (( days < 45 )); then exit 0; fi
+          failed=0
           for file in crawl.yml news.yml kakao-ops.yml warm-boost-cache.yml probability-collect.yml asset-daily.yml; do
-            gh api -X PUT "repos/$GH_REPO/actions/workflows/$file/enable" && echo "연장: $file"
+            if gh api -X PUT "repos/$GH_REPO/actions/workflows/$file/enable"; then echo "연장: $file"
+            else echo "::error title=예약 작업 연장 실패::$file"; failed=1; fi
           done
+          exit "$failed"

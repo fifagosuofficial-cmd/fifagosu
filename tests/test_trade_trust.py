@@ -91,6 +91,25 @@ def test_quiet_marks_reach_pool_squad_catalog_and_mini_game(tmp_path):
     assert len(read(tmp_path, "out/fun/price-pool.json")["groups"][0]["cards"]) == 12
 
 
+def test_replacement_lists_get_quiet_and_side_marks(tmp_path):
+    base = [0] * 9 + [[], 0]
+    items = [[card, *base[1:]] for card in (100000001, 100000002, 100000003)]
+    put(tmp_path, "market/pool.json", {"quiet": {}, "items": [[100000001, "가", 1, [], 17], [100000002, "나", 1, []]]})
+    put(tmp_path, "list/1.json", {"100000001": {"pos": [["RB", 100], ["LB", 100]]}})
+    put(tmp_path, "list/2.json", {"100000002": {"pos": [["LB", 100], ["LWB", 98], ["CB", 90]]}})
+    put(tmp_path, "list/3.json", {"100000003": {"pos": [["RWB", 100]]}})
+    for group in ("FB", "CB"):
+        put(tmp_path, f"reco/{group}.json", {"g": group, "fields": derive.RECO_FIELDS, "items": items})
+    for _ in range(2):          # 다시 돌려도 쌓이지 않아요.
+        fg_index.mark_reco(tmp_path)
+        assert read(tmp_path, "reco/FB.json")["items"] == [items[0] + [17], items[1] + [0, 2], items[2] + [0, 1]]
+        assert read(tmp_path, "reco/CB.json")["items"] == [items[0] + [17], *items[1:]]
+    assert fg_index.mark_reco(tmp_path / "none") == 0
+    # 측면 미드필더로는 양쪽, 윙어로는 오른쪽만 뛰는 카드
+    names = {"RM", "LM", "RW", "RB"}
+    assert [fg_index.reco_side(group, names) for group in ("WM", "W", "FB", "CB")] == [0, 1, 1, 0]
+
+
 def test_catalog_and_marks_work_with_older_data(tmp_path):
     assert fg_index.mark_quiet(tmp_path) is None
     put(tmp_path, "market/pool.json", {"date": "2026-12-29", "items": [[1000001, "가", 110, [1000] * 13]]})

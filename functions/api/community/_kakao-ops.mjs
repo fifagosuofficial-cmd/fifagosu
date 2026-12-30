@@ -115,17 +115,22 @@ export async function connectKakao(db, env, code) {
   });
 }
 
-async function send(db, env, sealed, text) {
+// 갱신 토큰은 두 달짜리예요. 쓸 때마다 확인하고, 카카오가 새 토큰을 주면(만료 한 달 전부터) 바로 바꿔 저장해요.
+async function accessToken(db, env, sealed) {
   const packed = Uint8Array.from(atob(sealed),c=>c.charCodeAt(0));
   const refresh_token = new TextDecoder().decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:packed.slice(0,12)},await tokenKey(env),packed.slice(12)));
   const token = await tokenRequest(env,{grant_type:"refresh_token",refresh_token});
   if (token.refresh_token) await storeToken(db,env,token.refresh_token);
+  return token.access_token;
+}
+
+async function sendText(access, text) {
   const link = ORIGIN + "/admin/";
   let response;
   try {
     response = await fetch("https://kapi.kakao.com/v2/api/talk/memo/default/send", {
       method:"POST", redirect:"manual", signal:AbortSignal.timeout(10000),
-      headers:{Authorization:"Bearer "+token.access_token},
+      headers:{Authorization:"Bearer "+access},
       body:new URLSearchParams({template_object:JSON.stringify({object_type:"text",text,link:{web_url:link,mobile_web_url:link},button_title:"관리자 열기"})})
     });
   } catch {
@@ -151,7 +156,7 @@ const diff = (current, previous, compact) => {
 };
 
 const events = "(SELECT visitor,page,source,kind FROM traffic_events WHERE day=? UNION ALL SELECT visitor,page,source,type='page' AS kind FROM traffic_events_v2 WHERE day=?)";
-async function report(db, day, settings, test) {
+async function report(db, day, settings, test, note) {
   const q = (sql,...args) => db.prepare(sql).bind(...args);
   const statements = [];
   if (settings.daily) {
@@ -195,22 +200,55 @@ async function report(db, day, settings, test) {
     if (counts.length) parts.push("",...(compact?[counts.join(" · ")]:counts));
     return parts.join("\n");
   }
-  const message = format(false);
-  return message.length <= 200 ? message : format(true);
+  const drafts = [format(false),format(true)];
+  if (note) drafts.unshift(...drafts.map(text => text+"\n\n"+note));
+  return drafts.find(text => text.length <= 200) ?? drafts.at(-1);
 }
 
-export async function deliverKakao(db, env, test = false) {
+// 시세 수집 실패 같은 고장 알림. 같은 key 는 한 번만 보내고, 하나라도 못 보내면 failed 로 알려서 깃허브 작업이 실패로 끝나게 해요.
+export async function sendAlerts(db, env, issues) {
+  if (!issues.length) return {status:"clear",issues:[]};
+  const texts = issues.map(issue => issue.text);
+  try {
+    await openKakao(db);
+    await db.prepare("CREATE TABLE IF NOT EXISTS ops_alerts (key TEXT PRIMARY KEY, sent INTEGER NOT NULL)").run();
+    return await locked(db, async state => {
+      const fresh = [];
+      for (const issue of issues) {
+        if (!await db.prepare("SELECT key FROM ops_alerts WHERE key=?").bind(issue.key).first()) fresh.push(issue);
+      }
+      if (!fresh.length) return {status:"already_sent",issues:texts};
+      requireConfig(env);
+      if (!state.token) throw new KakaoError("관리자 화면에서 카카오 계정을 연결해 주세요.",409);
+      const access = await accessToken(db,env,state.token), now = Math.floor(Date.now()/1000);
+      for (const issue of fresh) {
+        await sendText(access,"⚠️ 피파고수 알림\n"+issue.text);
+        await db.prepare("INSERT OR REPLACE INTO ops_alerts(key,sent) VALUES(?,?)").bind(issue.key,now).run();
+      }
+      await db.prepare("DELETE FROM ops_alerts WHERE sent<?").bind(now-90*DAY).run();
+      return {status:"sent",sent:fresh.length,issues:texts};
+    });
+  } catch (error) {
+    return {status:"failed",message:error instanceof KakaoError ? error.message : "알림을 보내지 못했습니다.",issues:texts};
+  }
+}
+
+export async function deliverKakao(db, env, test = false, note = "") {
   await openKakao(db);
   return locked(db, async state => {
     const settings = JSON.parse(state.settings);
-    if (!test && !sections.some(key=>settings[key])) return {status:"disabled"};
+    if (!test && !sections.some(key=>settings[key])) {
+      // 매일 보고를 꺼 두어도 고장 알림은 보내야 하니 토큰이 만료되지 않게 갱신만 해요.
+      if (state.token && kakaoConfigured(env)) await accessToken(db,env,state.token);
+      return {status:"disabled"};
+    }
     requireConfig(env);
     if (!state.token) throw new KakaoError("관리자 화면에서 카카오 계정을 연결해 주세요.",409);
     const day = Math.floor((Date.now()/1000+KST)/DAY)-1;
     if (!test && state.sent >= day) return {status:"already_sent",day:date(day)};
-    const message = await report(db,day,test ? {...settings,daily:true} : settings,test);
+    const message = await report(db,day,test ? {...settings,daily:true} : settings,test,note);
     if (message.length > 200) throw new KakaoError("카카오 메시지 길이를 초과했습니다.");
-    await send(db,env,state.token,message);
+    await sendText(await accessToken(db,env,state.token),message);
     if (!test) await db.prepare("UPDATE kakao_ops SET sent=? WHERE id=1").bind(day).run();
     return {status:"sent",...(test ? {} : {day:date(day)})};
   });

@@ -119,3 +119,88 @@ def test_run_with_mock_relay_writes_file(tmp_path):
     assert 6.5 < saved["52"]["groups"]["CB"]["avg"] < 7.6
     assert saved["src"]["matches"] > 0 and out["50"]["n"] >= rating.MIN_MATCHES
     assert api.details <= 200
+
+
+# ---------------------------------------------------------------- 여러 날 합치기
+
+NOW = rating.dt.datetime.now(rating.KST)
+
+
+def world(rows, played=None):
+    """rows: {경기 ID: CB 평점}. 시드 한 명의 최근 경기 목록으로 돌려주는 모의 중계"""
+    when = (played or NOW).isoformat()
+
+    def get(path):
+        if path.startswith("/fconline/v1/id"):
+            return 200, {"ouid": "s"}
+        if path.startswith("/fconline/v1/user/match"):
+            return 200, list(rows) if "ouid=s&" in path else []
+        if path.startswith("/matches"):
+            return 200, [{"matchId": i, "matchType": 52, "matchDate": when, "matchInfo": [
+                side("s", 900, [(5, rows[i])] * 2), side(i + "o", 2000, [(5, 9)])]} for i in path.split("ids=")[1].split(",")]
+        return 404, None
+    return get
+
+
+def go(tmp_path, rows, played=None):
+    return rating.run(api_of(world(rows, played)), ["s"], tmp_path)
+
+
+def shift(tmp_path, days):
+    """저장된 하루치 합계를 days 일 전 것으로 옮겨요."""
+    path = tmp_path / rating.DAYS_FILE
+    saved = json.loads(path.read_text("utf-8"))
+    saved["days"] = {(rating.dt.date.fromisoformat(d) - rating.dt.timedelta(days=days)).isoformat(): v
+                     for d, v in saved["days"].items()}
+    path.write_text(json.dumps(saved), "utf-8")
+
+
+def test_days_add_up_and_a_match_is_counted_once(tmp_path):
+    first = go(tmp_path, {f"a{i}": 6.0 for i in range(30)})
+    assert first["52"]["groups"]["CB"] == {"avg": 6.0, "n": 60, "basis": "≤900"} and first["52"]["days"] == 1
+    shift(tmp_path, 1)
+    # 다음 날: 어제 센 20경기가 또 오고 새 경기는 10개 → 새 경기만 더해요.
+    second = go(tmp_path, {**{f"a{i}": 6.0 for i in range(20)}, **{f"b{i}": 8.0 for i in range(10)}})
+    assert second["52"]["groups"]["CB"] == {"avg": 6.5, "n": 80, "basis": "≤900"}
+    assert (second["52"]["n"], second["52"]["days"]) == (40, 2)
+    # 같은 날 한 번 더 돌아도 늘지 않아요.
+    again = go(tmp_path, {**{f"a{i}": 6.0 for i in range(20)}, **{f"b{i}": 8.0 for i in range(10)}})
+    assert again["52"]["groups"] == second["52"]["groups"] and again["52"]["n"] == 40
+    # 28일이 지난 날은 빠져요.
+    shift(tmp_path, rating.KEEP_DAYS - 1)
+    third = go(tmp_path, {f"c{i}": 7.0 for i in range(20)})
+    assert third["52"]["groups"]["CB"] == {"avg": round((8 * 20 + 7 * 40) / 60, 2), "n": 60, "basis": "≤900"}
+
+
+def test_old_matches_are_not_counted_every_day(tmp_path):
+    go(tmp_path, {f"n{i}": 6.0 for i in range(30)})
+    out = go(tmp_path, {f"o{i}": 9.0 for i in range(30)}, NOW - rating.dt.timedelta(days=40))
+    assert out["52"]["groups"]["CB"]["avg"] == 6.0
+
+
+def test_first_run_starts_from_the_published_file(tmp_path):
+    lab = rating.compact_match({"matchId": "p0", "matchType": 52, "matchDate": NOW.isoformat(), "matchInfo": [
+        {"matchDetail": {"matchEndType": 0, "matchResult": "승"}}, {"matchDetail": {"matchEndType": 0, "matchResult": "패"}}]}, "52")
+    assert lab[0][:10] == rating.match_key("52", "p0")
+    (tmp_path / "meta-lab-samples.json").write_text(json.dumps({"version": 4, "matches": {lab[0]: lab[1]}}), "utf-8")
+    yesterday = (NOW - rating.dt.timedelta(days=1)).isoformat(timespec="seconds")
+    old = {"updated": yesterday, "52": {"n": 25, "groups": {"CB": {"avg": 6.0, "n": 50, "basis": "≤900"}}, "pos": {},
+           "performance": {"groups": {"CB": {"n": 50, "metrics": {"tackle": {"avg": 0.5, "n": 40, "den": 80}}}}, "cohorts": {}}}}
+    (tmp_path / "rating.json").write_text(json.dumps(old), "utf-8")
+    out = go(tmp_path, {"p0": 9.9, **{f"q{i}": 7.0 for i in range(25)}})
+    assert out["52"]["groups"]["CB"] == {"avg": 6.5, "n": 100, "basis": "≤900"} and out["52"]["days"] == 2
+    assert out["52"]["performance"]["groups"]["CB"]["metrics"]["tackle"] == {"avg": 0.5, "n": 40, "den": 80}
+
+
+def test_broken_store_starts_over_instead_of_stopping(tmp_path):
+    go(tmp_path, {f"a{i}": 6.0 for i in range(30)})
+    path = tmp_path / rating.DAYS_FILE
+    yesterday = (NOW - rating.dt.timedelta(days=1)).date().isoformat()
+    for bad in ("{", "[]", json.dumps({"version": 1, "days": {yesterday: {"seen": [], "52": {"s": {"900": 3}}}}}),
+                json.dumps({"version": 1, "days": {yesterday: 5}}),
+                json.dumps({"version": 1, "days": {yesterday: {"seen": 7}}})):
+        path.write_text(bad, "utf-8")
+        (tmp_path / "rating.json").unlink(missing_ok=True)
+        out = go(tmp_path, {f"d{i}": 7.0 for i in range(30)})
+        assert out["52"]["groups"]["CB"] == {"avg": 7.0, "n": 60, "basis": "≤900"}, bad
+        assert json.loads(path.read_text("utf-8"))["version"] == 1

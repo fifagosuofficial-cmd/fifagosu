@@ -13,7 +13,9 @@
      → 낮은 등급에서 시작해도 높은 등급 상대 쪽으로 타고 올라가요.
   3) 경기 당시 등급이 챔피언스 이상(division ≤ 900)인 쪽의 선수 평점만 모아 포지션별 평균을 내요.
      출전하지 않은 교체(spPosition 28 또는 평점 0)·몰수 경기(matchEndType ≠ 0)는 빼고, 같은 경기는 한 번만 셉니다.
-  4) 어떤 포지션 묶음의 표본이 30개보다 적으면 기준을 슈퍼 챌린지(division ≤ 1000)까지 넓히고 basis 에 표시해요.
+  4) 하루치 합계를 data/weekly/rating-days.json 에 쌓고, 최근 28일을 합친 평균을 rating.json 에 써요.
+     (weekly 폴더는 배포에서 빠져요.) 전에 센 경기는 다시 세지 않아요. 넥슨 요청은 늘지 않아요.
+  5) 어떤 포지션 묶음의 표본이 30개보다 적으면 기준을 슈퍼 챌린지(division ≤ 1000)까지 넓히고 basis 에 표시해요.
 
 예의: 호출 사이 0.4초 쉬고, 하루 경기 상세는 최대 400개(경기 종류별 절반)만 받아요.
 중계 서버(Cloudflare Pages Functions)가 응답을 캐시해서 넥슨 서버 부담도 줄어요.
@@ -23,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import hashlib
 import heapq
 
 from meta_lab import compact_match, read as read_lab, save_samples
@@ -49,6 +52,8 @@ PER_USER = 10                          # 한 구단주에게서 받는 최근 �
 MIN_MATCHES = 20                       # 이보다 적게 모이면 그 경기 종류는 이전 값 유지
 DELAY = 0.4
 SUB = 28
+KEEP_DAYS = 28                         # 비교 기준에 합치는 날 수
+DAYS_FILE = "weekly/rating-days.json"  # 하루치 합계(배포되지 않는 폴더)
 
 POS_CODE = ['GK', 'SW', 'RWB', 'RB', 'RCB', 'CB', 'LCB', 'LB', 'LWB', 'RDM', 'CDM', 'LDM', 'RM', 'RCM', 'CM', 'LCM',
             'LM', 'RAM', 'CAM', 'LAM', 'RF', 'CF', 'LF', 'RW', 'RS', 'ST', 'LS', 'LW', 'SUB']
@@ -217,6 +222,95 @@ class Agg:
         return {"groups": groups, "pos": pos, "performance": {"groups": summarize_metrics(self.roles), "cohorts": summarize_metrics(self.game), "updated": dt.datetime.now(KST).isoformat(timespec="seconds")}}
 
 
+# ---------------------------------------------------------------- 하루치 합계 쌓기
+
+def match_key(mode, match_id):
+    """이미 센 경기인지 보는 짧은 표식. meta_lab.compact_match 의 키 앞 10자리와 같아요."""
+    return hashlib.sha256(f"{mode}:{match_id}".encode()).hexdigest()[:10]
+
+
+def too_old(match, today):
+    """28일보다 오래된 경기인지. 표식을 28일만 두니, 그보다 오래된 경기를 세면 매일 다시 세게 돼요."""
+    try:
+        when = dt.datetime.fromisoformat(match["matchDate"])
+        when = (when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)).astimezone(KST).date()
+    except (KeyError, TypeError, ValueError):
+        return False
+    return when <= dt.date.fromisoformat(today) - dt.timedelta(days=KEEP_DAYS)
+
+
+def pack(agg, n):
+    """Agg → JSON 으로 저장할 하루치 합계"""
+    return {"n": n, "s": {str(b): {f"{kind}:{key}": [round(v[0], 2), v[1]] for (kind, key), v in rows.items()}
+                          for b, rows in agg.s.items()}, "game": agg.game, "roles": agg.roles}
+
+
+def pour(agg, day):
+    """하루치 합계를 agg 에 더해요."""
+    for basis, rows in day["s"].items():
+        for name, (total, n) in rows.items():
+            kind, key = name.split(":", 1)
+            cell = agg.s[int(basis)].setdefault((kind, int(key) if kind == "p" else key), [0.0, 0])
+            cell[0] += total
+            cell[1] += n
+    for store, saved in ((agg.game, day["game"]), (agg.roles, day["roles"])):
+        for key, group in saved.items():
+            into = store.setdefault(key, {"n": 0, "m": {}})
+            into["n"] += group["n"]
+            for metric, values in group["m"].items():
+                cell = into["m"].setdefault(metric, [0, 0, 0])
+                for i, value in enumerate(values):
+                    cell[i] += value
+
+
+def unpack_result(res):
+    """누적 파일이 없던 때의 rating.json(하루치 평균 × 표본 수)을 하루치 합계로 되돌려요."""
+    s = {str(CHAMP): {}, str(WIDE): {}}
+    for kind, rows in (("g", res.get("groups") or {}), ("p", res.get("pos") or {})):
+        for key, v in rows.items():
+            for basis in (CHAMP, WIDE):
+                if v.get("basis") != f"≤{WIDE}" or basis == WIDE:
+                    s[str(basis)][f"{kind}:{key}"] = [round(v["avg"] * v["n"], 2), v["n"]]
+    perf = res.get("performance") or {}
+
+    def back(groups):
+        return {key: {"n": g["n"], "m": {k: [m["avg"] * m["den"], m["den"], m["n"]] for k, m in g["metrics"].items()}}
+                for key, g in (groups or {}).items()}
+    return {"n": res.get("n", 0), "s": s, "game": back(perf.get("cohorts")), "roles": back(perf.get("groups"))}
+
+
+def load_days(data, prev, today):
+    """최근 28일의 하루치 합계. 파일이 처음이면 지금 쓰는 rating.json 을 첫날로 삼아요."""
+    data = Path(data)
+    try:
+        saved = json.loads((data / DAYS_FILE).read_text("utf-8"))
+        days = saved["days"] if saved.get("version") == 1 else {}
+    except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
+        days = {}
+    if not days and prev:
+        day = str(prev.get("updated") or "")[:10]
+        modes = {mt: unpack_result(prev[mt]) for mt in MATCH_TYPES if (prev.get(mt) or {}).get("groups")}
+        if len(day) == 10 and modes:
+            # 그날까지 받은 경기를 다시 세지 않게, 메타 분석용 표본의 경기 표식을 함께 옮겨요.
+            days = {day: {"seen": [key[:10] for key in read_lab(data / "meta-lab-samples.json", {}).get("matches") or {}],
+                          **modes}}
+    cutoff = (dt.date.fromisoformat(today) - dt.timedelta(days=KEEP_DAYS - 1)).isoformat()
+    days = {day: row for day, row in days.items() if cutoff <= day <= today and isinstance(row, dict)}
+    for row in days.values():
+        if not isinstance(row.get("seen"), list):
+            row["seen"] = []
+    return days
+
+
+def merged(days, mode):
+    """저장된 날들을 합친 (결과, 경기 수, 날 수)"""
+    total = Agg()
+    rows = [row[mode] for row in days.values() if mode in row]
+    for row in rows:
+        pour(total, row)
+    return total.result(), sum(row["n"] for row in rows), len(rows)
+
+
 def side_ok(side):
     md = side.get("matchDetail") or {}
     return md.get("matchEndType", 0) == 0
@@ -277,9 +371,11 @@ def champion_cards(d):
     return cards
 
 
-def collect(api, mt, seeds, cap, meta_samples=None):
-    """경기 종류 하나에 대해 눈덩이 표본 수집 → (Agg, 통계)"""
-    agg = Agg()
+def collect(api, mt, seeds, cap, meta_samples=None, known=(), today=None):
+    """경기 종류 하나에 대해 눈덩이 표본 수집 → (Agg, 통계). known: 전에 이미 센 경기의 표식"""
+    agg, skipped = Agg(), Agg()
+    today = today or dt.datetime.now(KST).date().isoformat()
+    fresh = []
     heap, queued, visited, seen = [], set(), set(), set()
     for nick in seeds:
         o = api.ouid(nick)
@@ -326,14 +422,18 @@ def collect(api, mt, seeds, cap, meta_samples=None):
                     except (TypeError, ValueError):
                         match_date = dt.datetime.now(KST).date().isoformat()
                     ranker_matches[str(mid)] = {"date": match_date, "cards": cards}
-            nxt, used = add_match(agg, d)
+            key = match_key(mt, mid)
+            count = key not in known and not too_old(d, today)
+            nxt, used = add_match(agg if count else skipped, d)
             used_matches += used
+            if count and used:
+                fresh.append(key)
             for div, o in nxt:
                 if o not in queued:
                     queued.add(o)
                     heapq.heappush(heap, (div, len(queued), o))
     return agg, {"users": len(visited), "matches": len(seen), "used": used_matches,
-                 "ranker_matches": ranker_matches}
+                 "fresh": fresh, "ranker_matches": ranker_matches}
 
 
 def save_ranker_usage(data, fresh_matches, today=None):
@@ -378,6 +478,14 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True, live_rank=Fals
     out = {"updated": dt.datetime.now(KST).isoformat(timespec="seconds"), "src": {"users": 0, "matches": 0}}
     per = max(1, api.max_details // len(MATCH_TYPES))
     changed = False
+    today = out["updated"][:10]
+    try:
+        days = load_days(data, prev, today)
+    except Exception as e:  # noqa: BLE001 — 쌓아 둔 값이 이상하면 오늘부터 새로 쌓아요
+        log("쌓아 둔 표본을 읽지 못해 새로 시작해요:", e.__class__.__name__, str(e)[:160])
+        days = {}
+    known = {key for row in days.values() for key in row.get("seen") or []}
+    todays = days.setdefault(today, {"seen": []})
     meta_samples, snapshots = {}, {}
     ranker_matches = {}
     for mt in MATCH_TYPES:
@@ -389,18 +497,36 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True, live_rank=Fals
                 log(f"{mt} 공식 랭킹 조회 실패: {type(e).__name__}")
         mode_seeds = list(dict.fromkeys([*seeds, *ranked_seeds]))
         try:
-            agg, st = collect(api, mt, mode_seeds, per, meta_samples)
+            agg, st = collect(api, mt, mode_seeds, per, meta_samples, known, today)
         except Exception as e:  # noqa: BLE001 — 한 종류가 실패해도 다른 종류·이전 값은 지켜요
             log(f"{mt} 수집 실패:", e.__class__.__name__, str(e)[:160])
-            agg, st = None, {"users": 0, "matches": 0, "used": 0, "ranker_matches": {}}
+            agg, st = None, {"users": 0, "matches": 0, "used": 0, "fresh": [], "ranker_matches": {}}
         if mt == "50":
             ranker_matches = st.get("ranker_matches") or {}
-        res = agg.result() if agg else {"groups": {}}
-        if st["used"] >= MIN_MATCHES and res["groups"]:
-            out[mt] = res
-            out[mt]["n"] = st["used"]
+        res, n, count = {"groups": {}}, 0, 0
+        if agg and st["used"] >= MIN_MATCHES:
+            fresh = pack(agg, len(st["fresh"]))
+            try:
+                if mt in todays:          # 같은 날 다시 돌면 앞서 센 경기에 더해요
+                    again = Agg()
+                    pour(again, todays[mt])
+                    pour(again, fresh)
+                    todays[mt] = pack(again, todays[mt]["n"] + fresh["n"])
+                else:
+                    todays[mt] = fresh
+                res, n, count = merged(days, mt)
+            except Exception as e:  # noqa: BLE001 — 지난 날 값이 깨졌으면 버리고 오늘 값만 써요
+                log(f"{mt} 지난 표본을 합치지 못해 오늘 값만 써요:", e.__class__.__name__, str(e)[:160])
+                for row in days.values():
+                    row.pop(mt, None)
+                todays[mt] = fresh
+                res, n, count = merged({today: todays}, mt)
+            todays["seen"] += st["fresh"]
+        if res["groups"]:
+            out[mt] = {**res, "n": n, "days": count}
             changed = True
-            log(f"{mt}: 구단주 {st['users']}명 · 경기 {st['matches']}개(집계 {st['used']}) · 그룹 {len(res['groups'])}개")
+            log(f"{mt}: 구단주 {st['users']}명 · 경기 {st['matches']}개(새로 셈 {len(st['fresh'])}) · "
+                f"{count}일 합계 {n}경기 · 그룹 {len(res['groups'])}개")
         elif mt in prev:
             out[mt] = prev[mt]
             log(f"{mt}: 표본 부족({st['used']}경기) — 이전 값 유지")
@@ -431,6 +557,11 @@ def run(api, seeds, data=DATA, out_name="rating.json", save=True, live_rank=Fals
         tmp = path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), "utf-8")
         tmp.replace(path)
+        store = data / DAYS_FILE
+        store.parent.mkdir(parents=True, exist_ok=True)
+        tmp = store.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"version": 1, "days": days}, ensure_ascii=False, separators=(",", ":")), "utf-8")
+        tmp.replace(store)
         log(f"저장: {path} (호출 {api.calls}회 · 경기 상세 {api.details}개)")
     return out
 

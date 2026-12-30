@@ -21,6 +21,9 @@ SHARDS = 200
 # 거래 드묾: 최근 한 달 동안 가격이 바뀐 날이 10%도 안 되는 카드·강화. 매물이 없다는 뜻은 아니에요.
 QUIET_DAYS = 35
 QUIET_RATIO = 0.1
+RECO_SIDES = {          # 왼쪽·오른쪽을 가리는 포지션 묶음: (오른쪽, 왼쪽)
+    "FB": ({"RB", "RWB"}, {"LB", "LWB"}), "WM": ({"RM"}, {"LM"}), "W": ({"RW", "RF"}, {"LW", "LF"}),
+}
 QUIET_MIN = 14          # 비교할 날이 이보다 적으면(신규 카드) 판단하지 않아요.
 
 # 인기 카드 지수: 랭커가 최근 7일에 3번 이상 쓴 카드의 5강 시세. FG 지수와 따로 저장해요.
@@ -113,6 +116,47 @@ def mark_quiet(data, only_missing=False):
     pool["quiet"] = {"days": QUIET_DAYS, "ratio": QUIET_RATIO, "minimum": QUIET_MIN}
     write(path, pool)
     return len(masks)
+
+
+def reco_side(group, names):
+    """1: the card plays only the right side of this position group, 2: only the left, 0: both or unknown."""
+    if group not in RECO_SIDES:
+        return 0
+    right, left = (bool(names & side) for side in RECO_SIDES[group])
+    return 0 if right == left else 1 if right else 2
+
+
+def mark_reco(data):
+    """Add two numbers to every replacement candidate (data/reco): rarely traded grades and playable side.
+
+    Runs before every build, because derive.step_reco rewrites the lists each day without them.
+    A row is [*reco["fields"], 13-bit rarely traded mark, side]; trailing zeros are left out.
+    """
+    data = Path(data)
+    masks = {row[0]: row[4] for row in load(data / "market/pool.json", {}).get("items") or [] if len(row) > 4}
+    wanted = set().union(*(names for pair in RECO_SIDES.values() for names in pair))
+    positions = {}
+    for shard in range(SHARDS):
+        for card, row in load(data / "list" / f"{shard}.json", {}).items():
+            names = {pos[0] for pos in row.get("pos") or [] if pos} & wanted
+            if names:
+                positions[int(card)] = names
+    marked = 0
+    for path in sorted((data / "reco").glob("*.json")):
+        reco = load(path, {})
+        width, group = len(reco.get("fields") or []), reco.get("g")
+        if not width:
+            continue
+        rows = []
+        for row in reco.get("items") or []:
+            extra = [masks.get(row[0], 0), reco_side(group, positions.get(row[0], set()))]
+            while extra and not extra[-1]:
+                extra.pop()
+            marked += bool(extra)
+            rows.append(row[:width] + extra)
+        if rows and rows != reco["items"]:
+            write(path, {**reco, "items": rows})
+    return marked
 
 
 def new_card_dates(data):
@@ -263,5 +307,6 @@ if __name__ == "__main__":
     folder = next((arg for arg in sys.argv[1:] if not arg.startswith("--")), "data")
     if "--mark-quiet" in sys.argv:
         print("QUIET CARDS:", mark_quiet(folder, only_missing=True))
+        print("REPLACEMENT CARDS MARKED:", mark_reco(folder))
     else:
         persist(folder)

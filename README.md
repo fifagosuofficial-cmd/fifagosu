@@ -8,7 +8,8 @@ FC온라인 전적 진단 + 전체 카드 검색(OVR·세부 능력치·강화�
 ## 폴더 구조
 ```
 site/                         사이트 소스 → python site/build.py --data data --out dist 로 빌드
-  config.json                 SITE_URL(주소) 한 곳 관리
+  config.json                 SITE_URL(주소) 한 곳 관리, SHOW_* 화면 켜고 끄기(SHOW_PRICE_GRAPH=카드 창 30일 그래프)
+  price_graph.py              카드 창 그래프 데이터(배포할 때 자동 생성, 넥슨 요청 없음)
 index.html                    (옛 단일 파일, 이제 안 씀 — 백업)
 crawler/rules/                강화·팀컬러 규칙표(사람이 관리, 출처·확인일 기록)
 crawler/verify_grade.py       강화 능력치 검증·감시
@@ -28,6 +29,7 @@ tests/                        수집기 테스트 (실제 응답 형식 기준)
 - 요청 사이에 **1.5초 이상** 쉬어요(`FG_DELAY`). 403·429가 3번 연속 오면 받은 것만 저장하고 멈춰요.
 - 하루 50분 기준으로 세부 능력치는 하루 수백~천여 장씩 늘어요. 처음 한 번은 수동 실행으로 300분 정도 돌려 두면 인기 카드가 빨리 채워져요.
 - 파일: `data/index.json`(검색용 요약), `data/list/{spid%200}.json`, `data/detail/{spid%200}.json`
+- 카드 검색의 조건 찾기 파일(`assets/finder-data/`)은 빌드 때 `site/card_finder.py`가 위 데이터로 만들어요(새 수집 없음).
 
 ## 처음 설정 (약 20분)
 1. **GitHub 저장소 만들기** — 공개 저장소를 권장해요(Actions 무료·무제한). 비공개면 월 2,000분 한도라 하루 50분 정도가 적당해요.
@@ -51,6 +53,20 @@ GitHub Actions 서버는 해외에 있어요. 수집 단계 로그에 "차단 �
 2. GitHub 저장소 → Settings → Actions → Runners → **New self-hosted runner** (Windows) 안내대로 설치
 3. `crawl.yml`의 `runs-on: ubuntu-latest`를 `runs-on: self-hosted`로 바꾸기
 PC가 켜져 있을 때만 수집돼요. `actions/setup-python` 단계는 PC에 Python이 있으면 지워도 돼요.
+
+## 고장 알림
+`.github/workflows/kakao-ops.yml`이 매일 08:00과 20:10(한국 시간)에 `tools/ops_check.py`로 사이트를 점검해요.
+- 보는 것: 시세 날짜·카드 수, 사이트 배포, 첫 화면·진단·시세 화면, 새 글, 꺼진 자동 작업, 넥슨 키(최근 12시간 진단 기록)
+- 정상이면 새 메시지를 보내지 않고, 같은 고장은 한 번만 보내요. 아침 보고 끝에 점검 결과가 한 줄 붙어요.
+- 카카오로 못 보내면 작업이 실패로 끝나서 깃허브가 저장소 계정 메일로 알려 줘요.
+- 시험: Actions → Kakao operations report → Run workflow → "시험 알림 한 통 보내기" 체크
+
+## 금요일 시장 글
+매일 수집이 끝날 때 `site/analysis_weekly.py`가 금요일이면 "이번 주 시장" 글을 한 편 만들어요(첫 글 2027-01-22).
+- 숫자는 `site/weekly_market.py`가 모아 둔 시세로 계산하고, 완성된 글은 data 브랜치 `data/analysis-weekly/날짜.json`에 저장해요. 한 번 나간 글은 바뀌지 않아요.
+- 일주일에 시세가 5일 치보다 적게 모이면 그 주는 쉬어요. 금요일 수집이 실패하면 토요일 수집이 한 번 더 시도해요.
+- 글을 내리려면 data 브랜치에서 그 날짜 파일을 지우면 돼요.
+- 미리보기: `python site/analysis_weekly.py data --friday 2026-12-18 --plan 1 --out /tmp/weekly`
 
 ## 직접 실행
 ```

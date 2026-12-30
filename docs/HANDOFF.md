@@ -22,7 +22,7 @@
   - `functions/fun/r/[[path]].js`: 킥킥 결과 링크 `/fun/r/?d=` 카톡 미리보기 og 문구 주입
 - 수집: `.github/workflows/crawl.yml` (매일 03:17 KST)
   - `crawler/fgcrawl.py`(데이터센터 시세·능력치)
-  - `crawler/rating.py`(챔피언스 평균 평점 → `data/rating.json`)
+  - `crawler/rating.py`(챔피언스 평균 평점 → `data/rating.json`. 하루치 합계를 `data/weekly/rating-days.json`에 쌓아 최근 28일을 합쳐요. 이 파일이 없거나 깨지면 지금 `rating.json`부터 다시 쌓아요)
   - `crawler/derive.py`(시장 요약·시세 풀·대체 추천 후보 `data/reco/{GK,CB,FB,DM,CM,WM,AM,W,ST}.json`)
   - → data 브랜치 저장 → 배포. 수동 실행: Actions → crawl-and-deploy → Run workflow (분 입력, 5 정도면 파생 데이터만 빠르게 갱신)
 - 소식 수집: `news.yml` 하루 4번(06:50·11:50·17:50·21:50), 이벤트는 넥슨 목록 1~5페이지

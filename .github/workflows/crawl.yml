@@ -3,7 +3,7 @@ name: crawl-and-deploy
 
 on:
   schedule:
-    - cron: "17 18 * * *"        # 매일 03:17 (한국 시간)
+    - cron: "23 15 * * *"        # 매일 00:23 (한국 시간). 깃허브가 몇 시간 늦게 시작할 때가 있어 일찍 예약해요
   workflow_dispatch:
     inputs:
       minutes:

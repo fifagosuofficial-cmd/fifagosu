@@ -6,6 +6,7 @@
       <input id="hNick" placeholder="구단주 닉네임을 입력하세요" aria-label="구단주 닉네임">
       <button class="go" type="submit">검색</button>
     </form>{% endblock %}
+{% block head %}{% if view=='market' or offline_preview|default(false) %}<link rel="stylesheet" href="{{ root }}assets/css/mycards.css?v={{ ver }}">{% endif %}{% endblock %}
 {% block nav %}
   <nav class="menu" aria-label="메뉴" id="menu">
     <a href="/analysis/"{% if active is defined and active=='analysis' %} aria-current="page"{% endif %}>트렌드 리포트</a>
@@ -127,6 +128,7 @@
 <!-- ================= 이적시장 TOP 100 ================= -->
 {% if view=='market' or offline_preview|default(false) %}<main id="v-market" class="wrap market-page"{% if view!='market' %} hidden{% endif %}>
   <header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">이적시장 급등락 TOP 100</h1></div><a class="fg-page-title-link" href="/">홈 시세 동향 <span aria-hidden="true">↗</span></a></header>
+  <section id="myCards" class="mc-board" aria-label="내 카드 시세판"><p class="mc-hint"><b>내 카드 시세판</b> ★ 누른 선수를 여기서 모아 봐요.</p></section>
 {% if market %}
   <aside class="slot" data-ad-slot="market-1" aria-label="광고"></aside>
   <section class="market-dashboard" data-market-dashboard data-detail="true" data-limit="100" aria-label="이적시장 급등락 상세"{% if market_detail and market_detail.ready %} data-initial-sort="{{ market_detail.sort }}" data-initial-days="{{ market_detail.actualDays }}" data-initial-from="{{ market_detail.prev }}" data-initial-to="{{ market_detail.date }}" data-initial-count="{{ market_detail.count }}"{% endif %}>

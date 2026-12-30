@@ -81,8 +81,9 @@ test("Nexon trouble is judged from our own records, with one probe only when sus
   const cases = [
     [{ok:111,invalid:9},bad,null,0],            // 평소
     [{invalid:3},bad,null,0],                   // 기록이 너무 적음
-    [{ok:40,limited:20},bad,/^nexon-limit:/,0], // 한도
-    [{ok:400,limited:12},bad,null,0],           // 순간적인 초당 제한
+    [{ok:40,limited:20},() => Response.json({}, {status:429}),/^nexon-limit:/,1], // 지금도 막혀 있음 → 한도
+    [{ok:40,limited:20},typo,null,1],           // 429가 많았지만 지금은 됨 → 초당 제한이었던 것
+    [{ok:400,limited:12},bad,null,0],           // 드문 429
     [{invalid:8},bad,/^nexon-key:/,1],
     [{error:8},() => Response.json({}, {status:403}),/^nexon-key:/,1],
     [{limited:6},() => Response.json({}, {status:429}),/^nexon-limit:/,1],

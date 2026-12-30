@@ -108,6 +108,26 @@ def test_numbers_match_the_prices(tmp_path):
     assert facts["rule"]["down"]["hit"] == facts["rule"]["down"]["n"] > 20 and facts["rule"]["up"]["n"] == 0
 
 
+def test_partly_collected_days_step_back_instead_of_losing_the_post(tmp_path):
+    """시세 날짜에는 있지만 인기 카드 지수가 없는 날(카드가 일부만 모인 날)."""
+    def drop(*gone):
+        data = make_data(tmp_path)
+        path = data / "market/popular_index.json"
+        index = json.loads(path.read_text("utf-8"))
+        write(path, dict(index, points=[p for p in index["points"] if p["date"] not in gone]))
+        return weekly_market.compute(data, "2027-01-22")
+    facts, _ = drop("2027-01-22")
+    assert (facts["from"], facts["to"], facts["days"], facts["span"]) == ("2027-01-14", "2027-01-21", 6, 7)
+    facts, _ = drop("2027-01-15", "2027-01-19")
+    assert (facts["from"], facts["to"], facts["span"], facts["missing"]) == ("2027-01-14", "2027-01-22", 8, ["2027-01-15", "2027-01-19"])
+    assert len(facts["moves"]) == 6
+    for n in range(4):
+        post = weekly.write_post(facts, n, "2027-01-22")
+        assert "2027.01.14 ~ 01.22 수집한 시세(01.15·01.19 제외)" in post["basis"]
+        assert "일주일" not in post["body"] + post["desc"] and "1주 전" not in post["body"] and "8일" in post["body"]
+    assert drop("2027-01-20", "2027-01-21", "2027-01-22")[0] is None
+
+
 def facts_for(tmp_path, change, prev, rule=(11, 14)):
     facts, _ = weekly_market.compute(make_data(tmp_path), "2027-01-22")
     scale = change / -10

@@ -85,6 +85,14 @@ def test_missing_posts_and_weekly_post():
     assert ops.post_issues(feed, posts[:1], dates(D(2027, 1, 16)), D(2027, 1, 16), True) == []   # 첫 글 전
 
 
+def test_weekly_post_waits_while_prices_are_still_coming():
+    pytest.importorskip("analysis_weekly")
+    friday = D(2027, 1, 22)
+    assert ops.post_issues("", [], dates(friday), friday, True, weekly=False) == []
+    texts = [ops.post_issues("", [], dates(day), day, evening)[0]["text"] for day, evening in ((friday, True), (TODAY, False), (TODAY, True), (D(2027, 1, 24), False))]
+    assert ["토요일 새벽" in t for t in texts] == [True, True, False, False]
+
+
 def test_every_message_fits_one_kakao_talk_and_ends_with_something_to_do():
     last = D(2026, 11, 28)
     messages = [ops.price_issue(D(2027, 1, 21), D(2027, 1, 21), TODAY, True, False), ops.price_issue(D(2026, 11, 1), D(2026, 11, 1), TODAY, True, False),
@@ -137,6 +145,20 @@ def test_inspect_is_quiet_when_everything_works(monkeypatch):
         return [{"commit": {"committer": {"date": "2026-12-31T09:00:00Z"}}}]
     monkeypatch.setattr(ops, "github", github)
     assert ops.inspect(now) == ([], TODAY)
+
+
+@pytest.mark.parametrize("status,skip", [("in_progress", ()), ("completed", (D(2027, 1, 22),))])
+def test_friday_evening_is_one_message_at_most(monkeypatch, status, skip):
+    """금요일 저녁에 수집이 도는 중이면 조용히, 실패했으면 시세 알림 한 통만."""
+    friday = D(2027, 1, 22)
+    meta = {"dates": dates(friday, skip=skip) if skip else dates(D(2027, 1, 21)), "counts": []}
+    monkeypatch.setattr(ops, "site", lambda path, tries=3: json.dumps(meta) if path.endswith(".json") else "<rss/>" if path.endswith("feed.xml") else "피파고수</html>")
+    crawl = {"id": 1, "status": status, "event": "schedule", "conclusion": "success", "path": ".github/workflows/crawl.yml", "updated_at": "2027-01-22T01:00:00Z"}
+    monkeypatch.setattr(ops, "github", lambda path, raw=False: meta if path.startswith("contents") else {"workflow_runs": [crawl]} if "/runs?" in path
+                        else {"jobs": run("success", **{"Cloudflare Pages 배포": "success"})[1]} if path.endswith("/jobs") else {"workflows": []} if "workflows?" in path
+                        else [{"commit": {"committer": {"date": "2027-01-10T00:00:00Z"}}}])
+    issues, _ = ops.inspect(dt.datetime(2027, 1, 22, 20, 10, tzinfo=ops.KST))
+    assert [i["key"].split(":")[0] for i in issues] == (["price"] if skip else [])
 
 
 def test_workflow_keeps_the_identity_the_server_checks():

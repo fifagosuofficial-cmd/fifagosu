@@ -1,5 +1,6 @@
 import {isBoardPreview, readPreviewBoard} from "../../_preview-board.mjs";
 import {KakaoError,connectKakao,deliverKakao,kakaoConsent,kakaoStatus,openKakao,saveKakaoSettings} from "./_kakao-ops.mjs";
+import {dailyNote,runOpsCheck} from "./_ops-check.mjs";
 import {validJob} from "./_asset-job.mjs";
 const automatedBoardDDL = [
   "CREATE TABLE IF NOT EXISTS automated_board_accounts (id TEXT PRIMARY KEY, nickname TEXT NOT NULL COLLATE NOCASE UNIQUE, slot INTEGER NOT NULL UNIQUE, created INTEGER NOT NULL, post_id INTEGER UNIQUE REFERENCES posts(id) ON DELETE SET NULL)",
@@ -331,7 +332,16 @@ export async function onRequest({request,env,waitUntil}){
      workflowRef:"fifagosuofficial-cmd/fifagosu/.github/workflows/kakao-ops.yml@refs/heads/main",
      endpoint:"https://fifagosu.com/api/community/ops/kakao/daily"
    }),"접근이 제한됩니다.",403);
-   return json(await deliverKakao(db,env));
+   return json(await deliverKakao(db,env,false,dailyNote(await request.json().catch(()=>null))));
+ }
+ if(p==="ops/kakao/check"){
+   check(request.method==="POST","허용되지 않는 요청입니다.",405);
+   check(await validJob(request.headers.get("Authorization"),{
+     workflowRef:"fifagosuofficial-cmd/fifagosu/.github/workflows/kakao-ops.yml@refs/heads/main",
+     endpoint:"https://fifagosu.com/api/community/ops/kakao/check"
+   }),"접근이 제한됩니다.",403);
+   const result=await runOpsCheck(db,env,await request.json().catch(()=>null));
+   return json(result,result.status==="failed"?502:200);
  }
  if(p==="assets/daily"){
    check(request.method==="POST","허용되지 않는 요청입니다.",405);

@@ -9,6 +9,7 @@
  *   /api/matches?ids=a,b,c (최대 10개)              경기 상세 배열(실패한 경기는 null)
  *   30경기 진단: 기존 약 36회 → summary 1 + matches 3 = 4회
  */
+import { FIXED, NO_PRICE, bareName, cashText, exchangeList, fetchSales, ingameParts, ingamePid, ingameRows, nn, rememberSales } from './_ingame.mjs';
 const NEXON = 'https://open.api.nexon.com';
 const ALLOW = [
   /^\/fconline\/v1\/id$/,
@@ -206,18 +207,38 @@ async function prob(url, waitUntil) {
   return res;
 }
 
-/* 게임 안 상점에서만 파는 상품. 웹 상점 목록에 없고 넥슨 판매 안내 공지에는 가격이 없어 확인한 상품만 직접 적어요.
-   구성품 이름은 넥슨 확률표 이름 그대로 적고, until(초)이 지나면 목록에서 저절로 빠져요. pid는 웹 상점 번호와 겹치지 않는 9억대예요. */
-export const INGAME = [
-  { pid: 900000001, name: '[FCO 전용] 2027 신년 운세 패키지 + 2027 신년 금고', price: '99,000 캐시', place: '게임 안 상점 전용 · 계정 1회', date: '2027.01.01(금) 00:00 ~ 01.28(목) 08:00', until: Date.parse('2027-01-28T08:00:00+09:00') / 1000, imgFrom: 44764,
-    parts: ['[선수운] 2027 신년 운세 상자', '[재물운] 2027 신년 운세 상자', '[11강 20%] 2027 신년 금고'] },
-];
-const ingameNow = () => INGAME.filter((x) => Date.now() / 1000 < x.until);
-
 /* 웹 상점 판매 목록 (이미지·이름·가격·기간) — /api/shop, 6시간 캐시. 출처: https://shop.fconline.nexon.com/ */
-async function shop(waitUntil) {
+async function shop(waitUntil, db) {
+  return withPrices(await shopList(waitUntil, db), db);
+}
+/* 관리자 화면에서 넣은 게임 전용 상품 가격을 저장된 목록 위에 바로 입혀요. */
+async function withPrices(res, db) {
+  if (!res.ok || !db) return res;
+  const body = await res.clone().json().catch(() => null);
+  if (!body?.items?.some((x) => x.price === NO_PRICE)) return res;
+  try {
+    const cash = new Map((await ingameRows(db, 24 * 40)).filter((x) => x.cash).map((x) => [x.name, x.cash]));
+    for (const x of body.items) if (x.price === NO_PRICE && cash.has(x.name)) x.price = cashText(cash.get(x.name));
+  } catch { return res; }
+  return json(200, body, { 'cache-control': 'public, max-age=600' });
+}
+async function ingameItems(items, db) {
+  const t = Date.now() / 1000, get = async (u) => { const r = await publicFetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } }); return r?.ok ? r.text() : ''; };
+  let sales = null;
+  try {
+    sales = await fetchSales(get);
+    if (sales) await rememberSales(db, sales.filter((x) => !FIXED.some((f) => nn(f.name) === nn(x.name))));
+    else sales = (await ingameRows(db)).map((x) => ({ name: x.name, place: '게임 안 상점 전용' }));   // 공지를 못 읽은 날은 하루 안에 본 상품을 그대로 둬요
+  } catch { sales = sales || []; }
+  const fixed = FIXED.filter((x) => t < x.until), known = new Set([...FIXED, ...items].map((x) => nn(x.name)));
+  return [...fixed, ...sales.filter((x) => !known.has(nn(x.name)))].map((x) => {
+    const bits = bareName(x.name).split(/\s+\+\s+/).map((b) => nn(bareName(b).replace(/\s*[xX×]\s*\d+$/, '')));
+    return { pid: ingamePid(x.name), name: x.name, img: (items.find((i) => bits.includes(nn(bareName(i.name)))) || {}).img || '', price: x.price || NO_PRICE, date: x.date || '', place: x.place };
+  });
+}
+async function shopList(waitUntil, db) {
   const cache = caches.default;
-  const key = new Request('https://fifagosu.cache/shop/list2');
+  const key = new Request('https://fifagosu.cache/shop/list3');
   const hit = await cachedPublic(cache, key, (t) => shape(t, /^\{"source":"[^"]{1,300}","checkedAt":\d{9,11},"items":\[\{"pid":\d/));
   if (hit) return hit;
   // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 마일리지)으로 따로 내려와요. 탭 2(FC 충전)는 제외.
@@ -238,7 +259,7 @@ async function shop(waitUntil) {
     items.push({ pid: +pid, name, img, price, date });
   }
   if (!items.length) return json(502, { message: '상점 목록을 읽지 못했어요.' });
-  items.unshift(...ingameNow().map((x) => ({ pid: x.pid, name: x.name, img: (items.find((i) => i.pid === x.imgFrom) || {}).img || '', price: x.price, date: x.date, place: x.place })));
+  items.unshift(...await ingameItems(items, db));
   const res = json(200, { source: 'https://shop.fconline.nexon.com/', checkedAt: Math.floor(Date.now()/1000), items }, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
@@ -246,14 +267,23 @@ async function shop(waitUntil) {
 
 /* 패키지 구성품 — /api/shop?pid=44730 → {pid, parts:[{name,count,img}]}, 6시간 캐시.
    웹 상점 상품 상세(/Shop/View, 로그인 없이 공개)의 '구성품' 목록을 읽어요. 구성품 이름은 넥슨 확률표 아이템 이름과 같아요. */
-async function shopParts(pid, waitUntil) {
+const probItems = async (waitUntil) => { const r = await prob(new URL('https://fifagosu.cache/api/prob'), waitUntil); return r.ok ? (await r.json()).items : null; };
+async function shopParts(pid, waitUntil, db) {
   if (!/^\d{1,9}$/.test(pid)) return json(400, { message: '상품 번호를 확인해 주세요.' });
-  const own = INGAME.find((x) => x.pid === +pid);
-  if (own) return json(200, { pid: own.pid, source: 'https://iteminfo.nexon.com/probability/fco', checkedAt: Math.floor(Date.now()/1000), parts: own.parts.map((name) => ({ name, count: 1, img: '' })) }, { 'cache-control': 'public, max-age=3600' });
   const cache = caches.default;
-  const key = new Request('https://fifagosu.cache/shop/view/' + pid);
+  const key = new Request('https://fifagosu.cache/shop/view2/' + pid);
   const hit = await cachedPublic(cache, key, (t) => shape(t, new RegExp('^\\{"pid":' + (+pid) + ',"source":"[^"]{1,300}","checkedAt":\\d{9,11},"parts":\\[\\{"name":')));
   if (hit) return hit;
+  if (+pid >= 900000000) {
+    const [list, probs] = await Promise.all([shopList(waitUntil, db).then((r) => (r.ok ? r.json() : null)), probItems(waitUntil)]);
+    const own = list?.items.find((x) => x.pid === +pid);
+    if (!list || !probs) return json(502, { message: '구성품을 확인하지 못했어요.' }, { 'cache-control': 'no-store' });
+    if (!own) return json(404, { message: '지금 팔지 않는 상품이에요.' });
+    const parts = await ingameParts(own.name, probs, list.items, async (id) => { const r = await shopParts(String(id), waitUntil, db); return r.ok ? (await r.json()).parts : null; });
+    const res = json(200, { pid: +pid, source: PROB, checkedAt: Math.floor(Date.now()/1000), parts }, { 'cache-control': 'public, max-age=3600' });
+    waitUntil(cache.put(key, res.clone()));
+    return res;
+  }
   const up = await publicFetch('https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9' } }).catch(() => null);
   if (!up || !up.ok) return publicFailure(up, 'shop_upstream', '넥슨 웹 상점');
   const html = await up.text();
@@ -265,7 +295,9 @@ async function shopParts(pid, waitUntil) {
     if (!name) continue;
     const count = +((b.match(/class=['"]plus['"]>\s*x\s*<strong>(\d+)/) || [])[1] || 1);
     const img = (b.match(/<img src=['"]([^'"]+)['"]/) || [])[1] || '';
-    parts.push({ name, count: Math.max(1, Math.min(100, count)), img });
+    const part = { name, count: Math.max(1, Math.min(100, count)), img }, explain = (b.match(/class=['"]explain['"]>([\s\S]*?)<\/p>/) || [])[1] || '';
+    if (/\[[^\]]+\s*\d+개\]/.test(explain)) { const exchange = exchangeList(explain, name, (await probItems(waitUntil)) || []); if (exchange) part.exchange = exchange; }
+    parts.push(part);
   }
   if (!parts.length) return json(404, { message: '구성품 정보를 찾지 못했어요.' });
   const res = json(200, { pid: +pid, source: 'https://shop.fconline.nexon.com/Shop/View?strPid=' + pid, checkedAt: Math.floor(Date.now()/1000), parts }, { 'cache-control': 'public, max-age=21600' });
@@ -294,7 +326,7 @@ async function route({ request, env, params, waitUntil }) {
   const path = '/' + [].concat(params.path || []).join('/');
   const url = new URL(request.url);
   if (path === '/prob') return prob(url, waitUntil);
-  if (path === '/shop') return url.searchParams.has('pid') ? shopParts(url.searchParams.get('pid'), waitUntil) : shop(waitUntil);
+  if (path === '/shop') return url.searchParams.has('pid') ? shopParts(url.searchParams.get('pid'), waitUntil, env.COMMUNITY_DB) : shop(waitUntil, env.COMMUNITY_DB);
   if (!env.NEXON_API_KEY) return json(500, { code: 'config', message: 'NEXON_API_KEY 환경 변수가 없어요.' });
   if (path === '/summary') return summary(url, env, waitUntil);
   if (path === '/matches') return matches(url, env, waitUntil);

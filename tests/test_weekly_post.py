@@ -27,7 +27,7 @@ def write(path, value):
 
 
 def make_data(folder, last=FRIDAY, weekly_move=-.1, skip=(), days=40):
-    """카드 160장. 5강은 매일 같은 비율로 움직이고, 마지막 20장은 한 달 내내 가격이 그대로예요(거래 드묾)."""
+    """카드 160장. 8강은 매일 같은 비율로 움직이고, 마지막 20장은 한 달 내내 가격이 그대로예요(거래 드묾)."""
     dates = [str(last - dt.timedelta(days=i)) for i in range(days)][::-1]
     dates = [d for d in dates if d not in skip]
     step = (1 + weekly_move) ** (1 / 7)
@@ -37,7 +37,7 @@ def make_data(folder, last=FRIDAY, weekly_move=-.1, skip=(), days=40):
     for n in range(160):
         card = 878000001 + n
         extra = (lambda d: 3 if n < 3 and d == str(last) else 1)
-        prices = {g: [[d, int(1_000_000 * int(g) * (1 + n / 50) * (level(d) if n < 140 else 1) * extra(d))] for d in dates] for g in ("1", "3", "5", "8", "10")}
+        prices = {g: [[d, int(1_000_000 * int(g) * (1 + n / 50) * (level(d) if n < 140 else 1) * extra(d))] for d in dates] for g in ("1", "5", "8", "10", "11")}
         shards.setdefault(card % 200, {})[str(card)] = prices
         cards.setdefault(card % 200, {})[str(card)] = {"spid": card, "name": f"선수<{n}>"}
         index[str(card)] = [120, POS[n % 8], 28, 1, 1, 1]
@@ -101,7 +101,7 @@ def test_numbers_match_the_prices(tmp_path):
     assert reason == "" and (facts["from"], facts["to"], facts["days"]) == ("2027-01-15", "2027-01-22", 7)
     assert facts["change"] == facts["prev"] == -10.0 and facts["month"] == "low"
     assert facts["cards"] == 140 and facts["up"] == 3 and facts["down"] == 137           # 거래 드묾 20장은 빠져요
-    assert all(abs(facts["grades"][g]["change"] + 10) < .2 for g in ("1", "3", "5", "8", "10"))
+    assert all(abs(facts["grades"][g]["change"] + 10) < .2 for g in ("1", "8", "10", "11"))
     assert all(p["change"] == pytest.approx(-10, abs=.2) for p in facts["positions"])
     assert len(facts["movers"]) == 5 and {m["id"] for m in facts["movers"][:3]} == {878000001, 878000002, 878000003}
     assert facts["movers"][0]["change"] == pytest.approx(170, abs=1) and all(m["id"] < 878000141 for m in facts["movers"])

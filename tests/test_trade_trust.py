@@ -1,4 +1,5 @@
 """거래 드묾 표시와 인기 카드 지수."""
+import re
 import datetime as dt
 import importlib.util
 import json
@@ -137,7 +138,7 @@ IDS = [800000000 + i for i in range(120)]
 
 def popular_data(root, dates, price, missing=()):
     """price(card number, day number); ``missing``: {(card number, date)}"""
-    history(root, dates, {card: {5: {day: price(n, i) for i, day in enumerate(dates) if (n, day) not in missing}}
+    history(root, dates, {card: {8: {day: price(n, i) for i, day in enumerate(dates) if (n, day) not in missing}}
                           for n, card in enumerate(IDS)})
 
 
@@ -192,9 +193,9 @@ def test_popular_index_is_append_only_and_uses_yesterdays_cards(tmp_path):
     # Next day every listed card doubles, while a card that just became popular rose 100 times.
     later = days(21)
     newcomer = 900000001
-    cards = {card: {5: {day: (100000 + 1000 * i) * (2 if i == 20 else 1) + n % 2 * 1000 for i, day in enumerate(later)}}
+    cards = {card: {8: {day: (100000 + 1000 * i) * (2 if i == 20 else 1) + n % 2 * 1000 for i, day in enumerate(later)}}
              for n, card in enumerate(IDS)}
-    cards[newcomer] = {5: {day: 1000 * (i + 1) * (100 if i == 20 else 1) for i, day in enumerate(later)}}
+    cards[newcomer] = {8: {day: 1000 * (i + 1) * (100 if i == 20 else 1) for i, day in enumerate(later)}}
     history(tmp_path, later, cards)
     usage(tmp_path, IDS + [newcomer])
     fg_index.persist(tmp_path)
@@ -217,17 +218,6 @@ def test_popular_index_failure_does_not_stop_the_daily_save(tmp_path, monkeypatc
     assert "POPULAR INDEX skipped: ValueError" in capsys.readouterr().out
 
 
-def test_home_template_draws_the_second_line_only_with_data():
-    from jinja2 import Environment
-    html = (ROOT / "site/templates/index.html").read_text("utf-8")
-    index = html.split('class="fg-index" data-fg-index', 1)[1].split("</section>", 1)[0]
-    part = index[index.index("{% if market.popularIndex"):]
-    draw = lambda market: Environment().from_string(part).render(market=market).strip()
-    assert draw({}) == "" and draw({"popularIndex": {"points": []}}) == ""
-    assert 'data-fgix-popular>[{"date": "2026-12-29", "value": 1.5}]</script>' in draw(
-        {"popularIndex": {"points": [{"date": "2026-12-29", "value": 1.5}]}})
-
-
 def test_new_values_are_saved_and_deployed():
     crawl = (ROOT / ".github/workflows/crawl.yml").read_text("utf-8")
     # The index is written after today's ranker cards and before the whole data folder is saved.
@@ -245,6 +235,15 @@ def test_posts_do_not_recommend_trading_on_the_breadth_index():
     from analysis_posts_daily import DAILY
     posts = {post["slug"]: post["body"] for post in [*POSTS, *DAILY]}
     pick = posts["weekday-price"].split("피파고수의 추천", 1)[1]
-    assert "인기 카드" in pick and "추천해요" in pick and "FG 지수 선이 아니에요" in pick
+    assert "추천해요" in pick and "시세 탭의 그래프" in pick
     for body in posts.values():
         assert "시장지수가 꺾일 때" not in body and "지수가 내리는 중" not in body
+
+
+def test_posts_talk_about_the_grades_and_ovr_people_use_now():
+    """1강 OVR 122나 5강 가격으로 결론을 내지 않아요. 요즘 실전은 8강·11강에 팀컬러까지 더한 150 안팎이에요."""
+    from analysis_posts import published
+    for post in published("2099-01-01"):
+        pick = post["body"].split("피파고수의 추천", 1)[1]
+        assert "5강" not in post["title"] + post["desc"] + pick, post["slug"]
+        assert not re.search(r"(?<!1강 )OVR 1[0-3]\d", post["title"] + post["desc"]), post["slug"]

@@ -26,9 +26,9 @@ RECO_SIDES = {          # 왼쪽·오른쪽을 가리는 포지션 묶음: (오�
 }
 QUIET_MIN = 14          # 비교할 날이 이보다 적으면(신규 카드) 판단하지 않아요.
 
-# 인기 카드 지수: 랭커가 최근 7일에 3번 이상 쓴 카드의 5강 시세. FG 지수와 따로 저장해요.
-POPULAR_BASIS = "ranker-grade5-trimmed-chain-v1"
-POPULAR_GRADE = "5"
+# 인기 카드 지수: 랭커가 최근 7일에 3번 이상 쓴 카드의 8강 시세(주간 시장 글에만 써요). FG 지수와 따로 저장해요.
+POPULAR_BASIS = "ranker-grade8-trimmed-chain-v1"
+POPULAR_GRADE = "8"
 POPULAR_USES = 3
 POPULAR_MIN = 100       # 표본이 이보다 적은 날은 전날 카드 묶음을 그대로 써요.
 POPULAR_COVER = 0.7     # 묶음의 70%가 안 되는 날은 건너뛰고 다음 날과 바로 이어요.
@@ -231,7 +231,7 @@ def build_index(data, history=None, dates=None, listed=None, new_dates=None, min
 
 
 def build_popular(data, refresh=False):
-    """Chain the grade-5 prices of cards rankers use; published points never change.
+    """Chain the grade-8 prices of cards rankers use; published points never change.
 
     Each step uses the card list saved with the previous point, so a card that became
     popular after its price rose cannot lift the index. Only the very first run fills
@@ -299,7 +299,7 @@ def persist(data):
         if popular["points"]:
             write(data / "market/popular_index.json", popular)
         print(f"POPULAR INDEX: {len(popular['points'])} points, {len(popular['basket'])} cards for the next day")
-    except Exception as error:  # noqa: BLE001 — the second line must never stop the daily save and deploy
+    except Exception as error:  # noqa: BLE001 — the weekly index must never stop the daily save and deploy
         print("::warning::POPULAR INDEX skipped:", error.__class__.__name__, str(error)[:180])
 
 

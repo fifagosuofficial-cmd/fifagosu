@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_analysis_card.html" import card %}
 {% block head %}{% include "_analysis_style.html" %}
-<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "Article", "headline": post.title, "description": post.desc, "image": SITE_URL + post.image, "datePublished": post.date, "inLanguage": "ko", "mainEntityOfPage": canonical, "author": {"@type": "Organization", "name": "피파고수", "url": SITE_URL + "/about"}, "publisher": {"@type": "Organization", "name": "피파고수"}}|tojson }}</script>{% endblock %}
+<script type="application/ld+json">{{ {"@context": "https://schema.org", "@type": "Article", "headline": post.title, "description": post.desc, "image": SITE_URL + post.image, "datePublished": post.date, "dateModified": post.updated|default(none) or post.date, "inLanguage": "ko", "mainEntityOfPage": canonical, "author": {"@type": "Organization", "name": "피파고수", "url": SITE_URL + "/about"}, "publisher": {"@type": "Organization", "name": "피파고수"}}|tojson }}</script>{% endblock %}
 {% block content %}
 <main class="wrap postpg an-page">
   <nav class="post-crumb" aria-label="위치"><a href="/analysis/">트렌드 리포트</a> › {{ post.cat }}</nav>
@@ -10,7 +10,7 @@
       <img class="an-hero" src="{{ post.image }}" alt="{{ post.title|e }}" width="1200" height="675" fetchpriority="high" decoding="async">
       <div><span class="an-cat tone-{{ post.tone }}">{{ post.cat }}</span>
       <h1>{{ post.title }}</h1>
-      <p class="meta"><time datetime="{{ post.date }}">{{ post.date|replace('-', '.') }}</time> · 피파고수</p></div>
+      <p class="meta"><time datetime="{{ post.date }}">{{ post.date|replace('-', '.') }}</time>{% if post.updated|default(none) and post.updated > post.date %} · <time datetime="{{ post.updated }}">{{ post.updated|replace('-', '.') }}</time> 수정{% endif %} · 피파고수</p></div>
     </header>
     {{ post.body }}
     <p class="meta an-basis">{{ post.basis }}</p>

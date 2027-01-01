@@ -16,7 +16,7 @@ from fg_index import (POPULAR_BASIS, POPULAR_GRADE, POPULAR_MIN, POPULAR_TRIM, P
 
 WEEK = 7
 MIN_DAYS = 5                    # 일주일에 시세가 이보다 적게 모였으면 글을 내지 않아요.
-GRADES = ("1", "3", "5", "8", "10")
+GRADES = ("1", "8", "10", "11")
 MOVER_PRICE = 500_000           # 1만 BP 카드가 2만이 되는 것 같은 움직임은 순위에서 빼요.
 MOVERS = 5
 FOLLOW = 20                     # 지난주에 가장 많이 오른·내린 카드 수
@@ -141,7 +141,7 @@ def compute(data, friday):
     month = [d for d in dates if d >= back(end, 30)]
     grades = {}
     for grade in GRADES:
-        # 5강은 홈 그래프와 같은 인기 카드 지수를 그대로 써요.
+        # 8강은 매일 저장하는 인기 카드 지수를 그대로 써요.
         line = {d: level[d] for d in month if d in level} if grade == POPULAR_GRADE else chain(list(grade_prices(grade).values()), month)
         if start in line and end in line:
             grades[grade] = {"change": percent(line[end] / line[start]),

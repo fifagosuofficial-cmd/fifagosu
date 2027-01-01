@@ -138,15 +138,15 @@ class Writer:
         span = f"{date(f['from'])}부터 {date(f['to'])}까지"
         if self.state == "flat":
             opening = self.say("겉으로는 조용한 한 주였어요.", "인기 카드 값이 이번 주에는 제자리에 머물렀어요.", "한 주를 통째로 보면 달라진 게 거의 없어요.")
-            core = (f"랭커가 많이 쓰는 카드의 5강 시세는 {span} <b>{signed(f['change'])}</b>로 거의 그대로예요. "
+            core = (f"랭커가 많이 쓰는 카드의 8강 시세는 {span} <b>{signed(f['change'])}</b>로 거의 그대로예요. "
                     f"그런데 한 장씩 보면 {f['up']}장이 오르고 {f['down']}장이 내렸어요.")
         elif self.state == "down":
             opening = "인기 카드 값이 조금 내려왔어요." if f["change"] > -8 else self.say("카드를 사려고 기다린 사람에게는 나쁘지 않은 한 주였어요.", "인기 카드 값이 한 단계 내려왔어요.", "일주일 전에 산 카드라면 지금 값이 아쉬울 수 있어요.")
-            core = (f"랭커가 많이 쓰는 카드의 5강 시세가 {span} <b>{size(f['change'])} 내렸어요</b>. "
+            core = (f"랭커가 많이 쓰는 카드의 8강 시세가 {span} <b>{size(f['change'])} 내렸어요</b>. "
                     f"{f['cards']}장 중 {f['down']}장이 내렸고 오른 카드는 {f['up']}장이에요.")
         else:
             opening = "인기 카드 값이 조금 올랐어요." if f["change"] < 8 else self.say("살 카드를 미뤄 둔 사람에게는 아쉬운 한 주였어요.", "인기 카드 값이 한 단계 올라갔어요.", "지난주에 본 가격을 떠올리고 들어가면 놀랄 수 있어요.")
-            core = (f"랭커가 많이 쓰는 카드의 5강 시세가 {span} <b>{size(f['change'])} 올랐어요</b>. "
+            core = (f"랭커가 많이 쓰는 카드의 8강 시세가 {span} <b>{size(f['change'])} 올랐어요</b>. "
                     f"{f['cards']}장 중 {f['up']}장이 올랐고 내린 카드는 {f['down']}장이에요.")
         month = {"low": " 최근 한 달 중 가장 낮은 값이에요.", "high": " 최근 한 달 중 가장 높은 값이에요."}.get(f["month"], "")
         return f"<p>{opening} {core}{month}</p>"
@@ -176,14 +176,14 @@ class Writer:
                 m = max(against, key=lambda m: abs(m["change"]))
                 text += f" 반대로 {weekday(m['date'])}에는 {moved(m['change'])}."
         values = [v for _, v in f["line"]]
-        chart = lines(f"인기 카드 5강 시세: {date(f['from'])}을 0%로", [d[5:].replace("-", ".") for d, _ in f["line"]],
+        chart = lines(f"인기 카드 8강 시세: {date(f['from'])}을 0%로", [d[5:].replace("-", ".") for d, _ in f["line"]],
                       [("인기 카드", values)], ticks(values), base=0, unit="%")
         extra = ""
         if f["fg"] is not None:
             if f["fg"] * f["change"] < 0 and min(abs(f["fg"]), abs(f["change"])) >= 1:
                 extra = f"<p>같은 기간 FG 지수는 {moved(f['fg'])}. " + self.say(
-                    "FG 지수는 모든 카드를 똑같이 한 장으로 세기 때문에, 잘 안 쓰는 카드가 많이 움직이면 인기 카드와 반대로 가요. 살 카드가 랭커 카드라면 인기 카드 선을 보세요.",
-                    "전체 시장과 랭커 카드가 반대로 움직인 주예요. 홈 그래프에서는 FG 지수 선이 아니라 인기 카드 선을 봐야 해요.",
+                    "FG 지수는 모든 카드를 똑같이 한 장으로 세기 때문에, 잘 안 쓰는 카드가 많이 움직이면 인기 카드와 반대로 가요. 살 카드가 정해졌다면 그 카드의 시세 그래프를 보세요.",
+                    "전체 시장과 랭커 카드가 반대로 움직인 주예요. 살 카드의 방향은 카드 창의 시세 그래프에서 봐야 해요.",
                     "잘 안 쓰는 카드까지 모두 세는 지수라서 인기 카드와 방향이 달랐어요.") + "</p>"
             else:
                 extra = "<p>" + self.say(f"전체 카드를 한 장씩 세는 FG 지수도 같은 기간 {moved(f['fg'])}." if abs(f["fg"]) >= 1 else f"전체 카드를 한 장씩 세는 FG 지수는 {moved(f['fg'])}.",
@@ -204,7 +204,7 @@ class Writer:
         else:
             head = f"{low}강이 가장 많이 내렸다" if a < 0 and abs(a) >= abs(b) else f"{high}강이 가장 많이 올랐다"
         if as_lines:
-            shown = [g for g in ("1", "5", "8") if g in rows]
+            shown = [g for g in ("1", "8", "11") if g in rows]
             days = [d for d, _ in rows[shown[0]]["line"] if all(d in dict(rows[g]["line"]) for g in shown)]
             series = [(f"{g}강", [dict(rows[g]["line"])[d] for d in days]) for g in shown]
             chart = lines(f"강화 단계별 시세: {date(self.f['from'])}을 0%로", [d[5:].replace("-", ".") for d in days], series,
@@ -242,7 +242,7 @@ class Writer:
             if still and abs(tail["change"]) >= 1:
                 text += " 골키퍼는 거의 움직이지 않았어요."
         if as_chart:
-            body = diffs("포지션별 일주일 변화 (5강)", [(POSITION[p["key"]], p["change"]) for p in rows], note="단위는 %예요. 카드마다 계산한 변화의 중간값이에요.")
+            body = diffs("포지션별 일주일 변화 (8강)", [(POSITION[p["key"]], p["change"]) for p in rows], note="단위는 %예요. 카드마다 계산한 변화의 중간값이에요.")
         else:
             past = all(p["prev"] is not None for p in rows)
             body = table(["포지션", "카드 수"] + (["지난주"] if past else []) + ["이번 주"],
@@ -257,10 +257,10 @@ class Writer:
         count = COUNT[len(rows)]
         ups, downs = len(self.risers), len(self.fallers)
         split = f"{count} 장 모두 {'올랐' if ups else '내렸'}어요." if not ups or not downs else f"{COUNT[ups]} 장은 오르고 {COUNT[downs]} 장은 내렸어요."
-        lead = self.say(f"공식경기 1~1,000위가 많이 쓴 카드 중에서 5강 가격이 가장 크게 움직인 {count} 장이에요.",
+        lead = self.say(f"공식경기 1~1,000위가 많이 쓴 카드 중에서 8강 가격이 가장 크게 움직인 {count} 장이에요.",
                         f"랭커가 많이 쓴 카드에서 일주일 변동이 큰 순서로 {count} 장을 뽑았어요.",
-                        f"공식경기 1,000위 안에서 자주 보이는 카드 중 5강 값이 가장 많이 달라진 {count} 장이에요.")
-        body = table(["카드", "OVR", "1주 전", "지금", "변화"], [[card(m), str(m["ovr"]), bp(m["from"]), bp(m["to"]), f"<b>{ratio_cell(m)}</b>"] for m in rows])
+                        f"공식경기 1,000위 안에서 자주 보이는 카드 중 8강 값이 가장 많이 달라진 {count} 장이에요.")
+        body = table(["카드", "실전 OVR", "1주 전", "지금", "변화"], [[card(m), str(m["ovr"] + 27), bp(m["from"]), bp(m["to"]), f"<b>{ratio_cell(m)}</b>"] for m in rows])
         notes = "".join(f"<li><b>{card(m)}</b>: 일주일 만에 {bp(m['from'])}에서 {bp(m['to'])}으로 {ratio_text(m)}. 급여는 {m['pay']}, 랭커 사용은 {m['uses']}회예요.</li>"
                         for m in [group[0] for group in (self.risers, self.fallers) if group] or rows[:1])
         head = self.say("가장 크게 움직인 랭커 카드", "가격표가 바뀐 카드들", "이번 주에 다시 봐야 할 카드")
@@ -299,11 +299,11 @@ class Writer:
             head = "지난주와 방향이 반대로 바뀌었다"
             text = f"지난주에는 {moved(prev, '는데')} 이번 주에는 {moved(now)}."
             text += (" 지난주에 오른 만큼을 거의 되돌렸어요." if now < 0 else " 지난주에 내린 만큼을 거의 되찾았어요.") if .8 <= abs(now) / abs(prev) <= 1.25 else ""
-        rows = [["인기 카드 (5강)", signed(prev), f"<b>{signed(now)}</b>"]]
-        rows += [[f"랭커 카드 {g}강", signed(f["grades"][g]["prev"]), signed(f["grades"][g]["change"])] for g in ("1", "8") if g in f["grades"] and f["grades"][g]["prev"] is not None]
+        rows = [["인기 카드 (8강)", signed(prev), f"<b>{signed(now)}</b>"]]
+        rows += [[f"랭커 카드 {g}강", signed(f["grades"][g]["prev"]), signed(f["grades"][g]["change"])] for g in ("1", "11") if g in f["grades"] and f["grades"][g]["prev"] is not None]
         if f["fg"] is not None and f["fgPrev"] is not None:
             rows.append(["FG 지수 (전체 카드)", signed(f["fgPrev"]), signed(f["fg"])])
-        text += f" 랭커 카드 5강의 중간 가격은 일주일 사이 {bp(f['price'][0])}에서 {josa(bp(f['price'][1]), '이/가')} 됐어요." if (f["price"][1] - f["price"][0]) * now > 0 and self.state != "flat" else ""
+        text += f" 랭커 카드 8강의 중간 가격은 일주일 사이 {bp(f['price'][0])}에서 {josa(bp(f['price'][1]), '이/가')} 됐어요." if (f["price"][1] - f["price"][0]) * now > 0 and self.state != "flat" else ""
         return f"<h2>{head}</h2>\n{table(['구분', '지난주', '이번 주'], rows)}\n<p>{text}</p>"
 
     # ---- 추천
@@ -320,9 +320,9 @@ class Writer:
         why, near = self.day_rule()
         rule_item = ("<b>사는 날</b>: 인기 카드가 내린 날은 하루 미루고, 오른 날은 바로 사세요. 왜 그런지는 <a href=\"/analysis/weekday-price\">요일별 시세 글</a>에 있어요."
                      if self.rule_ok or self.rule_few else "<b>사는 날</b>: 최근에는 전날 방향이 다음 날까지 잘 이어지지 않았어요. 날짜를 고르느라 기다릴 필요는 없어요.")
-        look = "<b>보는 곳</b>: 홈 맨 위 그래프에서 전일을 누르고 '인기 카드' 선을 보세요. 이 규칙을 확인한 과정은 <a href=\"/analysis/weekday-price\">요일별 시세 글</a>에 있어요."
-        fall = f"<b>내린 카드</b>: {card(self.fallers[0])} 5강이 {bp(self.fallers[0]['to'])}까지 내려왔어요. 사기 전에 <a href=\"/market/\">시세</a>에서 아직 내리는 중인지 확인하세요." if self.fallers else ""
-        rise = f"<b>오른 카드</b>: {card(self.risers[0])} 5강은 일주일 전보다 {bp(self.risers[0]['to'] - self.risers[0]['from'])} 비싸요. 급하지 않다면 <a href=\"/cards\">카드 검색</a>에서 비슷한 OVR의 다른 카드를 먼저 비교하세요." if self.risers else ""
+        look = "<b>보는 곳</b>: 카드 창 시세 탭의 그래프나 내 카드 시세판에서 전날보다 올랐는지 보세요. 이 규칙을 확인한 과정은 <a href=\"/analysis/weekday-price\">요일별 시세 글</a>에 있어요."
+        fall = f"<b>내린 카드</b>: {card(self.fallers[0])} 8강이 {bp(self.fallers[0]['to'])}까지 내려왔어요. 사기 전에 <a href=\"/market/\">시세</a>에서 아직 내리는 중인지 확인하세요." if self.fallers else ""
+        rise = f"<b>오른 카드</b>: {card(self.risers[0])} 8강은 일주일 전보다 {bp(self.risers[0]['to'] - self.risers[0]['from'])} 비싸요. 급하지 않다면 <a href=\"/cards\">카드 검색</a>에서 비슷한 OVR의 다른 카드를 먼저 비교하세요." if self.risers else ""
         deep, shallow = rows.get(self.deep), rows.get(self.shallow)
         stage = ""
         if deep and shallow and shallow["fromHigh"] - deep["fromHigh"] >= 8:
@@ -343,7 +343,7 @@ class Writer:
                         [x for x in (near or rule_item, fall, rise) if x], caveat)
         if self.rule_ok:
             return pick(self.say("인기 카드가 내린 날은 하루 미루고, 오른 날은 바로 사는 걸 추천해요.", "살 날을 고를 때는 요일보다 전날 방향을 보는 걸 추천해요.",
-                                 "인기 카드 선이 내려간 날은 넘기고, 올라간 날은 미루지 않는 걸 추천해요."),
+                                 "어제보다 내린 카드는 하루 넘기고, 오른 카드는 미루지 않는 걸 추천해요."),
                         why, [x for x in (near or look, stage, fall, rise) if x][:3], caveat)
         return pick("날짜를 고르기보다 카드를 고르는 걸 추천해요.", why + (" 비교할 날이 아직 적어서 기다리는 쪽이 이득인지는 말하기 어려워요." if self.rule_few else
                     " 방향이 뚜렷하게 이어지지 않아서 하루 이틀 기다려도 이득이 크지 않았어요."),
@@ -360,12 +360,12 @@ class Writer:
             plan = 0
         if plan == 0:
             title = f"{week} 시장 — {market}"
-            desc = f"랭커가 많이 쓰는 카드 {f['cards']}장의 5강 시세는 일주일 사이 {moved(f['change'])}. " + (
+            desc = f"랭커가 많이 쓰는 카드 {f['cards']}장의 8강 시세는 일주일 사이 {moved(f['change'])}. " + (
                 f"가장 크게 움직인 자리는 {josa(POSITION[lead['key']], '이었어요/였어요')}." if lead and abs(lead["change"]) >= FLAT else "포지션별 차이와 크게 움직인 카드도 확인했어요.")
             parts = [self.flow(), self.places(), self.cards(), self.compare(), self.advice("day")]
         elif plan == 1:
             m = f["movers"][0]
-            title = f"{week}, {m['name']} {m['season']} 5강이 {bp(m['from'])}에서 {bp(m['to'])}으로"
+            title = f"{week}, {m['name']} {m['season']} 8강이 {bp(m['from'])}에서 {bp(m['to'])}으로"
             desc = f"인기 카드 전체는 일주일 사이 {moved(f['change'])}. 가장 크게 움직인 카드와, 지난주에 급등한 카드가 이번 주에 어떻게 됐는지 따라가 봤어요."
             parts = [self.cards(), self.after(), self.flow(), self.compare(), self.advice("chase")]
         elif plan == 2:
@@ -373,7 +373,7 @@ class Writer:
             low, high = min(rows, key=lambda g: rows[g]["change"]), max(rows, key=lambda g: rows[g]["change"])
             a, b = rows[low]["change"], rows[high]["change"]
             title = f"{week} 강화별 시세 — " + (f"{high}강은 {signed(b) if abs(b) >= 1 else '그대로'}, {low}강은 {signed(a) if abs(a) >= 1 else '그대로'}" if b - a >= 5 else "단계별 차이가 거의 없었다")
-            desc = f"같은 랭커 카드인데 {low}강은 {moved(a, '고')} {high}강은 {moved(b)}. 1강, 5강, 8강의 흐름을 나눠 보고 한 달 고점과 비교했어요."
+            desc = f"같은 랭커 카드인데 {low}강은 {moved(a, '고')} {high}강은 {moved(b)}. 1강, 8강, 11강의 흐름을 나눠 보고 한 달 고점과 비교했어요."
             parts = [self.grades(as_lines=True), self.cards(), self.places(as_chart=True), self.compare(), self.advice("stage")]
         else:
             title = f"지난주 {signed(f['prev'])}, 이번 주 {signed(f['change'])} — {week} 인기 카드 시세"
@@ -381,8 +381,8 @@ class Writer:
             parts = [self.compare(), self.places(as_chart=True), self.grades(), self.cards(), self.advice("day")]
         span = f"{f['from'].replace('-', '.')} ~ {f['to'][5:].replace('-', '.')}"
         missing = f"({'·'.join(d[5:].replace('-', '.') for d in f['missing'])} 제외)" if f["missing"] else ""
-        basis = (f"{span} {'' if missing else '매일 '}수집한 시세{missing} · 랭커가 최근 7일에 3번 이상 쓴 카드 중 5강 시세가 있는 {f['cards']}장 · 인기 카드와 강화별 수치는 하루 변동에서 "
-                 "가장 많이 오르고 내린 10%씩을 뺀 평균을 이은 값, 포지션별 수치는 중간값 · 거래가 드문 카드 제외")
+        basis = (f"{span} {'' if missing else '매일 '}수집한 시세{missing} · 랭커가 최근 7일에 3번 이상 쓴 카드 중 8강 시세가 있는 {f['cards']}장 · 인기 카드와 강화별 수치는 하루 변동에서 "
+                 "가장 많이 오르고 내린 10%씩을 뺀 평균을 이은 값, 포지션별 수치는 중간값 · 거래가 드문 카드 제외 · 실전 OVR은 8강에 적응도 5, 소속 팀컬러, 금빛 물결을 더한 값(1강 OVR +27)")
         thumbs = THUMBS[self.state]
         body = "\n".join(x for x in (self.intro(), *parts) if x)
         if f["span"] != 7:          # 일부만 모인 날을 피해 하루 이틀 앞을 썼으면 실제 날수로 말해요.

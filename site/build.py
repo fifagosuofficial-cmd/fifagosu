@@ -35,7 +35,7 @@ from news_classify import clean_news_items  # noqa: E402
 from asset_market import market_shards  # noqa: E402
 from event_calendar import category as calendar_category, official_url as official_event_url  # noqa: E402
 from meta_lab import build_payload as build_lab_payload  # noqa: E402
-from fg_index import build_index, build_popular, load_recent  # noqa: E402
+from fg_index import build_index, load_recent  # noqa: E402
 from guide_facts import build_facts  # noqa: E402
 from card_finder import write_finder_files  # noqa: E402
 from analysis_posts import published  # noqa: E402
@@ -559,8 +559,6 @@ def market_period_views(data_dir, market):
             "items": period_items if ready else [],
         }
     market["fgIndex"] = build_index(data_dir, dates=dates, new_dates=new_dates, minimum=minimum)
-    market["popularIndex"] = {"points": [{"date": p["date"], "value": round(p["value"], 2)}
-                                         for p in build_popular(data_dir)["points"]]}
     market["periods"] = periods
     market["grades"] = grades
     market["_rankPayloads"] = payloads
@@ -1132,9 +1130,9 @@ def main(argv=None):
         "Disallow: /user/\nDisallow: /preview/\nDisallow: /mypage/\nDisallow: /admin/\n\n"
         f"Sitemap: {site_url}/sitemap.xml\n", encoding="utf-8")
     # 실제로 내용이 바뀐 날을 아는 주소에만 수정일을 넣어요. 모르는 주소는 비워 둬요.
-    changed = {url(f"/analysis/{p['slug']}"): p["date"] for p in analysis}
+    changed = {url(f"/analysis/{p['slug']}"): max(p.get("updated") or "", p["date"]) for p in analysis}
     if analysis:
-        changed[url("/analysis/")] = max(p["date"] for p in analysis)
+        changed[url("/analysis/")] = max(changed.values())
     if market and market.get("date"):
         changed.update({url(p): market["date"] for p in ("/", "/market/", "/sim/")})
     lastmod = lambda u: f"<lastmod>{changed[u]}</lastmod>" if u in changed else ""

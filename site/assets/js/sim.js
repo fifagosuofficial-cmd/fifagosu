@@ -635,7 +635,7 @@ const getItem=sn=>CACHE[sn]||(CACHE[sn]=getJSON(PAPI+'/prob?sn='+sn).catch(e=>{d
 const findItem=name=>LIST&&LIST.find(x=>nn(x.name)===nn(name));
 /* 패키지 구성품: 웹 상점 상세 페이지 → [{name,count,img}] (+ 넥슨 확률표 매칭) */
 const getParts=pid=>PARTS[pid]||(PARTS[pid]=getJSON(PAPI+'/shop?pid='+pid).then(j=>(j.parts||[]).map(p=>({...p,it:findItem(p.name)||null}))).catch(e=>{delete PARTS[pid];throw e}));
-const fcOf=pr=>{const m=String(pr||'').match(/([\d,]+)\s*FC/g);if(!m)return 0;return +m[m.length-1].replace(/[^\d]/g,'')};
+const fcOf=pr=>{const c=cashCost(pr);return c.unit==='FC'?c.amount:0};
 let shelfP=null;
 function loadShelf(){
   if($('smPShelf').dataset.initialLabel&&!$('smPShelf').dataset.initialReference&&Number($('smPShelf').dataset.initialExpires)<=Date.now()/1000){delete $('smPShelf').dataset.initialLabel;$('smPShelf').innerHTML='';$('smPShelf2').innerHTML='';}
@@ -644,7 +644,7 @@ function loadShelf(){
   loadPool();
   shelfP=(async()=>{
     try{const [p,s]=await Promise.all([getJSON(PAPI+'/prob'),getJSON(PAPI+'/shop')]);if(!Array.isArray(p.items)||!p.items.length||!Array.isArray(s.items)||!s.items.length)throw Error('상점·확률 목록을 확인하지 못했습니다.');LIST=p.items;SHOP=s.items;
-      const shopHtml=SHOP.map(x=>{const it=findItem(x.name);return `<button type="button" class="sim-pack${it?'':' pkg'}" data-pid="${x.pid}"${it?` data-sn="${it.sn}"`:''}><img src="${H(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${H(x.name)}</b><span class="pr">${H(x.price)}</span><small>${it?H(x.date):'패키지 · 구성품을 이어서 열어요'}</small></button>`}).join('');
+      const shopHtml=SHOP.map(x=>{const it=findItem(x.name);return `<button type="button" class="sim-pack${it?'':' pkg'}" data-pid="${x.pid}"${it?` data-sn="${it.sn}"`:''}><img src="${H(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${H(x.name)}</b><span class="pr">${H(x.price)}</span><small>${it?H(x.date):x.place?H(x.place):'패키지 · 구성품을 이어서 열어요'}</small></button>`}).join('');
       delete $('smPShelf').dataset.initialLabel;delete $('smPShelf').dataset.initialReference;if($('smPHeading'))$('smPHeading').textContent='지금 웹 상점에서 파는 팩';$('smPShelf').innerHTML=shopHtml||`<p class="sim-note">${H(s.err||'상점 목록을 불러오지 못했어요.')}</p>`;
       const boxes=LIST.filter(x=>/크리스탈\s*\d+개\s*상자/.test(x.name)&&!/^\[/.test(x.name.replace(/^\[TM[^\]]*\]\s*/,'')));
       $('smPShelf2').innerHTML=boxes.map(x=>{const n=(x.name.match(/크리스탈\s*(\d+)개/)||[])[1]||'';return `<button type="button" class="sim-pack crystal" data-sn="${x.sn}"><span class="cr-ico">◆<i>${n}</i></span><b>${H(x.name)}</b></button>`}).join('');
@@ -671,10 +671,12 @@ document.getElementById('simPack').addEventListener('click',async e=>{
       await Promise.all(use.map(async p=>{p.data=await getItem(p.it.sn)}));
       next={it:null,parts:parts.map(p=>({...p})),shop:shopItem,fc:fcOf(shopItem.price),name:shopItem.name};}
   }catch(err){if(token===packToken)$('smPName').textContent='불러오지 못했어요: '+err.message;return}
+  // 선수 시세와 시즌 이름이 있어야 뽑은 카드를 보여 줄 수 있어요.
+  await Promise.all([loadPool(),Promise.resolve().then(()=>loadSeasons()).catch(()=>null)]);
   if(token!==packToken)return;
   PACK=next;
   $('smPImg').src=shopItem?shopItem.img:'';$('smPImg').hidden=!shopItem;
-  $('smPName').textContent=PACK.name;$('smPMeta').textContent=[shopItem?shopItem.price:'',shopItem?shopItem.date:(PACK.it&&PACK.it.period?'기간 '+PACK.it.period:'')].filter(Boolean).join(' · ');
+  $('smPName').textContent=PACK.name;$('smPMeta').textContent=[shopItem?shopItem.price:'',shopItem?.place||'',shopItem?shopItem.date:(PACK.it&&PACK.it.period?'기간 '+PACK.it.period:'')].filter(Boolean).join(' · ');
   if(PACK.parts){$('smPParts').innerHTML=partsHtml(PACK.parts);$('smPParts').hidden=false}
   LEDGER={n:0,fc:0,bp:0,pv:0,best:null,hist:[]};$('smPReveal').innerHTML='';renderLedger();renderTable(PACK.it||(PACK.parts.find(p=>p.data)||{}).data);
   $('smPOpen').scrollIntoView({behavior:'smooth',block:'start'});
@@ -682,11 +684,18 @@ document.getElementById('simPack').addEventListener('click',async e=>{
 
 /* 확률 뽑기 + 상자 속 팩 이어 열기. 하위 확률표를 못 읽으면 팩 이름을 결과로 보여 주지 않고 오류로 멈춰요. */
 function pick(rows){const tot=rows.reduce((a,r)=>a+r.p,0);let x=Math.random()*tot;for(const r of rows){x-=r.p;if(x<=0)return r}return rows[rows.length-1]}
+/* 선수 이름이 그대로 적힌 확률표('ICON TM · 펠레 (11강)' 다음 줄은 '토레스 (11강)'): 시즌은 첫 줄에만 있어 아래로 이어서 읽어요. */
+const NAMED_ROWS=new WeakMap();
+function namedRows(rows){
+  const size=Object.keys(SEASONS).length,old=NAMED_ROWS.get(rows);if(old&&old.pool===POOL&&old.size===size)return old.list;
+  let season=null;const list=rows.map(r=>{const x=namedCashRow(r.n,season);season=x.season;return x});
+  NAMED_ROWS.set(rows,{pool:POOL,size,list});return list;
+}
 async function openChains(item,depth=1,trail=[],seen=[]){
   const mode=cashTableMode(item.rows);if(mode==='bad')throw new Error('확률표 합계를 확인할 수 없어요');
   const out=[];
   for(const r of mode==='all'?item.rows:[pick(item.rows)]){
-    const chain=trail.concat({n:r.n,p:mode==='all'?100:r.p,amt:r.amt,from:item.name}),sub=findItem(r.n);
+    const chain=trail.concat({n:r.n,p:mode==='all'?100:r.p,amt:r.amt,from:item.name,named:namedRows(item.rows)[item.rows.indexOf(r)]}),sub=findItem(r.n);
     if(sub&&sub.sn!==item.sn&&!seen.includes(sub.sn)){
       if(depth>=cashDepth())throw new Error('상자 단계가 너무 깊어요');
       out.push(...await openChains(await getItem(sub.sn),depth+1,chain,seen.concat(item.sn)));
@@ -700,9 +709,11 @@ async function openChains(item,depth=1,trail=[],seen=[]){
    - OVR 조건(예: 115+)은 1강 OVR 기준. FC INFO 계산과 비교해 몇 % 안으로 맞는 것을 확인했어요. */
 const POOLC={};
 const nkS=t=>String(t).toUpperCase().replace(/[\s.\-]/g,'').replace(/HEROES$/,'HR');
-let SNAME=null;
+let SNAME=null,SNAME_KEY='';
 function seasonIds(tok){
-  if(!SNAME){SNAME={};Object.keys(SEASONS).forEach(id=>{const k=nkS(sname(+id));(SNAME[k]=SNAME[k]||[]).push(+id)})}
+  // 새 시즌 목록이 늦게 도착하면 이름표를 다시 만들어요.
+  const key=Object.entries(SEASONS).map(([id,v])=>id+v[0]).join();
+  if(SNAME_KEY!==key){SNAME_KEY=key;SNAME={};Object.keys(SEASONS).forEach(id=>{const k=nkS(sname(+id));(SNAME[k]=SNAME[k]||[]).push(+id)})}
   const k=nkS(tok);if(SNAME[k])return SNAME[k];
   if(k==='LIVE')return Object.keys(SEASONS).filter(id=>/LIVE/i.test(sname(+id))).map(Number);
   return [];
@@ -756,6 +767,11 @@ function resolve(chain){
   const bp=bpOf(f.n,f.from);if(bp)return {kind:'bp',bp:bp*amt,label:won(bp*amt)+' BP'+(amt>1?` (×${amt})`:''),prob,chain};
   const tm=f.n.match(/TOP\s*([\d,]+)/i);
   if(tm){const pl=playerFor(+tm[1].replace(/,/g,''),f.from,f.n);if(pl&&amt>1){pl.v*=amt;pl.name+=` ×${amt}`}return {kind:'pl',pl,rank:+tm[1].replace(/,/g,''),label:f.n.replace(/개봉일 0~1시 사이 /,''),prob,chain}}
+  if(/\(\s*\d+\s*강\s*\)$/.test(f.n)){
+    const c=f.named?.player,label=(f.named?.season&&!f.n.includes(' · ')?f.named.season+' · ':'')+f.n;
+    const pl=c?{id:c.id,name:c.name+(amt>1?` ×${amt}`:''),sid:Math.floor(c.id/1e6),ovr:c.ovr+(GRADE_BONUS[c.grade]||0),g:c.grade,v:c.price*amt}:null;
+    return {kind:'pl',pl,label,prob,chain};
+  }
   return {kind:'etc',label:f.n,prob,chain};
 }
 async function openOnce(){
@@ -807,7 +823,8 @@ $('smPClear').onclick=()=>{if(LEDGER){LEDGER={n:0,fc:0,bp:0,pv:0,best:null,hist:
 const fmtP=p=>p>=1?p.toFixed(2)+'%':p>=0.01?p.toFixed(3)+'%':p.toFixed(6).replace(/0+$/,'')+'%';
 function renderTable(it){
   if(!it){$('smPTable').innerHTML='';return}
-  $('smPTable').innerHTML=`<p class="sim-note">${H(it.name)} · ${it.rows.length}개 항목</p><table><thead><tr><th>아이템</th><th class="n">개수</th><th class="n">확률</th></tr></thead><tbody>${it.rows.map(r=>`<tr${r.p<1?' class="rare"':''}><td>${H(r.n.replace(/개봉일 0~1시 사이 /,''))}${findItem(r.n)?' <em>팩</em>':''}</td><td class="n">${H(r.amt)}</td><td class="n">${fmtP(r.p)}</td></tr>`).join('')}</tbody></table>`;
+  const named=namedRows(it.rows);
+  $('smPTable').innerHTML=`<p class="sim-note">${H(it.name)} · ${it.rows.length}개 항목</p><table><thead><tr><th>아이템</th><th class="n">개수</th><th class="n">확률</th></tr></thead><tbody>${it.rows.map((r,i)=>`<tr${r.p<1?' class="rare"':''}><td>${H((named[i].season&&!r.n.includes(' · ')&&/강\)$/.test(r.n)?named[i].season+' · ':'')+r.n.replace(/개봉일 0~1시 사이 /,''))}${findItem(r.n)?' <em>팩</em>':''}</td><td class="n">${H(r.amt)}</td><td class="n">${fmtP(r.p)}</td></tr>`).join('')}</tbody></table>`;
 }
 $('smPQ').addEventListener('input',()=>{if(!LIST)return;const q=$('smPQ').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   $('smPQres').innerHTML=q.length?LIST.filter(x=>q.every(w=>x.name.toLowerCase().includes(w))).slice(0,30).map(x=>`<button type="button" class="sim-pack mini" data-sn="${x.sn}"><b>${H(x.name)}</b></button>`).join(''):''});
@@ -844,7 +861,7 @@ function namedCashRow(name,previous){
   if(cards.length!==1)return {season,player:null};
   const card=cards[0],price=card.prices[grade-1];
   if(!Number.isFinite(price)||price<=0)return {season,player:null};
-  return {season,player:{id:card.id,grade,price}};
+  return {season,player:{id:card.id,name:card.n,ovr:card.ovr||0,grade,price}};
 }
 
 /* 확률표 형식 — 'one': 한 번 뽑기(합계 100%, 반올림 오차 0.5%p 이내)
@@ -909,8 +926,8 @@ function fixedCashBp(name){
   const value=Number(m[1].replace(/,/g,''))*(m[2]==='억'?1e8:1e4);
   return Number.isSafeInteger(value)&&value>0?value:0;
 }
-/* 결제 수단: 가격 끝의 'N FC' 또는 'N MP'. FC와 MP는 서로 환산하지 않아요. */
-function cashCost(price){const m=String(price||'').match(/([\d,]+)\s*(FC|MP)\s*$/i);return m?{unit:m[2].toUpperCase(),amount:+m[1].replace(/,/g,'')}:{unit:'',amount:0}}
+/* 결제 수단: 가격 끝의 'N FC'·'N MP'·'N 캐시'. 캐시는 넥슨 상점의 FC 충전 비율(10캐시 = 1 FC)로 바꿔요. FC와 MP는 서로 환산하지 않아요. */
+function cashCost(price){const m=String(price||'').match(/([\d,]+)\s*(FC|MP|캐시)\s*$/i);if(!m)return {unit:'',amount:0};const n=+m[1].replace(/,/g,'');return m[2]==='캐시'?{unit:'FC',amount:n/10}:{unit:m[2].toUpperCase(),amount:n}}
 async function calculateCashProduct(s){
   const cost=cashCost(s.price),row={s,fc:cost.unit==='FC'?cost.amount:0,unit:cost.unit,cost:cost.amount,bp:0,pv:0,miss:0,fail:0,special:{},skip:[],ok:false,valueKnown:false,status:'unavailable'};
   const add=(e,count)=>{row.bp+=count*e.bp;row.pv+=count*e.pv;row.miss=Math.max(row.miss,e.miss);row.fail=Math.max(row.fail,e.fail);cashAddSpecial(row.special,e.special,count)};
@@ -971,7 +988,7 @@ function cashRender(reference=false){
   const max=Math.max(1,...rs.map(r=>r.per));
   const row=(r,rank)=>{const extra=cashSpecialText(r.special),label=r.unit==='MP'?'1,000 MP당':'1,000 FC당';return `<button type="button" class="cash-row${r.ok?(complete(r)?'':' partial'):' off'}" data-pid="${r.s.pid}"${reference?' disabled':''}>
     <span class="cr-rank">${rank||'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&!complete(r)&&!reference?' · 부분 추정':''}${r.status==='special'?' · BP 환산 기준 없음':''}${extra?` · 별도 보상: ${H(extra)}`:''}${r.err?' · '+H(r.err):''}</small></span>
+    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.s.place?` · ${H(r.s.place)}`:''}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&!complete(r)&&!reference?' · 부분 추정':''}${r.status==='special'?' · BP 환산 기준 없음':''}${extra?` · 별도 보상: ${H(extra)}`:''}${r.err?' · '+H(r.err):''}</small></span>
     <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>${label}</small></span>
     <span class="cr-one"><b>${r.valueKnown?won(r.net):'-'}</b><small>1회 기대 BP</small></span>
     <span class="er-meter" aria-hidden="true"><i style="width:${r.ok?Math.max(3,r.per/max*100):0}%"></i></span>

@@ -248,9 +248,25 @@ function adsenseView(){
  return controls+'<div class="fc-admin-kpis fc-traffic-kpis">'+metric("오늘 예상 수익",money(today.earnings),"진행 중인 날짜")+metric("어제 예상 수익",money(yesterday?.earnings),"전일 보고서")+metric("이번 달 누적 수익",money(d.month.total),month)+metric("월말 예상 수익",money(d.month.forecast),d.month.daysCompleted?d.month.daysCompleted+"일의 일평균 × "+d.month.daysInMonth+"일":"완료된 날짜 부족")+'</div><div class="fc-traffic-controls"><span>기간별 수익 분석</span>'+tabs+'</div><div class="fc-admin-kpis fc-traffic-kpis">'+metric("기간 수익",money(earnings),"AdSense 예상 수입")+metric("광고 페이지 조회수",num(views)+"회","AdSense 공식 조회")+metric("페이지 RPM",money(rpm),"조회 1,000회당 수익")+'</div><section class="fc-dash-card fc-traffic-trend"><h3>일별 예상 수익 추이</h3><div class="fc-traffic-scroll"><div class="fc-traffic-chart" style="--days:'+selected.length+'">'+selected.map(x=>'<div class="fc-chart-day"><div class="fc-chart-bars"><i class="fc-chart-members" style="height:'+Math.max(0,x.earnings)/max*100+'%" title="'+esc(money(x.earnings))+'"><small>'+esc(money(x.earnings))+'</small></i></div><span>'+esc(x.day.slice(5))+'</span></div>').join("")+'</div></div></section><section class="fc-dash-card"><h3>일별 수익 · 조회수 · RPM</h3><div class="fc-traffic-scroll"><table style="width:100%;text-align:right;font-size:.85rem"><thead><tr><th scope="col">날짜</th><th scope="col">조회수</th><th scope="col">예상 수익</th><th scope="col">RPM</th></tr></thead><tbody>'+selected.slice().reverse().map(x=>'<tr><td>'+esc(x.day.slice(5))+'</td><td>'+num(x.views)+'</td><td>'+esc(money(x.earnings))+'</td><td>'+esc(money(x.rpm))+'</td></tr>').join("")+'</tbody></table></div></section><p class="fc-note">보고 기간: '+esc(selected[0]?.day||"")+' ~ '+esc(d.end)+' · 월말 예상은 오늘을 제외한 이번 달 일평균 기준이며 확정 수익이 아닙니다. 데이터는 지연 및 정산 조정될 수 있습니다.</p>';
 }
 
+let ingameItems=null,ingameBusy=false;
+function ingameView(){
+ const rows=ingameItems===null?'<p class="fc-note">목록을 불러오지 못했습니다.</p>':ingameItems.length?ingameItems.map(x=>'<form class="fc-ops-row" data-ingame-name="'+esc(x.name)+'"><div class="fc-ops-line"><b>'+esc(x.name)+'</b><span class="fc-ops-state" data-state="'+(x.cash?"ok":"limited")+'">'+(x.cash?count(x.cash)+" 캐시":"가격 필요")+'</span></div><div class="fc-report-actions"><label>캐시 가격 <input name="cash" type="number" inputmode="numeric" min="100" max="1000000" required value="'+(x.cash||"")+'" placeholder="예: 99000"></label><button type="submit">저장</button></div></form>').join(""):'<p class="fc-note">새로 나온 게임 전용 상품이 없습니다.</p>';
+ return '<section class="fc-dash-card"><h3>게임 전용 상품 가격</h3>'+rows+'<p class="fc-note">넥슨 판매 안내 공지에서 자동으로 찾습니다. 공지에 가격이 없어 가격만 넣으면 현질 효율 순위에 반영됩니다(최대 10분).</p></section>';
+}
+// 24시간 성공률로 판단해요. 잘못된 요청(4xx)은 서버 문제가 아니라서 성공률에서 빼요.
+function apiState(k,list){
+ if(k==="trade")return ["운영 안 함","","닫아 둔 기능이라 요청이 와도 안내만 보내요"];
+ const n={ok:0,error:0,limited:0,invalid:0};let last=0;for(const r of list)if(r.feature===k){n[r.outcome]=(n[r.outcome]||0)+Number(r.n||0);last=Math.max(last,r.last_at)}
+ const valid=n.ok+n.error+n.limited,all=valid+n.invalid;
+ if(!all)return ["최근 24시간 이용 없음","",""];
+ const detail="24시간 "+count(all)+"회 · 서버 오류 "+count(n.error)+" · 호출 제한 "+count(n.limited)+" · 잘못된 요청 "+count(n.invalid)+" · 마지막 "+date(last);
+ if(!valid)return ["잘못된 요청만 있음","",detail];
+ const rate=n.ok/valid*100,text="성공 "+(rate===100?"100":(Math.floor(rate*10)/10).toFixed(1))+"%";
+ return rate>=95?["정상 · "+text,"ok",detail]:rate>=80?["일부 실패 · "+text,"limited",detail]:["확인 필요 · "+text,"error",detail];
+}
 let opsUsage=null,opsData=null,opsRange=7,opsError="",opsSeq=0;
 const opsLabels={diag_official:"공식경기 전적진단",diag_manager:"감독모드 전적진단",card_search:"선수 카드 검색",boost_rank:"강화 효율 계산",boost_lookup:"공식 재료비 추가 조회",enhance_sim:"강화 시뮬 1회",cash_calc:"현질 효율 계산",squad_generate:"AI 스쿼드 추천",mini_game:"미니게임",nexon:"넥슨 전적 API",boost:"재료비 API",shop:"상점·확률 API",trade:"선수 거래소 API",teamcolor:"팀컬러 API",arcade:"미니게임 API"};
-async function loadOps(){const seq=++opsSeq;opsData=null;opsError="";renderAdmin();try{const [d,usage]=await Promise.all([get("admin/ops?range="+opsRange),get("admin/traffic?range="+opsRange).catch(()=>null)]);if(seq!==opsSeq)return;opsData=d;opsUsage=usage;$( "fcAdminUpdated").textContent="갱신 "+date(d.generated)}catch{if(seq!==opsSeq)return;opsError="운영 통계를 불러오지 못했습니다."}if(["usage","system"].includes(adminTab))renderAdmin()}
+async function loadOps(){const seq=++opsSeq;opsData=null;opsError="";renderAdmin();try{const [d,usage,ingame]=await Promise.all([get("admin/ops?range="+opsRange),get("admin/traffic?range="+opsRange).catch(()=>null),get("admin/ingame").catch(()=>null)]);if(seq!==opsSeq)return;ingameItems=ingame?.items||null;opsData=d;opsUsage=usage;$( "fcAdminUpdated").textContent="갱신 "+date(d.generated)}catch{if(seq!==opsSeq)return;opsError="운영 통계를 불러오지 못했습니다."}if(["usage","system"].includes(adminTab))renderAdmin()}
 function opsGroup(channel){const out={};for(const r of opsData?.rows||[]){if(r.channel!==channel)continue;const x=out[r.feature]||={n:0,ok:0,empty:0,error:0,limited:0,invalid:0,ms:0,max:0};x.n+=r.n;x[r.outcome]=(x[r.outcome]||0)+r.n;x.ms+=r.total_ms;x.max=Math.max(x.max,r.max_ms)}return out}
 function opsView(system){const controls='<div class="fc-traffic-controls"><span>한국 시간 기준 · 최근 30일</span><div class="fc-tabs">'+[1,7,30].map(n=>'<button type="button" data-ops-range="'+n+'" aria-pressed="'+(opsRange===n)+'">'+(n===1?"오늘":"최근 "+n+"일")+'</button>').join("")+'</div></div>';
  if(!opsData)return controls+'<p class="fc-note">'+esc(opsError||"운영 통계를 불러오는 중…")+'</p>';
@@ -259,8 +275,8 @@ function opsView(system){const controls='<div class="fc-traffic-controls"><span>
  let h=controls+'<div class="fc-admin-kpis">'+trafficMetric(system?"API 요청":"기능 실행 완료",total,"선택 기간")+trafficMetric("성공",sum("ok"),pct(sum("ok"),total))+trafficMetric("오류",sum("error"),pct(sum("error"),total))+trafficMetric(system?"호출 제한":"결과 없음",sum(system?"limited":"empty"),"선택 기간")+'</div>';
  if(!system){h+=trafficBreakdown("상세 기능 이용 · 실제 동작",opsUsage?.features||[]);h+='<section class="fc-dash-card"><h3>기능 사용 순위</h3>'+keys.sort((a,b)=>(g[b]?.n||0)-(g[a]?.n||0)).map(k=>{const x=g[k]||{n:0,ok:0,empty:0,error:0,ms:0};return '<div class="fc-traffic-row"><div><b>'+esc(opsLabels[k])+'</b><span>'+count(x.n)+'회 · 성공 '+pct(x.ok,x.n)+'</span></div><div class="fc-traffic-track"><i style="width:'+(x.n/Math.max(1,...Object.values(g).map(v=>v.n))*100)+'%"></i></div><small>결과 없음 '+count(x.empty)+' · 오류 '+count(x.error)+(x.ms?' · 평균 '+(x.ms/x.n/1000).toFixed(2)+'초':'')+'</small></div>'}).join("")+'</section><p class="fc-note">상세 기능 이용은 클릭·검색 요청 등 실제 동작 기준이며, 아래 성공·오류 통계는 완료·실패 기준입니다. 닉네임·검색어·회원 ID는 저장하지 않습니다. 관리자 및 추적 거부 이용자 제외. 수집 시작 이전 기록 및 취소·종료된 요청은 포함되지 않습니다.</p>';return h}
  const freshness=(v,limit)=>{if(!v)return "미확인";const raw=String(v),t=Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(raw)?raw+"T00:00:00+09:00":raw);if(!Number.isFinite(t)||t>Date.now()+300000)return "시각 확인 필요";const h=(Date.now()-t)/3600000;return (h>limit?"갱신 지연":"최근 갱신")+" · "+(h<1?Math.max(0,Math.round(h*60))+"분 전":h.toFixed(1)+"시간 전")};
- const m=d.manifest||{},latest=new Map();for(const r of d.latest||[])if(!latest.has(r.feature))latest.set(r.feature,r);
- h+='<div class="fc-admin-charts"><section class="fc-dash-card"><h3>API 상태 · 최근 24시간 마지막 응답</h3>'+keys.map(k=>{const x=g[k],l=latest.get(k);return row(opsLabels[k],l?({ok:"정상 응답",limited:"호출 제한",error:"오류",invalid:"요청 오류"}[l.outcome]||"미확인"):"최근 관측 없음",[l?date(l.last_at):"",x?count(x.n)+"회 · 평균 "+(x.ms/x.n/1000).toFixed(2)+"초 · 최대 "+(x.max/1000).toFixed(2)+"초 · 429 "+count(x.limited)+" · 오류 "+count(x.error):""].filter(Boolean).join(" · "),l?.outcome||"")}).join("")+'</section><section class="fc-dash-card"><h3>배포 및 데이터 상태</h3>'+row("D1 데이터베이스","연결 확인")+row("넥슨 API 키",d.nexonConfigured?"설정됨 (실제 응답은 왼쪽 참고)":"미설정")+row("현재 배포 빌드",m.built_at||"미확인")+row("선수 시세 수집",m.market_at||m.market_date||"미확인")+row("소식·축구 기사 통합 피드",m.news_at||"미확인")+row("선수 시세 상태",freshness(m.market_at||m.market_date,48))+row("뉴스 피드 상태",freshness(m.news_at,3))+row("강화 재료비 엔진",m.material_engine==="official_ovr_v2"?"공식 OVR 시세 자동 계산":"배포 상태 확인 필요")+'</section></div><p class="fc-note">실제 API HTTP 응답(캐시 포함)과 배포된 데이터의 갱신 시각을 표시합니다. 최근 요청이 없으면 정상으로 간주하지 않습니다. 넥슨 원본 호출량·Cloudflare 요금제 한도·실패한 미배포 작업은 별도 관리 화면 확인이 필요합니다.</p>';return h
+ const m=d.manifest||{};
+ h+='<div class="fc-admin-charts"><section class="fc-dash-card"><h3>API 상태 · 최근 24시간</h3>'+keys.map(k=>{const x=g[k],[text,state,detail]=apiState(k,d.latest||[]);return row(opsLabels[k],text,[detail,k!=="trade"&&x?"평균 "+(x.ms/x.n/1000).toFixed(2)+"초":""].filter(Boolean).join(" · "),state)}).join("")+'</section><section class="fc-dash-card"><h3>배포 및 데이터 상태</h3>'+row("D1 데이터베이스","연결 확인")+row("넥슨 API 키",d.nexonConfigured?"설정됨 (실제 응답은 왼쪽 참고)":"미설정")+row("현재 배포 빌드",m.built_at||"미확인")+row("선수 시세 수집",m.market_at||m.market_date||"미확인")+row("소식·축구 기사 통합 피드",m.news_at||"미확인")+row("선수 시세 상태",freshness(m.market_at||m.market_date,48))+row("뉴스 피드 상태",freshness(m.news_at,3))+row("강화 재료비 엔진",m.material_engine==="official_ovr_v2"?"공식 OVR 시세 자동 계산":"배포 상태 확인 필요")+'</section></div><p class="fc-note">실제 API HTTP 응답(캐시 포함)과 배포된 데이터의 갱신 시각을 표시합니다. 최근 요청이 없으면 정상으로 간주하지 않습니다. 잘못된 요청은 주소를 틀리게 부른 것이라 성공률에서 뺍니다. 넥슨 원본 호출량·Cloudflare 요금제 한도·실패한 미배포 작업은 별도 관리 화면 확인이 필요합니다.</p>';return h
 }
 let reportData=null,reportError="",reportSeq=0;
 async function loadMarketReport(){const seq=++reportSeq;reportData=null;reportError="";renderAdmin();try{const r=await fetch("/market-data/daily-report.json",{cache:"no-cache"});if(!r.ok)throw Error("report");const d=await r.json();if(seq!==reportSeq)return;reportData=d}catch{if(seq!==reportSeq)return;reportError="시세 리포트를 불러오지 못했습니다."}if(adminTab==="marketReport")renderAdmin()}
@@ -325,7 +341,7 @@ function renderAdmin(){
  if(adminTab==="overview"){h+=workflowHealthView()+adminOverview(adminData);void refreshWorkflowHealth()}
  else if(adminTab==="traffic")h+=trafficView();
  else if(adminTab==="adsense")h+=adsenseView();
- else if(["usage","system"].includes(adminTab)){if(adminTab==="system"){h+=workflowHealthView();void refreshWorkflowHealth()}h+=opsView(adminTab==="system")}
+ else if(["usage","system"].includes(adminTab)){if(adminTab==="system"){h+=workflowHealthView();void refreshWorkflowHealth()}h+=opsView(adminTab==="system");if(adminTab==="system"&&opsData)h+=ingameView()}
  else if(adminTab==="marketReport")h+=marketReportView();
  else if(adminTab==="feedback")h+=adminFeedbackView();
  else if(adminTab==="kakao")h+=kakaoView();
@@ -379,6 +395,13 @@ if(screen==="admin"){
      if(adminTab==="kakao")renderAdmin();
      status("카카오톡 알림 설정을 저장했습니다.");
    }finally{kakaoBusy=b.disabled=false}
+ }));
+ $("fcAdminBody").addEventListener("submit",delegated("form[data-ingame-name]",async e=>{
+   if(ingameBusy)return;
+   const f=e.target.closest("form[data-ingame-name]"),b=f.querySelector("button");
+   ingameBusy=b.disabled=true;
+   try{ingameItems=(await post("admin/ingame-price",{name:f.dataset.ingameName,cash:Number(f.elements.cash.value)})).items;if(adminTab==="system")renderAdmin();status("가격을 저장했습니다. 10분 안에 현질 효율에 반영됩니다.")}
+   finally{ingameBusy=b.disabled=false}
  }));
  $("fcAdminBody").addEventListener("click",delegated("[data-kakao]",async e=>{
    if(kakaoBusy)return;

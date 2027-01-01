@@ -1,5 +1,6 @@
 // 하루 두 번 깃허브 작업(kakao-ops.yml)이 찾아낸 고장에, 여기서만 알 수 있는 넥슨 키 상태를 더해 카카오로 알려요.
 import {KakaoError,sendAlerts} from "./_kakao-ops.mjs";
+import {unpricedIssues} from "../_ingame.mjs";
 
 const PROBE = "https://open.api.nexon.com/fconline/v1/id?nickname=" + encodeURIComponent("피파고수");
 const HOURS = 12;
@@ -53,5 +54,5 @@ export async function nexonIssue(db, env) {
 export async function runOpsCheck(db, env, body) {
   const issues = readIssues(body);
   const nexon = await nexonIssue(db,env);
-  return sendAlerts(db,env,nexon ? [...issues,nexon] : issues);
+  return sendAlerts(db,env,[...issues,...(nexon ? [nexon] : []),...await unpricedIssues(db)]);
 }

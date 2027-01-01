@@ -644,7 +644,7 @@ function loadShelf(){
   loadPool();
   shelfP=(async()=>{
     try{const [p,s]=await Promise.all([getJSON(PAPI+'/prob'),getJSON(PAPI+'/shop')]);if(!Array.isArray(p.items)||!p.items.length||!Array.isArray(s.items)||!s.items.length)throw Error('상점·확률 목록을 확인하지 못했습니다.');LIST=p.items;SHOP=s.items;
-      const shopHtml=SHOP.map(x=>{const it=findItem(x.name);return `<button type="button" class="sim-pack${it?'':' pkg'}" data-pid="${x.pid}"${it?` data-sn="${it.sn}"`:''}><img src="${H(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${H(x.name)}</b><span class="pr">${H(x.price)}</span><small>${it?H(x.date):x.place?H(x.place):'패키지 · 구성품을 이어서 열어요'}</small></button>`}).join('');
+      const shopHtml=SHOP.map(x=>{const it=findItem(x.name);return `<button type="button" class="sim-pack${it?'':' pkg'}" data-pid="${x.pid}"${it?` data-sn="${it.sn}"`:''}><img src="${H(x.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'"><b>${H(x.name)}</b><span class="pr">${H(x.price)}</span><small>${it?H(x.date):x.place?H(x.place)+(x.date?'<br>'+H(x.date):''):'패키지 · 구성품을 이어서 열어요'}</small></button>`}).join('');
       delete $('smPShelf').dataset.initialLabel;delete $('smPShelf').dataset.initialReference;if($('smPHeading'))$('smPHeading').textContent='지금 웹 상점에서 파는 팩';$('smPShelf').innerHTML=shopHtml||`<p class="sim-note">${H(s.err||'상점 목록을 불러오지 못했어요.')}</p>`;
       const boxes=LIST.filter(x=>/크리스탈\s*\d+개\s*상자/.test(x.name)&&!/^\[/.test(x.name.replace(/^\[TM[^\]]*\]\s*/,'')));
       $('smPShelf2').innerHTML=boxes.map(x=>{const n=(x.name.match(/크리스탈\s*(\d+)개/)||[])[1]||'';return `<button type="button" class="sim-pack crystal" data-sn="${x.sn}"><span class="cr-ico">◆<i>${n}</i></span><b>${H(x.name)}</b></button>`}).join('');
@@ -928,6 +928,15 @@ function fixedCashBp(name){
 }
 /* 결제 수단: 가격 끝의 'N FC'·'N MP'·'N 캐시'. 캐시는 넥슨 상점의 FC 충전 비율(10캐시 = 1 FC)로 바꿔요. FC와 MP는 서로 환산하지 않아요. */
 function cashCost(price){const m=String(price||'').match(/([\d,]+)\s*(FC|MP|캐시)\s*$/i);if(!m)return {unit:'',amount:0};const n=+m[1].replace(/,/g,'');return m[2]==='캐시'?{unit:'FC',amount:n/10}:{unit:m[2].toUpperCase(),amount:n}}
+/* 모아서 바꾸는 교환권: 값을 모두 아는 교환 상품 가운데 1개당 기대 BP(수수료 40% 기준)가 가장 높은 것 */
+async function bestExchange(list){
+  let best=null;
+  for(const x of list){
+    const it=findItem(x.name);if(!it||!(x.need>0))continue;
+    try{const e=await evItem(await getItem(it.sn));if(e.fail>1e-9||e.miss>1e-9)continue;const v=(e.bp+e.pv*.6)/x.need;if(v>0&&(!best||v>best.v))best={...x,e,v}}catch{}
+  }
+  return best;
+}
 async function calculateCashProduct(s){
   const cost=cashCost(s.price),row={s,fc:cost.unit==='FC'?cost.amount:0,unit:cost.unit,cost:cost.amount,bp:0,pv:0,miss:0,fail:0,special:{},skip:[],ok:false,valueKnown:false,status:'unavailable'};
   const add=(e,count)=>{row.bp+=count*e.bp;row.pv+=count*e.pv;row.miss=Math.max(row.miss,e.miss);row.fail=Math.max(row.fail,e.fail);cashAddSpecial(row.special,e.special,count)};
@@ -940,6 +949,7 @@ async function calculateCashProduct(s){
       for(const p of parts){
         const guaranteed=fixedCashBp(p.name);
         if(guaranteed&&!p.it){row.bp+=p.count*guaranteed;continue}
+        if(!p.it&&p.exchange?.length){const best=await bestExchange(p.exchange);if(best){add(best.e,p.count/best.need);row.note=`${best.need}개 모아 '${best.name.replace(/^(\[[^\]]*\]\s*)+/,'')}' 교환 기준 1개당`;continue}}
         if(!p.it){if(cashPackLike(p.name)){row.skip.push(p.name);row.fail=1}else cashAddSpecial(row.special,{[p.name]:1},p.count);continue}
         try{add(await evItem(await getItem(p.it.sn)),p.count)}catch{row.skip.push(p.name);row.fail=1}
       }}
@@ -988,7 +998,7 @@ function cashRender(reference=false){
   const max=Math.max(1,...rs.map(r=>r.per));
   const row=(r,rank)=>{const extra=cashSpecialText(r.special),label=r.unit==='MP'?'1,000 MP당':'1,000 FC당';return `<button type="button" class="cash-row${r.ok?(complete(r)?'':' partial'):' off'}" data-pid="${r.s.pid}"${reference?' disabled':''}>
     <span class="cr-rank">${rank||'-'}</span><img src="${H(r.s.img)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.s.place?` · ${H(r.s.place)}`:''}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&!complete(r)&&!reference?' · 부분 추정':''}${r.status==='special'?' · BP 환산 기준 없음':''}${extra?` · 별도 보상: ${H(extra)}`:''}${r.err?' · '+H(r.err):''}</small></span>
+    <span class="cr-name"><b>${H(r.s.name)}</b><small>${H(r.s.price)}${r.s.place?` · ${H(r.s.place)}`:''}${r.skip.length?` · 제외: ${H(r.skip.join(', '))}`:''}${r.note?` · ${H(r.note)}`:''}${r.miss>0?` · 값 모름 ${(r.miss*100).toFixed(1)}%`:''}${r.ok&&!complete(r)&&!reference?' · 부분 추정':''}${r.status==='special'?' · BP 환산 기준 없음':''}${extra?` · 별도 보상: ${H(extra)}`:''}${r.err?' · '+H(r.err):''}</small></span>
     <span class="cr-val"><b>${r.ok?won(r.per):'-'}</b><small>${label}</small></span>
     <span class="cr-one"><b>${r.valueKnown?won(r.net):'-'}</b><small>1회 기대 BP</small></span>
     <span class="er-meter" aria-hidden="true"><i style="width:${r.ok?Math.max(3,r.per/max*100):0}%"></i></span>

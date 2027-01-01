@@ -1,6 +1,7 @@
 import {isBoardPreview, readPreviewBoard} from "../../_preview-board.mjs";
 import {KakaoError,connectKakao,deliverKakao,kakaoConsent,kakaoStatus,openKakao,saveKakaoSettings} from "./_kakao-ops.mjs";
 import {dailyNote,runOpsCheck} from "./_ops-check.mjs";
+import {cashText,ingameRows,setIngamePrice} from "../_ingame.mjs";
 import {validJob} from "./_asset-job.mjs";
 const automatedBoardDDL = [
   "CREATE TABLE IF NOT EXISTS automated_board_accounts (id TEXT PRIMARY KEY, nickname TEXT NOT NULL COLLATE NOCASE UNIQUE, slot INTEGER NOT NULL UNIQUE, created INTEGER NOT NULL, post_id INTEGER UNIQUE REFERENCES posts(id) ON DELETE SET NULL)",
@@ -74,7 +75,7 @@ async function opsSummary(db,u,env){
  const q=(sql,...args)=>db.prepare(sql).bind(...args);
  await q("DELETE FROM ops_counts WHERE hour<?",(day-29)*24-9).run();
  const rows=(await q("SELECT channel,feature,outcome,SUM(n) n,SUM(total_ms) total_ms,MAX(max_ms) max_ms,MAX(last_at) last_at FROM ops_counts WHERE hour>=? AND hour<=? GROUP BY channel,feature,outcome",from,hour).all()).results;
- const latest=(await q("SELECT feature,outcome,last_at FROM ops_counts WHERE channel='api' AND hour>=? AND hour<=? ORDER BY last_at DESC",hour-23,hour).all()).results;
+ const latest=(await q("SELECT feature,outcome,SUM(n) n,MAX(last_at) last_at FROM ops_counts WHERE channel='api' AND hour>=? AND hour<=? GROUP BY feature,outcome ORDER BY last_at DESC",hour-23,hour).all()).results;
  let manifest=null;
  try{if(env.ASSETS?.fetch){const r=await env.ASSETS.fetch(new Request(u.origin+"/assets/ops-manifest.json"));if(r.ok)manifest=await r.json()}}catch{}
  return {generated:t,range,rows,latest,manifest,database:"ok",nexonConfigured:!!env.NEXON_API_KEY};
@@ -449,6 +450,7 @@ export async function onRequest({request,env,waitUntil}){
    if(p==="admin/traffic"){requireAdmin();return json(await trafficSummary(db,u))}
     if(p==="admin/adsense"){requireAdmin();return json(await adsenseSummary(env,u))}
    if(p==="admin/ops"){requireAdmin();return json(await opsSummary(db,u,env))}
+   if(p==="admin/ingame"){requireAdmin();return json({items:await ingameRows(db,24*40)})}
    if(p==="admin/workflows"){requireAdmin();return json(await workflowHealth())}
    if(p==="admin"){requireAdmin();await ensureBoard(db);await cleanup();
      const kstDay=Math.floor((now()+32400)/86400),start=(kstDay-6)*86400-32400,today=kstDay*86400-32400;
@@ -479,6 +481,13 @@ export async function onRequest({request,env,waitUntil}){
    const t=now();
    await db.batch([q("DELETE FROM kakao_oauth_states WHERE expires<=?",t),q("INSERT INTO kakao_oauth_states(id,expires) VALUES(?,?)",await sha(state+reqToken),t+600)]);
    return json({url});
+ }
+ if(p==="admin/ingame-price"){
+   requireAdmin();
+   const name=str(b.name,120),cash=integer(b.cash,100,1000000);
+   check(await setIngamePrice(db,name,cash),"목록에 없는 상품입니다.",404);
+   await audit("ingame-price",name,cashText(cash));
+   return json({ok:true,items:await ingameRows(db,24*40)});
  }
  if(p==="admin/kakao/settings"){
    requireAdmin();

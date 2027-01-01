@@ -19,3 +19,9 @@ test('a player without a known price keeps the season in the label and never bor
 test('Nexon cash is counted at the official 10 cash = 1 FC rate; MP stays apart',()=>{
  const c=engine();assert.deepEqual({...c.cashCost('99,000 캐시')},{unit:'FC',amount:9900});assert.deepEqual({...c.cashCost('5,700 5,500 FC')},{unit:'FC',amount:5500});assert.deepEqual({...c.cashCost('100 MP')},{unit:'MP',amount:100});
 });
+test('an exchange token is valued by its best fully known exchange, per token',async()=>{
+ const items={1:{sn:1,name:'30개 상자',rows:[{n:'BP · 9000000000',amt:'1',p:100}]},2:{sn:2,name:'1개 카드 BP',rows:[{n:'BP · 200000000',amt:'1',p:100}]},3:{sn:3,name:'모르는 상자',rows:[{n:'없는 선수 (11강)',amt:'1',p:100}]}};
+ const c=engine(items);c.getParts=async()=>[{name:'복주머니',count:1,it:null,exchange:[{need:30,name:'30개 상자'},{need:1,name:'1개 카드 BP'},{need:1,name:'모르는 상자'}]}];
+ const r=await vm.runInContext("calculateCashProduct({pid:7,name:'복주머니',price:'4,900 FC'})",c);
+ assert.equal(r.status,'complete');assert.equal(Math.round(r.bp),300000000);assert.match(r.note,/^30개 모아 '30개 상자'/);
+});

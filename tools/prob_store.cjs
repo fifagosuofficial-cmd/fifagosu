@@ -80,7 +80,7 @@ function plan(entries) {
     need.add(url);
     const parts = entries[url];
     if (!parts) { missing.add(url); continue; }
-    for (const part of parts.parts) { const sn = byName.get(nn(part.name)); if (sn) visit(sn, []); }
+    for (const part of parts.parts) for (const name of [part.name, ...(part.exchange || []).map(x => x.name)]) { const sn = byName.get(nn(name)); if (sn) visit(sn, []); }
   }
   return { need, missing, lists: true };
 }

@@ -1,4 +1,4 @@
-/* 거래 드묾 표시(AI 스쿼드·강화 순위)와 홈의 인기 카드 선 */
+/* 거래 드묾 표시(AI 스쿼드·강화 순위)와 홈 지수 그래프 */
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const read=f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8");
 const E=require("../site/assets/js/squad-engine.js");
@@ -59,14 +59,8 @@ test("a rarely traded sale price goes last without changing any figure",()=>{
  assert.match(html,/성공 시 시세<i class="quiet-tag" data-quiet="sell"/);assert.ok(!ctx.effRow({...marked[0],mat:1},0,"win").includes("quiet-tag"));
 });
 
-test("the popular-card line meets the FG line on the first shared day",()=>{
- const s=read("site/assets/js/app.js"),ctx={};vm.createContext(ctx);
- vm.runInContext(s.slice(s.indexOf("function fgPopularRows("),s.indexOf("function initFGIndex(")),ctx);
- const day=(d,value)=>({date:"2026-12-"+d,value}),fg=[day("22",1300),day("23",1310),day("24",1290),day("25",1350)];
- const rows=points=>JSON.parse(JSON.stringify(ctx.fgPopularRows(points,fg)));
- assert.deepEqual(rows([day("21",500),day("22",400),day("24",300),day("25",200),day("26",100)]),[day("22",1300),day("24",975),day("25",650)]);
- // A skipped first day starts from the next shared day; nothing is invented for the missing one.
- assert.deepEqual(rows([day("21",500),day("23",400),day("25",200)]),[day("23",1310),day("25",655)]);
- for(const points of [[],[day("25",200)],[day("01",1),day("02",2)]])assert.deepEqual(rows(points),[]);
- assert.match(s,/querySelector\("\[data-fgix-popular\]"\)\?\.textContent\|\|"\[\]"/);
+test("the home graph shows the FG line only",()=>{
+ const app=read("site/assets/js/app.js");
+ for(const word of ["fgix-popular","fgPopularRows","popMark"])assert.ok(!app.includes(word),word);
+ assert.ok(!read("site/templates/index.html").includes("popularIndex"));
 });

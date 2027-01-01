@@ -73,7 +73,7 @@ def test_sitemap_lastmod_feed_and_indexnow(tmp_path, monkeypatch):
     ElementTree.fromstring(sitemap)
     posts = build.published(build.dt.datetime.now(build.KST).date().isoformat())
     for p in posts:
-        assert f"/analysis/{p['slug']}</loc><lastmod>{p['date']}</lastmod>" in sitemap
+        assert f"/analysis/{p['slug']}</loc><lastmod>{max(p.get('updated') or '', p['date'])}</lastmod>" in sitemap
     assert "/guide/official</loc></url>" in sitemap  # 바뀐 날을 모르는 주소는 비워 둠
     feed = ElementTree.fromstring((out / "analysis/feed.xml").read_text("utf-8"))
     items = feed.findall("./channel/item")

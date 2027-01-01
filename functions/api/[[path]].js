@@ -206,13 +206,21 @@ async function prob(url, waitUntil) {
   return res;
 }
 
+/* 게임 안 상점에서만 파는 상품. 웹 상점 목록에 없고 넥슨 판매 안내 공지에는 가격이 없어 확인한 상품만 직접 적어요.
+   구성품 이름은 넥슨 확률표 이름 그대로 적고, until(초)이 지나면 목록에서 저절로 빠져요. pid는 웹 상점 번호와 겹치지 않는 9억대예요. */
+export const INGAME = [
+  { pid: 900000001, name: '[FCO 전용] 2027 신년 운세 패키지 + 2027 신년 금고', price: '99,000 캐시', place: '게임 안 상점 전용 · 계정 1회', date: '2027.01.01(금) 00:00 ~ 01.28(목) 08:00', until: Date.parse('2027-01-28T08:00:00+09:00') / 1000, imgFrom: 44764,
+    parts: ['[선수운] 2027 신년 운세 상자', '[재물운] 2027 신년 운세 상자', '[11강 20%] 2027 신년 금고'] },
+];
+const ingameNow = () => INGAME.filter((x) => Date.now() / 1000 < x.until);
+
 /* 웹 상점 판매 목록 (이미지·이름·가격·기간) — /api/shop, 6시간 캐시. 출처: https://shop.fconline.nexon.com/ */
 async function shop(waitUntil) {
   const cache = caches.default;
-  const key = new Request('https://fifagosu.cache/shop/list');
+  const key = new Request('https://fifagosu.cache/shop/list2');
   const hit = await cachedPublic(cache, key, (t) => shape(t, /^\{"source":"[^"]{1,300}","checkedAt":\d{9,11},"items":\[\{"pid":\d/));
   if (hit) return hit;
-  // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 기타)으로 따로 내려와요. 탭 2(마일리지)는 제외.
+  // 상품 목록은 메인 HTML이 아니라 /Shop/List 조각(탭 1: 일반 상품, 탭 3: 마일리지)으로 따로 내려와요. 탭 2(FC 충전)는 제외.
   const hdr = { headers: { 'user-agent': 'Mozilla/5.0 (compatible; fifagosu-shop/1.0; +https://fifagosu.com)', 'accept-language': 'ko-KR,ko;q=0.9', 'x-requested-with': 'XMLHttpRequest' } };
   const pages = await Promise.all([1, 3].map((t) => publicFetch(`https://shop.fconline.nexon.com/Shop/List?n1TabType=${t}&n1OrderType=1&n1PageNo=1&strSType=[]`, hdr).then((r) => (r?.ok ? r.text() : '')).catch(() => '')));
   const html = pages.join('\n');
@@ -230,6 +238,7 @@ async function shop(waitUntil) {
     items.push({ pid: +pid, name, img, price, date });
   }
   if (!items.length) return json(502, { message: '상점 목록을 읽지 못했어요.' });
+  items.unshift(...ingameNow().map((x) => ({ pid: x.pid, name: x.name, img: (items.find((i) => i.pid === x.imgFrom) || {}).img || '', price: x.price, date: x.date, place: x.place })));
   const res = json(200, { source: 'https://shop.fconline.nexon.com/', checkedAt: Math.floor(Date.now()/1000), items }, { 'cache-control': 'public, max-age=21600' });
   waitUntil(cache.put(key, res.clone()));
   return res;
@@ -239,6 +248,8 @@ async function shop(waitUntil) {
    웹 상점 상품 상세(/Shop/View, 로그인 없이 공개)의 '구성품' 목록을 읽어요. 구성품 이름은 넥슨 확률표 아이템 이름과 같아요. */
 async function shopParts(pid, waitUntil) {
   if (!/^\d{1,9}$/.test(pid)) return json(400, { message: '상품 번호를 확인해 주세요.' });
+  const own = INGAME.find((x) => x.pid === +pid);
+  if (own) return json(200, { pid: own.pid, source: 'https://iteminfo.nexon.com/probability/fco', checkedAt: Math.floor(Date.now()/1000), parts: own.parts.map((name) => ({ name, count: 1, img: '' })) }, { 'cache-control': 'public, max-age=3600' });
   const cache = caches.default;
   const key = new Request('https://fifagosu.cache/shop/view/' + pid);
   const hit = await cachedPublic(cache, key, (t) => shape(t, new RegExp('^\\{"pid":' + (+pid) + ',"source":"[^"]{1,300}","checkedAt":\\d{9,11},"parts":\\[\\{"name":')));

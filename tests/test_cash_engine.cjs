@@ -100,9 +100,9 @@ test('invalid sums, cycles and missing tables are data failures, not special rew
 
 test('pack simulator opens every reward of an all-100% box and refuses invalid tables', async () => {
   const pick = src.slice(src.indexOf('function pick(rows)'), src.indexOf("/* '기준가 TOP N'"));
-  const helpers = src.slice(src.indexOf('function cashTableMode('), src.indexOf('const EVC={};'));
+  const helpers = src.slice(src.indexOf('const namedCashKey='), src.indexOf('const EVC={};'));
   const tables = { 2: { sn: 2, name: '하위', rows: [{ n: 'BP · 1', amt: '1', p: 100 }] } };
-  const c = vm.createContext({ findItem: n => (n === '하위' ? { sn: 2 } : null), getItem: async sn => tables[sn] });
+  const c = vm.createContext({ POOL: null, SEASONS: {},  findItem: n => (n === '하위' ? { sn: 2 } : null), getItem: async sn => tables[sn] });
   vm.runInContext(helpers + pick, c);
   c.box = { sn: 1, name: '확정', rows: [{ n: '하위', amt: '1', p: 100 }, { n: 'BP · 2', amt: '1', p: 100 }] };
   const chains = await vm.runInContext('openChains(box)', c);

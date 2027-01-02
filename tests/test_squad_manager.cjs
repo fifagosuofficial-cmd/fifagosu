@@ -66,3 +66,8 @@ test("one player does not take most of the budget unless rankers really use the 
  const has=id=>{const r=E.solve(catalog({...files,LW:[star(id),...files.LW]},o),manifest,o,"performance");assert.ok(E.validate(r,o));return r.players.some(p=>p.id===id)};
  assert.equal(has(999000111),false);assert.equal(has(848202652),true);
 });
+test("money goes to the scorers before the full-backs",()=>{
+ const steps=Array.from({length:13},(_,i)=>1e6*2**i),f=Object.fromEntries(Object.entries(files).map(([p,rows])=>[p,rows.map(r=>{const c=r.slice();c[5]=steps;return c})])),o={...opts,grades:[8,9,10,11,12,13],budget:8e9};
+ for(const mode of ["performance","balanced"]){const r=E.solve(catalog(f,o),manifest,o,mode),sum=re=>r.players.filter(p=>re.test(p.pos)).reduce((n,p)=>n+p.price,0);
+ assert.ok(sum(/AM$/)>3*sum(/^[LR]B$/),mode+" "+sum(/AM$/)+" "+sum(/^[LR]B$/))}
+});

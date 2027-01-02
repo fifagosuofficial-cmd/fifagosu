@@ -784,7 +784,9 @@ def squad_catalog(data_dir, out):
                 dates.add(at[:10])
             spots[spid] = " · ".join(dict.fromkeys(p[0] for p in (l.get("pos") or d.get("pos") or []) if isinstance(p, list) and p and p[0] in by_pos))
             cards[spid] = {"name": name, "season": l.get("season") or str(spid // 1000000), "pay": pay, "prices": prices, "teams": ids,
-                           "traits": [str(t[0] if isinstance(t, list) and t else t) for t in (d.get("traits") or []) if t]}
+                           "traits": [str(t[0] if isinstance(t, list) and t else t) for t in (d.get("traits") or []) if t],
+                           "foot": [foot.get("l"), foot.get("r")] if foot.get("l") and foot.get("r") else None, "stats": dict(zip(stat_keys, sv)),
+                           "pos": {p[0]: p[1] for p in reversed(l.get("pos") or d.get("pos") or []) if isinstance(p, list) and len(p) > 1 and type(p[1]) is int}}
             seen = set()
             for p in (l.get("pos") or d.get("pos") or []):
                 if not isinstance(p, list) or len(p) < 2 or p[0] not in by_pos or p[0] in seen or type(p[1]) is not int or p[1] <= 0:
@@ -819,11 +821,36 @@ OFFICIAL_ROLES = ["GK", "CB", "RB", "RB", "CB", "CB", "CB", "LB", "LB", "CDM", "
 MANAGER_TIERS = [50, 100, 300, 1000]  # 선발 11명 가격 합계(억) 구간의 경계
 
 
+PLAIN_ROLES = ["GK", "CB", "RWB", "RB", "CB", "CB", "CB", "LB", "LWB", "CDM", "CDM", "CDM", "RM", "CM", "CM", "CM", "LM",
+               "CAM", "CAM", "CAM", "CF", "CF", "CF", "RW", "ST", "ST", "ST", "LW"]
+
+
+def slot_formulas():
+    """자리별 OVR 계산식. AI 스쿼드와 어긋나지 않게 squad-engine.js 한 곳에서 읽어요."""
+    source = (SITE / "assets/js/squad-engine.js").read_text("utf-8")
+    block = source[source.index("const SLOT_OVR={") + 15:]
+    block = re.sub(r"//[^\n]*", "", block[:block.index("}};") + 2])
+    return json.loads(re.sub(r":\.", ":0.", re.sub(r"(\w+):", r'"\1":', block)))
+
+
+def slot_base(card, index, formulas):
+    """그 자리에 세웠을 때의 기본 OVR. 카드에 적힌 포지션이면 그 값, 아니면 계산식. 모르면 None."""
+    role = PLAIN_ROLES[index]
+    if (card.get("pos") or {}).get(role):
+        return card["pos"][role]
+    formula = formulas.get({"LB": "FB", "RB": "FB", "LWB": "FB", "RWB": "FB", "LM": "WM", "RM": "WM", "LW": "WG", "RW": "WG"}.get(role, role))
+    stats = card.get("stats") or {}
+    if not formula or not all(stats.get(k) for k in formula):
+        return None
+    return int(sum(w * stats[k] for k, w in formula.items()) + .5)
+
+
 def manager_data(data_dir, out, cards, teams, official=False):
     """감독모드(또는 공식경기) 구단주 랭킹, 팀컬러별 랭커 스쿼드, 팀컬러별 선수 기용 순위. 외부 호출은 없어요."""
     ranks = _load(data_dir / f"manager/{'official-' if official else ''}ranks.json") or {}
     state = _load(data_dir / f"manager/{'official-' if official else ''}lineups.json") or {}
     target = out / "assets" / "managers" / ("official" if official else "")
+    formulas = slot_formulas()
     roles = OFFICIAL_ROLES if official else MANAGER_ROLES
     target.mkdir(parents=True, exist_ok=True)
 
@@ -837,7 +864,7 @@ def manager_data(data_dir, out, cards, teams, official=False):
 
     def info(spid):
         c = cards.get(spid)
-        return [c["name"], c["season"], c["pay"], [t for t in c["traits"] if t in new_traits]] if c else None
+        return [c["name"], c["season"], c["pay"], [t for t in c["traits"] if t in new_traits], c.get("foot")] if c else None
 
     def squad(players):
         """[포지션, 선수, 강화, 가격(만)] 11명과 합계. 시세를 모르는 카드가 있으면 합계는 None."""
@@ -861,7 +888,8 @@ def manager_data(data_dir, out, cards, teams, official=False):
             players, total = squad(item["p"])
             if not shards or len(shards[-1]["items"]) >= 60:
                 shards.append({"cards": {}, "items": {}})
-            shards[-1]["items"][name] = {"at": item.get("at"), "total": total // 10000 if total else None, "p": players}
+            shards[-1]["items"][name] = {"at": item.get("at"), "total": total // 10000 if total else None,
+                                           "p": [[*p, slot_base(cards.get(p[1]) or {}, p[0], formulas)] for p in players]}
             for p in players:
                 if info(p[1]):
                     shards[-1]["cards"][p[1]] = info(p[1])
@@ -902,7 +930,7 @@ def manager_data(data_dir, out, cards, teams, official=False):
         write(f"team/{t}.json", {"tiers": tiers, "use": picks,
               "squads": [{"rank": r[0], "name": r[1], "value": r[2], "form": r[9], "at": item.get("at"),
                           "total": total // 10000 if total else None, "p": players} for r, item, players, total in ranked],
-              "cards": {i: info(i) + [[v // 10000 if v else None for v in cards[i]["prices"]]] for i in ids if info(i)}})
+              "cards": {i: info(i)[:4] + [[v // 10000 if v else None for v in cards[i]["prices"]]] for i in ids if info(i)}})
         available[t] = [len(found), len(ranked)]
     write("index.json", {"at": ranks.get("at"), "updated": state.get("updated"), "teams": available})
     return {"ranks": len(rows), "squads": len(lined), "teams": len(available)}

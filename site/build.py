@@ -814,8 +814,8 @@ def squad_catalog(data_dir, out):
     return cards, {i: t for i, t in eligible.items() if counts.get(i, 0)}
 
 
-MANAGER_ROLES = ["GK", "CB", "RB", "RB", "CB", "CB", "CB", "LB", "LB", "CDM", "CDM", "CDM", "RAM", "CM", "CM", "CM", "LAM",
-                 "RAM", "CAM", "LAM", "ST", "ST", "ST", "RAM", "ST", "ST", "ST", "LAM"]
+MANAGER_ROLES = ["GK", "CB", "RB", "RB", "CB", "CB", "CB", "LB", "LB", "CDM", "CDM", "CDM", "RM", "CM", "CM", "CM", "LM",
+                 "RAM", "CAM", "LAM", "ST", "ST", "ST", "RW", "ST", "ST", "ST", "LW"]
 OFFICIAL_ROLES = ["GK", "CB", "RB", "RB", "CB", "CB", "CB", "LB", "LB", "CDM", "CDM", "CDM", "RM", "CM", "CM", "CM", "LM",
                   "CAM", "CAM", "CAM", "CF", "CF", "CF", "RW", "ST", "ST", "ST", "LW"]
 MANAGER_TIERS = [50, 100, 300, 1000]  # 선발 11명 가격 합계(억) 구간의 경계
@@ -914,12 +914,14 @@ def manager_data(data_dir, out, cards, teams, official=False):
                 by_team.setdefault(t, []).append((r, item, players, total))
     available = {}
     for t, found in by_team.items():
-        use, tiers = {}, [0] * (len(MANAGER_TIERS) + 1)
+        use, seats, tiers = {}, {}, [0] * (len(MANAGER_TIERS) + 1)  # seats: 그 자리가 있는 선발 수. 사용률의 분모예요.
         for r, item, players, total in found:
             if total is None:
                 continue
             tier = sum(total / 1e8 >= edge for edge in MANAGER_TIERS)
             tiers[tier] += 1
+            for role in {roles[p[0]] for p in players}:
+                seats[role, tier] = seats.get((role, tier), 0) + 1
             for pos, spid, grade, price in players:
                 if t in (cards.get(spid) or {}).get("teams", ()):
                     use.setdefault((roles[pos], spid, tier), []).append(grade)
@@ -927,7 +929,7 @@ def manager_data(data_dir, out, cards, teams, official=False):
         picks = [[role, spid, tier, len(grades), sorted(grades)[len(grades) // 2]] for (role, spid, tier), grades in use.items()]
         picks.sort(key=lambda x: (x[0], x[2], -x[3], x[1]))
         ids = {p[1] for p in picks} | {p[1] for x in ranked for p in x[2]}
-        write(f"team/{t}.json", {"tiers": tiers, "use": picks,
+        write(f"team/{t}.json", {"tiers": tiers, "seats": [[*k, n] for k, n in sorted(seats.items())], "use": picks,
               "squads": [{"rank": r[0], "name": r[1], "value": r[2], "form": r[9], "at": item.get("at"),
                           "total": total // 10000 if total else None, "p": players} for r, item, players, total in ranked],
               "cards": {i: info(i)[:4] + [[v // 10000 if v else None for v in cards[i]["prices"]]] for i in ids if info(i)}})

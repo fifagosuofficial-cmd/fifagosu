@@ -10,7 +10,7 @@ function setGame(game,formation){
  document.querySelector('#sqForm input[name="sqGame"][value="'+(on?"manager":"official")+'"]').checked=true;
  $("sqFormation").innerHTML=keys.map(k=>'<option value="'+k+'">'+E.LABELS[k]+(k==="4231"?" · LM/RM":k==="4231-2"?" · CAM 3명":k==="41230"?" · 공미 3명":k==="41410"?" · 측면 미드필더":"")+'</option>').join("");
  $("sqFormation").value=keys.includes(formation)?formation:on?"41230":"4231";
- $("sqFormationCount").textContent=on?"감독모드 10팀 중 8팀이 4-1-2-3-0":keys.length+"가지 포메이션";
+ $("sqFormationCount").textContent=on?"감독모드 상위 120명 경기의 86%가 4-1-2-3-0":keys.length+"가지 포메이션";
  $("sqStyleField").hidden=$("sqRoleSettings").hidden=on;
 }
 setGame("official");
@@ -132,8 +132,18 @@ function fillSheet(projection){
  const i=sheetSlot,p=results[active]?.players?.[i];if(!p){closeSheet();return}
  const pos=FORM[currentOpts.formation][i],locked=isLocked(i,p),foot=p.foot?.l&&p.foot?.r?(p.foot.l===p.foot.r?"양발":p.foot.l>p.foot.r?"왼발":"오른발")+" "+p.foot.l+"/"+p.foot.r:"";
  const facts=[["OVR",projection.per[i].ovr],["급여",p.pay],["키",p.height?p.height+"cm":"—"],["주발",foot||"—"]];
- $("sqSheetBody").innerHTML='<div class="sq-sheet-head">'+photo(p)+'<div><small>'+esc(pos)+(p.natural&&p.natural!==pos?" · "+esc(p.natural)+" 카드":"")+'</small><h2 id="sqSheetName">'+esc(p.name)+'</h2><span>'+esc(p.season)+'</span></div><button type="button" class="sq-sheet-close" data-sheet-close aria-label="닫기">×</button></div><dl class="sq-sheet-facts">'+facts.map(([k,v])=>"<div><dt>"+k+"</dt><dd>"+esc(v)+"</dd></div>").join("")+'</dl>'+(p.matched?.length?'<div class="sq-sheet-traits">'+p.matched.map(x=>"<span>"+esc(x)+"</span>").join("")+"</div>":"")+'<div class="sq-sheet-price"><label>강화<select data-grade-slot="'+i+'">'+Array.from({length:13},(_,j)=>{const g=j+1,ok=Number.isSafeInteger(p.prices?.[j])&&p.prices[j]>0;return '<option value="'+g+'"'+(g===p.grade?" selected":"")+(ok?"":" disabled")+">"+g+"강"+(ok?" · "+shortMoney(p.prices[j]):" (시세 없음)")+"</option>"}).join("")+'</select></label><b>'+money(p.price)+'</b>'+quietTag(p)+'</div><p class="sq-sheet-note" id="sqSheetNote" role="status"></p><div class="sq-sheet-tools"><button type="button" data-swap="'+i+'"'+(locked?" disabled":"")+'>교체</button><button type="button" data-lock="'+i+'" aria-pressed="'+locked+'">'+(locked?"고정 해제":"고정")+'</button><button type="button" data-remove="'+i+'">빼기</button></div>';
+ $("sqSheetBody").innerHTML='<div class="sq-sheet-head">'+photo(p)+'<div><small>'+esc(pos)+(p.natural&&p.natural!==pos?" · "+esc(p.natural)+" 카드":"")+'</small><h2 id="sqSheetName">'+esc(p.name)+'</h2><span>'+esc(p.season)+'</span></div><button type="button" class="sq-sheet-close" data-sheet-close aria-label="닫기">×</button></div><dl class="sq-sheet-facts">'+facts.map(([k,v])=>"<div><dt>"+k+"</dt><dd>"+esc(v)+"</dd></div>").join("")+'</dl>'+(p.matched?.length?'<div class="sq-sheet-traits">'+p.matched.map(x=>"<span>"+esc(x)+"</span>").join("")+"</div>":"")+(currentOpts.game==="manager"?'<dl class="sq-build-list">'+(p.used?'<div><dt>랭커 사용</dt><dd>상위 120명 중 '+p.used+'명</dd></div>':"")+buildRows(E.managerBuild(pos,p.traits))+"</dl>":"")+'<div class="sq-sheet-price"><label>강화<select data-grade-slot="'+i+'">'+Array.from({length:13},(_,j)=>{const g=j+1,ok=Number.isSafeInteger(p.prices?.[j])&&p.prices[j]>0;return '<option value="'+g+'"'+(g===p.grade?" selected":"")+(ok?"":" disabled")+">"+g+"강"+(ok?" · "+shortMoney(p.prices[j]):" (시세 없음)")+"</option>"}).join("")+'</select></label><b>'+money(p.price)+'</b>'+quietTag(p)+'</div><p class="sq-sheet-note" id="sqSheetNote" role="status"></p><div class="sq-sheet-tools"><button type="button" data-swap="'+i+'"'+(locked?" disabled":"")+'>교체</button><button type="button" data-lock="'+i+'" aria-pressed="'+locked+'">'+(locked?"고정 해제":"고정")+'</button><button type="button" data-remove="'+i+'">빼기</button></div>';
  bindPhotos($("sqSheetBody"));
+}
+/* 감독모드에서만: 상위 120명이 실제로 장착한 특성·훈련코치와 팀 전술 */
+const buildRows=b=>[["8강 신특",b.grade8],["5강 특성",b.grade5],["11강 훈련 특성",b.grade11],["훈련코치",b.coach.join(" · ")]].map(([k,v])=>"<div><dt>"+k+"</dt><dd>"+esc(v)+"</dd></div>").join("");
+function showBuild(r){
+ const on=currentOpts.game==="manager"&&r?.ok;$("sqBuild").hidden=!on;if(!on)return;
+ $("sqTactics").innerHTML=E.MANAGER_TACTICS.map(([k,v])=>"<div><dt>"+k+"</dt><dd>"+v+"</dd></div>").join("");
+ // 세팅이 같은 자리는 한 줄로 묶어요. 선수별 세팅은 선수를 누르면 나와요.
+ const groups=new Map();
+ r.players.forEach((p,i)=>{if(!p)return;const pos=FORM[currentOpts.formation][i],b=E.managerBuild(pos,p.traits),k=JSON.stringify(b),g=groups.get(k)||{b,pos:[]};if(!g.pos.includes(pos))g.pos.push(pos);groups.set(k,g)});
+ $("sqBuildRows").innerHTML=[...groups.values()].map(({b,pos})=>'<li><b>'+pos.join(" ")+'</b><span>'+esc([b.grade8,b.grade5,b.grade11].join(" · "))+'</span><span>'+esc(b.coach.join(" · "))+"</span></li>").join("");
 }
 function openSheet(i){sheetSlot=i;const r=results[active];fillSheet(B.project(r.players,bonusRules,relationCache,currentOpts.team,flags()));if(!$("sqSheet").open)$("sqSheet").showModal()}
 function closeSheet(){const i=sheetSlot;sheetSlot=null;if($("sqSheet").open)$("sqSheet").close();if(i!==null)$("sqPitch").querySelector('[data-open="'+i+'"],[data-add="'+i+'"]')?.focus({preventScroll:true})}
@@ -141,7 +151,7 @@ function render(){
  $("sqOutput").hidden=false;
  $("sqModes").innerHTML=Object.entries(results).map(([k,r])=>'<button type="button" data-mode="'+k+'" aria-pressed="'+(active===k)+'">'+MODES[k]+(r.ok?(r.sharedFallback?" · 공통 조합":""):" · 조합 없음")+"</button>").join("");
  const r=results[active];
- if(!r?.ok){$("sqSummary").textContent=r?.reason||"추천 결과 없음";$("sqPitch").innerHTML="";$("sqStatMatrix").innerHTML="";$("sqColorList").innerHTML="";$("sqBonusNote").textContent="";$("sqSave").disabled=$("sqShare").disabled=$("sqCloudSave").disabled=true;if($("sqBoardShare"))$("sqBoardShare").disabled=true;return}
+ if(!r?.ok){$("sqBuild").hidden=true;$("sqSummary").textContent=r?.reason||"추천 결과 없음";$("sqPitch").innerHTML="";$("sqStatMatrix").innerHTML="";$("sqColorList").innerHTML="";$("sqBonusNote").textContent="";$("sqSave").disabled=$("sqShare").disabled=$("sqCloudSave").disabled=true;if($("sqBoardShare"))$("sqBoardShare").disabled=true;return}
  $("sqSave").disabled=$("sqShare").disabled=false;
  const o=currentOpts, filled=r.players.filter(Boolean),complete=filled.length===11;
  const projection=B.project(r.players,bonusRules,relationCache,o.team,flags());
@@ -156,7 +166,7 @@ function render(){
    const ovr=projection.per[i].ovr,locked=isLocked(i,p);
    return '<button type="button" class="sq-token" data-open="'+i+'" aria-haspopup="dialog" aria-label="'+esc(pos+" "+p.name+" "+p.season+" "+p.grade+"강 OVR "+ovr+" "+money(p.price)+(locked?" 고정됨":"")+(p.quiet?" 거래 드묾":""))+'"><span class="sq-photo">'+photo(p)+'<span class="sq-ovr"><b>'+ovr+'</b><small>'+pos+'</small></span>'+gradeChip(p.grade)+(locked?'<span class="sq-locked">'+lockIcon+'</span>':'')+'</span><span class="sq-token-name">'+esc(p.name)+'</span><span class="sq-token-price'+(p.quiet?' sq-token-quiet':'')+'">'+shortMoney(p.price)+'</span></button>';
  }).join("")+"</div>").join("");
- bindPhotos($("sqPitch"));
+ bindPhotos($("sqPitch"));showBuild(r);
  if($("sqSheet").open)fillSheet(projection);
 
  lockView();

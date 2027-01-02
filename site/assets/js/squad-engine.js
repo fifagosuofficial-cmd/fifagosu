@@ -64,40 +64,92 @@ const STYLES={
  attack:{ST:["finishing","positioning","shotpower","acceleration"],W:["finishing","dribbling","sprintspeed"],M:["vision","shortpassing","longshots"]},value:{}};
 CORE.LAM=CORE.RAM=CORE.CAM;CORE.CF=CORE.ST;CORE.LWB=CORE.LB;CORE.RWB=CORE.RB;
 const ROLE=p=>p==="GK"?"GK":p==="CB"?"CB":/^[LR]W?B$/.test(p)?"FB":/^[LR][MW]$/.test(p)?"W":/^(ST|CF)$/.test(p)?"ST":"M";
-/* 감독모드 기준. 2026-12-31~2027-01-02 감독모드 랭킹 120위 안 구단주의 최근 경기 1,081경기(4-1-2-3-0 선발 1,848팀)에서 계산했어요.
-   from  : 그 자리에 실제로 쓰는 카드의 원래 포지션. 가운데 공미의 73%가 ST, 양옆 공미는 윙어·CF·공미예요.
-   stats : 같은 자리·같은 OVR 카드보다 높은 능력치와 그 차이(표준편차). height 는 그 자리에서 키가 중요할 때만 [기준 cm, 1cm당 점수].
-   traits: 전체 카드보다 눈에 띄게 많이 쓰는 기본 특성. pay·bp 는 급여 평균과 선수 가격 중앙값의 비율이에요.
-   약발은 어느 자리에서도 차이가 없어 점수에 넣지 않아요. */
+/* 감독모드 기준. 2026-12-30~2027-01-02 감독모드 상위 120명의 경기 2,380판에서 그 구단주 본인 카드만 모아 계산했어요(상대 팀 카드는 제외).
+   SLOT_OVR: 게임의 포지션 OVR 계산식. 카드 목록의 능력치와 OVR에서 거꾸로 구했고 90%가 정확히 같고 99.7%가 ±1 안이에요.
+   stats   : 그 자리 OVR이 같을 때 랭커가 더 고르는 능력치. 값은 능력치 1이 OVR 몇 점 몫인지예요.
+   height  : [기준 cm, 1cm당 점수]. weak 는 약발 4 이상일 때 더하는 점수(공미 세 자리는 랭커 카드의 95%가 약발 4 이상).
+   traits  : 카드가 원래 가진 특성의 점수. pay 는 급여 평균, bp 는 카드 가격 중앙값(억)이에요. */
+const SLOT_OVR={
+ CB:{sprintspeed:.02,shortpassing:.052,ballcontrol:.042,reactions:.05,marking:.141,standingtackle:.161,interceptions:.132,heading:.104,strength:.094,jumping:.027,aggression:.069,slidingtackle:.103},
+ FB:{sprintspeed:.068,acceleration:.044,shortpassing:.073,crossing:.095,ballcontrol:.067,reactions:.085,marking:.083,standingtackle:.1,interceptions:.122,heading:.038,stamina:.076,slidingtackle:.143},
+ CDM:{shortpassing:.121,vision:.046,longpassing:.108,ballcontrol:.099,reactions:.071,marking:.091,standingtackle:.126,interceptions:.142,strength:.036,stamina:.058,aggression:.049,slidingtackle:.049},
+ CM:{finishing:.022,longshots:.043,positioning:.064,shortpassing:.152,vision:.132,longpassing:.136,dribbling:.071,ballcontrol:.131,reactions:.084,standingtackle:.051,interceptions:.052,stamina:.057},
+ CAM:{sprintspeed:.029,acceleration:.039,finishing:.071,longshots:.051,positioning:.096,shortpassing:.15,vision:.141,longpassing:.044,dribbling:.132,ballcontrol:.14,agility:.025,reactions:.077},
+ WM:{sprintspeed:.059,acceleration:.064,finishing:.062,positioning:.082,shortpassing:.103,vision:.072,crossing:.103,longpassing:.051,dribbling:.153,ballcontrol:.118,reactions:.077,stamina:.05}};
 const MANAGER={
- GK:{pay:20.7,bp:5,saver:true,stats:{gkreflexes:.41,gkdiving:.12,reactions:.11},traits:["강철몸","GK 적극적 크로스 수비","스위퍼 키퍼"]},
- FB:{pay:25.8,bp:12,saver:true,stats:{crossing:.75,stamina:.72,dribbling:.7,acceleration:.59,sprintspeed:.52,shortpassing:.44},traits:["스피드 드리블러","테크니컬 드리블러","얼리 크로스 선호"]},
- CB:{pay:29.8,bp:23,stats:{sprintspeed:.44,strength:.29,heading:.27,acceleration:.21,standingtackle:.11},height:[188,.3],traits:["블로커","파워 헤더","타이탄"]},
- CDM:{pay:29.8,bp:13,saver:true,stats:{stamina:.67,longshots:.54,aggression:.47,standingtackle:.44,vision:.43,shortpassing:.42,shotpower:.41},height:[185,.15],traits:["승부욕","2개의 심장","플레이 메이커"]},
- CM:{pay:29.9,bp:46,stats:{standingtackle:.71,strength:.7,jumping:.68,heading:.67,interceptions:.66,marking:.65,stamina:.59,longpassing:.27},height:[184,.2],traits:["2개의 심장","크로스 포쳐","파워 헤더","강철몸"]},
- CAM:{pay:31.7,bp:86,stats:{sprintspeed:.79,acceleration:.6,finishing:.48,stamina:.35,positioning:.33,jumping:.29,volleys:.29},height:[184,.2],traits:["라인 브레이커","스피드 드리블러"]},
- SAM:{pay:30.4,bp:72,stats:{stamina:.86,acceleration:.58,standingtackle:.56,interceptions:.55,agility:.48,balance:.47,shortpassing:.45,crossing:.43},traits:["라인 브레이커","2개의 심장","테크니컬 드리블러"]}};
-const MANAGER_FROM={CM:["CM","CDM","CAM"],CDM:["CDM","CM"],CAM:["ST","CF","CAM"],LAM:["LW","RW","CF","CAM","ST"],LM:["LM","RM","LW","RW","CAM"],LB:["LB","LWB"],RB:["RB","RWB"]};
+ GK:{pay:19.3,bp:4.4,saver:true,stats:{gkreflexes:.3,gkhandling:.2,reactions:.05},traits:{"GK 적극적 크로스 수비":2.5,"강철몸":2}},
+ FB:{pay:25.8,bp:12.6,saver:true,stats:{crossing:.3,stamina:.25,dribbling:.2,acceleration:.15,sprintspeed:.1},traits:{"스피드 드리블러":2,"테크니컬 드리블러":1.5,"얼리 크로스 선호":1.5}},
+ CB:{pay:29.9,bp:26.9,stats:{standingtackle:.3,sprintspeed:.14,balance:.1,heading:.1,acceleration:.05,aggression:.05,strength:.05},height:[188,.34],traits:{"블로커":2.3,"타이탄":1.3}},
+ CDM:{pay:29.7,bp:18.8,stats:{standingtackle:.12,stamina:.08,longshots:.05,aggression:.05},height:[185,.5],traits:{"타이탄":3,"승부욕":.5,"플레이 메이커":.5,"2개의 심장":.5}},
+ CM:{pay:29.8,bp:45.5,stats:{standingtackle:.17,crossing:.08,finishing:.05,strength:.05,heading:.05,jumping:.05,stamina:.05,longshots:.04},height:[184,.22],traits:{"크로스 포쳐":4,"2개의 심장":1.5,"테크니컬 드리블러":.7}},
+ CAM:{pay:31.6,bp:101,stats:{finishing:.22,sprintspeed:.1,acceleration:.08,vision:.07,heading:.06,longshots:.05,strength:.04},height:[184,.34],weak:2.3,traits:{"라인 브레이커":6,"화려한 개인기":1.2,"파워 헤더":.5}},
+ SAM:{pay:30.4,bp:72.4,stats:{acceleration:.35,finishing:.3,vision:.2,shortpassing:.2,stamina:.15,agility:.1,balance:.09,longshots:.05},height:[178,-.2],weak:1.5,traits:{"라인 브레이커":6,"2개의 심장":5,"화려한 개인기":1.5,"테크니컬 드리블러":.7}}};
+/* 상위 120명 가운데 그 자리에 이 카드를 쓴 구단주 수(3명 이상만). */
+const RANKER_USE={
+ GK:{856220901:35,300243675:21,265233306:7,848200389:7,207210257:4,517233306:4,206024630:3,280210257:3,852048940:3,866220901:3,867016254:3},
+ FB:{834257711:12,834227678:10,856257711:10,863233084:10,851251805:9,291231936:8,810231936:6,848216267:5,863227678:5,885234574:5,885264846:5,291205988:4,840259584:4,846231281:4,885227678:4,834216267:3,834251805:3,840205988:3,851229880:3,863236401:3,863278773:3,866265693:3,867231591:3,878237646:3,878238009:3,878256769:3},
+ CB:{866243715:29,856232580:22,866232580:17,877140601:14,863232488:12,856243715:10,877203376:9,878242453:8,861007289:7,878247263:7,878232658:6,856203376:4,868007289:4,848220440:3,861000388:3,863232580:3,866266039:3,867242453:3,868140601:3,877203574:3,883070419:3},
+ CDM:{867176944:11,877001419:11,867001419:8,877246104:8,856234378:6,863248148:6,861176944:5,878208461:5,863225193:4,868001419:4,878243657:4,840191202:3,848197445:3,851210697:3,861001419:3,867238216:3},
+ CM:{863225193:38,856234378:26,866237238:12,861121944:11,863234378:11,877121944:10,877239837:9,866236772:8,848226161:7,878243657:7,863212616:6,867238216:6,878244050:6,866234378:4,867000250:3,878246104:3},
+ CAM:{848001625:16,848176580:9,878241651:8,877167198:7,845001625:6,881007826:6,856241084:5,877001625:5,878237034:4,878254117:4,852167198:3,856231747:3,883270203:3},
+ SAM:{856246669:35,848202652:31,868230025:18,863246191:10,848184941:9,848209331:8,878243014:7,848194765:6,848208722:4,877006975:4,877208722:4,878246669:4,881015723:4,848222492:3,848226161:3,877001625:3,877028765:3,878232711:3}};
+/* 랭커 105명의 감독모드 스쿼드에 실제로 장착된 특성·훈련코치에서 많이 쓴 순서예요.
+   grade5 일반 특성, grade8 신규 특성, grade11 훈련 특성. 이미 가진 특성은 건너뛰고 다음 것을 권해요. */
+const MANAGER_BUILD={
+ GK:{grade5:["GK 침착한 1:1 수비","스위퍼 키퍼","GK 적극적 크로스 수비"],grade8:["GK 데드아이","GK 공중볼 장악"],grade11:"낮은 슛 방어",coach:["근거리 슛 방어","중거리 슛 방어","감아차기 방어"]},
+ FB:{grade5:["승부욕","패스 마스터"],grade8:["2개의 심장","체이서","파이터"],grade11:"스탠딩 태클 향상",coach:["능숙한 몸싸움","재정비"]},
+ CB:{grade5:["승부욕","화려한 걷어내기"],grade8:["2개의 심장","타이탄","파이터"],grade11:"티키타카 전술 이해",coach:["능숙한 몸싸움","스탠딩 태클 향상","재정비"]},
+ CDM:{grade5:["승부욕","중거리 슛 선호"],grade8:["2개의 심장","타이탄","레이저 슈터"],grade11:"재정비",coach:["능숙한 몸싸움","중거리 슛 향상","재정비"]},
+ CM:{grade5:["승부욕","테크니컬 드리블러"],grade8:["2개의 심장","라인 브레이커","크로스 포쳐"],grade11:"침착하게 골 찬스 만들기",coach:["능숙한 몸싸움","중거리 슛 향상","빠른 템포 공격"]},
+ CAM:{grade5:["승부욕","중거리 슛 선호"],grade8:["2개의 심장","라인 브레이커","아크로바틱 피니셔"],grade11:"침착하게 골 찬스 만들기",coach:["빠른 템포 공격","능숙한 몸싸움","중거리 슛 향상"]},
+ SAM:{grade5:["승부욕","중거리 슛 선호"],grade8:["2개의 심장","라인 브레이커","트릭스터"],grade11:"침착하게 골 찬스 만들기",coach:["능숙한 몸싸움","빠른 템포 공격","중거리 슛 향상"]},
+ WM:{grade5:["승부욕","파워 헤더"],grade8:["2개의 심장","라인 브레이커","스피드스터"],grade11:"침착하게 골 찬스 만들기",coach:["능숙한 몸싸움","빠른 템포 공격","퍼스트 터치 후 바로 이동"]}};
+/* 같은 105명의 팀 전술에서 가장 많은 값(대부분 90% 이상, 공격 폭은 73%). */
+const MANAGER_TACTICS=[["수비 스타일","지속적인 압박"],["수비 폭","5"],["수비 깊이","10"],["빌드업","긴 패스"],["기회 창출","긴 패스"],["공격 폭","7"],["박스 안 인원","1"],["코너킥·프리킥","1"],["전술 성향","매우 공격적"],["참여도","수비수 공격 1·수비 3, 미드필더 3·3"]];
+const MANAGER_FROM={CM:["CM","CDM","CAM"],CDM:["CDM","CM"],CAM:["ST","CF","CAM","LW","RW"],LAM:["LW","RW","CF","CAM","ST","CM"],LM:["LM","RM","LW","RW","CF","ST","CAM"],LB:["LB","LWB","RB","RWB","CB"],RB:["RB","RWB","LB","LWB","CB"]};
 MANAGER_FROM.RAM=MANAGER_FROM.LAM;MANAGER_FROM.RM=MANAGER_FROM.LM;
 const isManager=o=>o?.game==="manager";
 const MROLE=p=>p==="GK"||p==="CB"||p==="CDM"||p==="CM"||p==="CAM"?p:/^[LR]W?B$/.test(p)?"FB":"SAM";
+const slotName=p=>/^[LR]AM$/.test(p)?"CAM":p;
 /* 이 자리에 쓸 카드 목록 파일. 감독모드는 여러 포지션 카드를 한 자리에 모아요. */
 const sources=(pos,opts)=>isManager(opts)?MANAGER_FROM[pos]||[pos]:[pos];
-/* 여러 포지션 목록을 합쳐요. 같은 카드는 가장 높은 포지션 OVR 한 줄만 남기고, 그 포지션을 줄 끝(16번째)에 적어요. */
+/* 여러 포지션 목록을 합쳐요. 같은 카드는 가장 높은 포지션 OVR 한 줄만 남기고, 그 포지션을 줄 끝(16번째)에, 포지션별 OVR을 17번째에 적어요. */
 function mergeRows(lists,names){
  if(lists.length<2)return lists[0]||[];
  const best=new Map();
- lists.forEach((rows,i)=>{for(const row of rows){const old=best.get(row[0]);if(old&&old[4]>=row[4])continue;const copy=row.slice();while(copy.length<16)copy.push(undefined);copy[16]=names[i];best.set(row[0],copy)}});
+ lists.forEach((rows,i)=>{for(const row of rows){
+   const old=best.get(row[0]);
+   if(old){old[17][names[i]]=row[4];if(old[4]>=row[4])continue;old[4]=row[4];old[16]=names[i];continue}
+   const copy=row.slice();while(copy.length<16)copy.push(undefined);copy[16]=names[i];copy[17]={[names[i]]:row[4]};best.set(row[0],copy);
+ }});
  return [...best.values()];
 }
-const MANAGER_WEIGHT=Object.fromEntries(Object.entries(MANAGER).map(([k,v])=>[k,Object.values(v.stats).reduce((a,b)=>a+b,0)]));
-/* OVR이 바탕이고, 랭커가 고르는 능력치가 OVR보다 얼마나 높은지·키·기본 특성을 더해요. */
-function managerQuality(pos,ovr,bonus,stats,keys,height,traits){
- const m=MANAGER[MROLE(pos)],role=MROLE(pos);let edge=0,seen=0;
- for(const [k,w] of Object.entries(m.stats)){const v=stats?.[keys.indexOf(k)];if(Number.isFinite(v)&&v>0){edge+=w*(v+bonus-ovr);seen+=w}}
- const tall=m.height&&Number.isFinite(height)&&height>0?Math.max(-3,Math.min(2,(height-m.height[0])*m.height[1])):0;
- const matched=m.traits.filter(t=>(traits||[]).includes(t));
- return {quality:ovr+(seen?edge/MANAGER_WEIGHT[role]*.45:0)+tall+Math.min(5,matched.reduce((n,t)=>n+(t===m.traits[0]?3:1.5),0)),matched};
+/* 그 자리에 세웠을 때의 기본 OVR. 카드에 그 포지션이 적혀 있으면 그 값, 아니면 계산식으로 구해요. 능력치를 모르면 null. */
+function slotBase(pos,base,stats,keys,natural,bases){
+ const name=slotName(pos);
+ if(bases?.[name])return bases[name];
+ if(!natural||natural===name)return base;
+ const formula=SLOT_OVR[/^[LR]W?B$/.test(name)?"FB":/^[LR]M$/.test(name)?"WM":name];
+ if(!formula)return base;
+ let sum=0;
+ for(const [k,w] of Object.entries(formula)){const v=stats?.[keys.indexOf(k)];if(!(v>0))return null;sum+=w*v}
+ return Math.round(sum);
+}
+/* 그 자리 OVR이 바탕이고, 랭커가 더 고르는 능력치·키·약발·원래 특성·랭커 사용을 OVR 점수로 바꿔 더해요. */
+function managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id){
+ const role=MROLE(pos),m=MANAGER[role];let q=ovr;
+ for(const [k,w] of Object.entries(m.stats)){const v=stats?.[keys.indexOf(k)];if(Number.isFinite(v)&&v>0)q+=w*(v+bonus-ovr)}
+ if(m.height&&Number.isFinite(height)&&height>0)q+=m.height[1]*Math.max(-10,Math.min(10,height-m.height[0]));
+ if(m.weak&&weak>=4)q+=m.weak;
+ const matched=Object.keys(m.traits).filter(t=>(traits||[]).includes(t)),used=RANKER_USE[role]?.[id]||0;
+ for(const t of matched)q+=m.traits[t];
+ return {quality:q+Math.min(2.5,Math.log1p(used)*.7),matched,used};
+}
+/* 선수에게 권할 특성 3개와 훈련코치 3명. 이미 가진 특성은 건너뛰어요. */
+function managerBuild(pos,traits){
+ const b=MANAGER_BUILD[/^[LR]M$/.test(pos)?"WM":MROLE(pos)],pick=xs=>xs.find(t=>!(traits||[]).includes(t))||xs[0];
+ const coach=b.coach.length<3?[...b.coach,/^L/.test(pos)?"좌측 수비 강화":"우측 수비 강화"]:b.coach;
+ return {grade5:pick(b.grade5),grade8:pick(b.grade8),grade11:b.grade11,coach};
 }
 // Single standard roster allocation. Tactical style changes evaluation, never the budget profile.
 const ROLE_PAY={ST:34,CAM:34,CB:33,M:29,W:29,FB:23,GK:19};
@@ -118,16 +170,17 @@ const trades=(quiet,active,grade)=>!isQuiet(quiet,grade)&&(active==null||isQuiet
 function safe(n){return Number.isSafeInteger(n)&&n>0}
 const ROLE_PROFILES={"ST":{"balanced":{"traits":["크로스 포쳐","라인 브레이커","아크로바틱"],"stats":["finishing","positioning","strength"]},"cross":{"traits":["타이탄","크로스 포쳐","아크로바틱"],"stats":["heading","jumping","strength"]},"speed":{"traits":["라인 브레이커","크로스 포쳐","스피드스터"],"stats":["sprintspeed","acceleration","positioning"]},"finish":{"traits":["아크로바틱","크로스 포쳐"],"stats":["finishing","shotpower","volleys"]},"link":{"traits":["트릭스터","라인 브레이커"],"stats":["shortpassing","ballcontrol","vision"]}},"W":{"balanced":{"traits":["스피드스터","트릭스터","라인 브레이커"],"stats":["sprintspeed","acceleration","dribbling"]},"dribble":{"traits":["트릭스터","스피드스터"],"stats":["dribbling","agility","balance"]},"cross":{"traits":["스피드스터","커맨더"],"stats":["crossing","curve","sprintspeed"]},"inside":{"traits":["라인 브레이커","트릭스터"],"stats":["positioning","finishing","acceleration"]}},"CAM":{"balanced":{"traits":["커맨더","트릭스터"],"stats":["vision","shortpassing","ballcontrol"]},"dribble":{"traits":["트릭스터","스피드스터"],"stats":["dribbling","agility","ballcontrol"]},"shot":{"traits":["레이저 슈터","트릭스터"],"stats":["longshots","shotpower","curve"]},"inside":{"traits":["라인 브레이커","크로스 포쳐"],"stats":["positioning","finishing","acceleration"]}},"CM":{"balanced":{"traits":["2개의 심장","파이터","레이저 슈터"],"stats":["stamina","shortpassing","interceptions"]},"pass":{"traits":["커맨더","2개의 심장"],"stats":["shortpassing","longpassing","vision"]},"attack":{"traits":["레이저 슈터","라인 브레이커"],"stats":["longshots","finishing","positioning"]},"defense":{"traits":["파이터","블로커"],"stats":["interceptions","standingtackle","strength"]}},"CDM":{"balanced":{"traits":["파이터","블로커","와일드 태클러"],"stats":["interceptions","standingtackle","marking"]},"physical":{"traits":["파이터","와일드 태클러"],"stats":["strength","aggression","stamina"]},"pass":{"traits":["커맨더","2개의 심장"],"stats":["shortpassing","longpassing","vision"]},"attack":{"traits":["레이저 슈터","커맨더","파이터"],"stats":["longshots","shortpassing","interceptions"]}},"CB":{"balanced":{"traits":["체이서","프레데터","파이터"],"stats":["sprintspeed","acceleration","marking"]},"physical":{"traits":["파이터","와일드 태클러","블로커"],"stats":["strength","heading","jumping"]},"defense":{"traits":["블로커","와일드 태클러","체이서"],"stats":["marking","interceptions","standingtackle"]},"pass":{"traits":["커맨더","체이서"],"stats":["shortpassing","longpassing","composure"]}},"FB":{"balanced":{"traits":["체이서","파이터","블로커"],"stats":["standingtackle","interceptions","marking"]},"attack":{"traits":["스피드스터","2개의 심장"],"stats":["stamina","acceleration","crossing"]},"speed":{"traits":["스피드스터","체이서"],"stats":["sprintspeed","acceleration","stamina"]},"cross":{"traits":["커맨더","스피드스터"],"stats":["crossing","curve","longpassing"]}}};
 function candidate(row,pos,grade,options,keys){
- const [id,name,season,pay,base,prices,weak,stats,teams,at,games,height,traits=[],foot={},quietGrades=0,activeGrades=null,natural=null]=row;
+ const [id,name,season,pay,base,prices,weak,stats,teams,at,games,height,traits=[],foot={},quietGrades=0,activeGrades=null,natural=null,bases=null]=row;
  const price=prices?.[grade-1];
  if(!safe(id)||!safe(pay)||!safe(base)||!safe(price)||pay>options.salary||price>options.budget)return null;
  if(options.team&&!teams?.includes(options.team))return null;
  const bonus=BONUS[grade];
  if(bonus==null)return null;
  if(isManager(options)){
-   const ovr=base+bonus,m=MANAGER[MROLE(pos)],{quality,matched}=managerQuality(pos,ovr,bonus,stats,keys,height,traits);
+   const own=slotBase(pos,base,stats,keys,natural,bases);if(!safe(own))return null;
+   const ovr=own+bonus,m=MANAGER[MROLE(pos)],{quality,matched,used}=managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id);
    const core=Object.keys(m.stats).map(k=>[k,stats?.[keys.indexOf(k)]]).filter(x=>Number.isFinite(x[1])&&x[1]>0).map(([k,v])=>[k,v+bonus]);
-   return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,natural:natural||pos,core,teams:teams||[],at,detail:core.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
+   return {id,pid:id%1000000,name,season,pay,base:own,grade,price,ovr,weak,quality,pos,natural:natural||pos,core,teams:teams||[],at,detail:core.length>0,games:Number.isInteger(games)&&games>=0?games:null,used,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
  }
  const role=ROLE(pos),group=ROLE_PROFILES[pos]||ROLE_PROFILES[role]||{},selected=options.roles?.[pos]||options.roles?.[role]||options.style,profile=group[selected]||group.balanced||{traits:[],stats:[]},tactical=[...new Set([...(STYLES[options.style]||{})[role]||[],...profile.stats])],coreKeys=[...new Set([...(CORE[pos]||[]),...tactical])];
  const vals=coreKeys.map(k=>[k,stats?.[keys.indexOf(k)]]).filter(x=>Number.isFinite(x[1])&&x[1]>0);
@@ -144,7 +197,7 @@ function candidate(row,pos,grade,options,keys){
 function score(c,mode,opts,target){
  const relative=c.price/Math.max(1,target.budget),gap=Math.abs(c.pay-target.pay);
  // Observed card games are only a card-level popularity tie-break; not grade-specific ranker use.
- const pop=c.games==null?0:Math.min(1.6,Math.log1p(c.games)*.18);
+ const pop=c.games==null||isManager(opts)?0:Math.min(1.6,Math.log1p(c.games)*.18);
  const strength=mode==="performance"?1.14:1;
  const manager=isManager(opts)?MANAGER[MROLE(c.pos)]:null;
  const priority=manager?(/^(CAM|LAM|RAM|CB)$/.test(c.pos)?1.2:1):/^(ST|CF|CAM|CB)$/.test(c.pos)?1.2:1;
@@ -254,7 +307,7 @@ function alternatives(rows,manifest,opts,mode,players,slot,query="",excludeCurre
  // Offer different real players first, prioritizing quality and wage utilization.
  // Weaker feasible candidates are explicitly marked, never used as automatic substitutes.
  const strong=sorted.filter(c=>!c.weakAlternative),weak=sorted.filter(c=>c.weakAlternative);
- const best=strong[0],preferred=best?strong.filter(c=>score(c,mode,opts,target)>=score(best,mode,opts,target)-3).sort((a,b)=>b.pay-a.pay||score(b,mode,opts,target)-score(a,mode,opts,target)):[];
+ const best=strong[0],preferred=best&&!isManager(opts)?strong.filter(c=>score(c,mode,opts,target)>=score(best,mode,opts,target)-3).sort((a,b)=>b.pay-a.pay||score(b,mode,opts,target)-score(a,mode,opts,target)):[];
  const seen=new Set(),recommended=[];
  for(const c of [...preferred,...strong,...weak]){
    if(seen.has(c.pid))continue;
@@ -295,5 +348,5 @@ function refineSeed(catalog,manifest,opts,mode,seed,locks={},bans={}){
  const r={ok:true,players,price:players.reduce((n,p)=>n+p.price,0),pay:players.reduce((n,p)=>n+p.pay,0),score:players.reduce((n,p)=>n+value(p),0)/11,mode,targets:allocation,sharedFallback:!changed};
  return validate(r,opts,locks)?r:null;
 }
-return {MANAGER,MANAGER_FORMATIONS,sources,mergeRows,isManager,FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade,refineSeed};
+return {MANAGER,MANAGER_FORMATIONS,MANAGER_TACTICS,managerBuild,sources,mergeRows,isManager,FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade,refineSeed};
 });

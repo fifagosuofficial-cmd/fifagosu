@@ -14,6 +14,9 @@ self.onmessage=async e=>{
    const positions=FGSquad.FORMATIONS[opts.formation];
    if(!positions)throw Error("포메이션 오류");
    const catalog=Object.fromEntries(await Promise.all([...new Set(positions)].map(async p=>{const names=FGSquad.sources(p,opts);return [p,FGSquad.mergeRows(await Promise.all(names.map(load)),names)]})));
+   // 팀컬러를 고른 감독모드면 그 팀 랭커 기록을 점수에 더해요. 기록이 없으면 그냥 넘어가요.
+   const board=opts.game==="manager"&&opts.team?await fetch("/assets/managers/team/"+opts.team+".json?v="+encodeURIComponent(version)).then(r=>r.ok?r.json():null).catch(()=>null):null;
+   FGSquad.setUsage(board?.use);
    const results={};
    for(const [i,mode] of modes.entries()){
      self.postMessage({id,progress:{mode,index:i+1,total:modes.length,done:i}});

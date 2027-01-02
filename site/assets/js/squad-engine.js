@@ -70,8 +70,7 @@ const ROLE=p=>p==="GK"?"GK":p==="CB"?"CB":/^[LR]W?B$/.test(p)?"FB":/^[LR][MW]$/.
    peak    : 골키퍼 키. [가장 좋은 최소, 최대, 벗어난 1cm당 감점]. 랭커 키퍼는 185cm 이하가 41%(전체 키퍼는 13%), 188cm 이하가 71%예요.
              상위 120명 경기에서도 185cm 이하가 선방률이 가장 높고 189~192cm가 가장 낮았어요.
    height  : [기준 cm, 1cm당 점수]. weak 는 약발 4 이상일 때 더하는 점수(공미 세 자리는 랭커 카드의 95%가 약발 4 이상).
-   traits  : 카드가 원래 가진 특성의 점수. pay 는 급여 평균, bp 는 카드 가격 중앙값(억)이에요.
-             골키퍼는 중앙값(4.4억)보다 높게 잡아요. 라야를 쓰는 랭커는 100억 넘게 쓰고, 싼 키퍼로 채우면 실점이 늘어요. */
+   traits  : 카드가 원래 가진 특성의 점수. pay 는 급여 평균이에요. */
 const SLOT_OVR={
  CB:{sprintspeed:.02,shortpassing:.052,ballcontrol:.042,reactions:.05,marking:.141,standingtackle:.161,interceptions:.132,heading:.104,strength:.094,jumping:.027,aggression:.069,slidingtackle:.103},
  FB:{sprintspeed:.068,acceleration:.044,shortpassing:.073,crossing:.095,ballcontrol:.067,reactions:.085,marking:.083,standingtackle:.1,interceptions:.122,heading:.038,stamina:.076,slidingtackle:.143},
@@ -80,13 +79,22 @@ const SLOT_OVR={
  CAM:{sprintspeed:.029,acceleration:.039,finishing:.071,longshots:.051,positioning:.096,shortpassing:.15,vision:.141,longpassing:.044,dribbling:.132,ballcontrol:.14,agility:.025,reactions:.077},
  WM:{sprintspeed:.059,acceleration:.064,finishing:.062,positioning:.082,shortpassing:.103,vision:.072,crossing:.103,longpassing:.051,dribbling:.153,ballcontrol:.118,reactions:.077,stamina:.05}};
 const MANAGER={
- GK:{pay:19.3,bp:18,saver:true,stats:{gkreflexes:.3,gkdiving:.2,reactions:.1,jumping:.05},peak:[183,185,1],traits:{"GK 적극적 크로스 수비":2.5,"강철몸":2}},
- FB:{pay:25.8,bp:12.6,saver:true,stats:{crossing:.3,stamina:.25,dribbling:.2,acceleration:.15,sprintspeed:.1},traits:{"스피드 드리블러":2,"테크니컬 드리블러":1.5,"얼리 크로스 선호":1.5}},
- CB:{pay:29.9,bp:26.9,stats:{standingtackle:.3,sprintspeed:.14,balance:.1,heading:.1,acceleration:.05,aggression:.05,strength:.05},height:[188,.34],traits:{"블로커":2.3,"타이탄":1.3}},
- CDM:{pay:29.7,bp:18.8,stats:{standingtackle:.12,stamina:.08,longshots:.05,aggression:.05},height:[185,.5],traits:{"타이탄":3,"승부욕":.5,"플레이 메이커":.5,"2개의 심장":.5}},
- CM:{pay:29.8,bp:45.5,stats:{standingtackle:.17,crossing:.08,finishing:.05,strength:.05,heading:.05,jumping:.05,stamina:.05,longshots:.04},height:[184,.22],traits:{"크로스 포쳐":4,"2개의 심장":1.5,"테크니컬 드리블러":.7}},
- CAM:{pay:31.6,bp:101,stats:{finishing:.22,sprintspeed:.1,acceleration:.08,vision:.07,heading:.06,longshots:.05,strength:.04},height:[184,.34],weak:2.3,traits:{"라인 브레이커":6,"화려한 개인기":1.2,"파워 헤더":.5}},
- SAM:{pay:30.4,bp:72.4,stats:{acceleration:.35,finishing:.3,vision:.2,shortpassing:.2,stamina:.15,agility:.1,balance:.09,longshots:.05},height:[178,-.2],weak:1.5,traits:{"라인 브레이커":6,"2개의 심장":5,"화려한 개인기":1.5,"테크니컬 드리블러":.7}}};
+ GK:{pay:19.3,saver:true,stats:{gkreflexes:.3,gkdiving:.2,reactions:.1,jumping:.05},peak:[183,185,1],traits:{"GK 적극적 크로스 수비":2.5,"강철몸":2}},
+ FB:{pay:25.8,saver:true,stats:{crossing:.3,stamina:.25,dribbling:.2,acceleration:.15,sprintspeed:.1},traits:{"스피드 드리블러":2,"테크니컬 드리블러":1.5,"얼리 크로스 선호":1.5}},
+ CB:{pay:29.9,stats:{standingtackle:.3,sprintspeed:.14,balance:.1,heading:.1,acceleration:.05,aggression:.05,strength:.05},height:[188,.34],traits:{"블로커":2.3,"타이탄":1.3}},
+ CDM:{pay:29.7,stats:{standingtackle:.12,stamina:.08,longshots:.05,aggression:.05},height:[185,.5],traits:{"타이탄":3,"승부욕":.5,"플레이 메이커":.5,"2개의 심장":.5}},
+ CM:{pay:29.8,stats:{standingtackle:.17,crossing:.08,finishing:.05,strength:.05,heading:.05,jumping:.05,stamina:.05,longshots:.04},height:[184,.22],traits:{"크로스 포쳐":4,"2개의 심장":1.5,"테크니컬 드리블러":.7}},
+ CAM:{pay:31.6,stats:{finishing:.22,sprintspeed:.1,acceleration:.08,vision:.07,heading:.06,longshots:.05,strength:.04},height:[184,.34],weak:2.3,traits:{"라인 브레이커":6,"화려한 개인기":1.2,"파워 헤더":.5}},
+ SAM:{pay:30.4,stats:{acceleration:.35,finishing:.3,vision:.2,shortpassing:.2,stamina:.15,agility:.1,balance:.09,longshots:.05},height:[178,-.2],weak:1.5,traits:{"라인 브레이커":6,"2개의 심장":5,"화려한 개인기":1.5,"테크니컬 드리블러":.7}}};
+/* 팀 총액을 자리별로 나눠 쓰는 비율(%). 2027-01-02 감독모드 948팀의 선발 11명 가격을 팀마다 나눠 평균 냈어요.
+   [팀 총액 상한(억), 비율]. FB·CB·CM·SAM 은 두 명 합계예요. 비싼 팀일수록 풀백을 줄이고 공미에 더 써요. */
+const MANAGER_SHARE=[
+ [60,{GK:8.5,FB:11.9,CB:16.4,CDM:7.4,CM:19.3,CAM:13.8,SAM:22.7}],
+ [120,{GK:3.5,FB:10.1,CB:18.6,CDM:7.3,CM:19.6,CAM:15.9,SAM:25.2}],
+ [300,{GK:2.6,FB:10.8,CB:17.8,CDM:5.7,CM:19.6,CAM:15.2,SAM:28.3}],
+ [700,{GK:2.8,FB:7.7,CB:15.1,CDM:4.5,CM:18.7,CAM:19.5,SAM:31.7}],
+ [Infinity,{GK:4,FB:4.1,CB:14.6,CDM:4.8,CM:16.9,CAM:28.4,SAM:27.4}]];
+const managerShare=(pos,budget)=>{const role=MROLE(pos);return MANAGER_SHARE.find(([max])=>budget/1e8<max)[1][role]/(/^(FB|CB|CM|SAM)$/.test(role)?2:1)};
 /* 상위 120명 가운데 그 자리에 이 카드를 쓴 구단주 수(3명 이상만). */
 const RANKER_USE={
  GK:{856220901:35,300243675:21,265233306:7,848200389:7,207210257:4,517233306:4,206024630:3,280210257:3,852048940:3,866220901:3,867016254:3},
@@ -161,8 +169,8 @@ const ROLE_BP={ST:2.1,CAM:1.8,CB:1.8,M:1,W:1,FB:.35,GK:.25};
 function targets(opts){
  const ps=FORMATIONS[opts.formation],w=p=>p==="CAM"?"CAM":ROLE(p);
  if(isManager(opts)){
-   const of=p=>MANAGER[MROLE(p)],pays=ps.reduce((n,p)=>n+of(p).pay,0),bps=ps.reduce((n,p)=>n+of(p).bp,0);
-   return Object.fromEntries(ps.map(p=>[p,{pay:opts.salary*of(p).pay/pays,budget:opts.budget*of(p).bp/bps}]));
+   const of=p=>MANAGER[MROLE(p)],pays=ps.reduce((n,p)=>n+of(p).pay,0),bps=ps.reduce((n,p)=>n+managerShare(p,opts.budget),0);
+   return Object.fromEntries(ps.map(p=>[p,{pay:opts.salary*of(p).pay/pays,budget:opts.budget*managerShare(p,opts.budget)/bps}]));
  }
  const sum=ps.reduce((n,p)=>n+ROLE_PAY[w(p)],0),bp=ps.reduce((n,p)=>n+ROLE_BP[w(p)],0);
  return Object.fromEntries(ps.map(p=>[p,{pay:opts.salary*ROLE_PAY[w(p)]/sum,budget:opts.budget*ROLE_BP[w(p)]/bp}]));
@@ -222,10 +230,10 @@ function shortKeepers(list,pos,opts){
 /* 한 선수에게 쓸 수 있는 예산 비율. 한 명에게 몰리면 다른 자리가 약해져요.
    랭커 5명 이상이 그 자리에 쓰는 검증된 카드는 두 배까지 허용해요. */
 const ONE_PLAYER={performance:.25,balanced:.2,value:.16};
-/* 그 자리 목표 금액(랭커의 자리별 돈 비율)의 2.5배까지만 써요. 상한을 풀 때는 share 와 함께 늘어나요. */
+/* 그 자리 목표 금액의 2.5배(풀백은 1.5배, 골키퍼는 1.8배)까지만 써요. 상한을 풀 때는 share 와 함께 늘어나요. */
 const withinShare=(c,share,mode,opts,target)=>{
  const proven=c.used>=5?2:1,base=ONE_PLAYER[mode]||.2;
- return c.price<=opts.budget*share*proven&&c.price<=target.budget*2.5*share/base;
+ return c.price<=opts.budget*share*proven&&c.price<=target.budget*(/^[LR]W?B$/.test(c.pos)?1.5:c.pos==="GK"?1.8:2.5)*share/base;
 };
 function unique(xs){const seen=new Set();return xs.filter(c=>{const k=c.id+":"+c.grade;if(seen.has(k))return false;seen.add(k);return true})}
 function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
@@ -233,7 +241,7 @@ function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
  const grades=lock?((opts.grades.includes(lock.grade)||lock.manual===true)&&Number.isInteger(lock.grade)&&lock.grade>=1&&lock.grade<=13?[lock.grade]:[]):opts.grades;
  for(const row of rows||[]){
    if(lock&&row[0]!==lock.id)continue;
-   for(const g of grades){const c=candidate(row,pos,g,opts,keys);if(c&&(lock||c.active)&&(!ban||c.pid!==ban.id%1000000))all.push(c)}
+   for(const g of grades){if(!lock&&!trades(row[14]||0,row[15],g))continue;const c=candidate(row,pos,g,opts,keys);if(c&&(lock||c.active)&&(!ban||c.pid!==ban.id%1000000))all.push(c)}
  }
  if(lock)return all;
  const keepers=shortKeepers(all,pos,opts);if(keepers!==all){all.length=0;for(const c of keepers)all.push(c)}
@@ -311,13 +319,13 @@ function solve(catalog,manifest,opts,mode="balanced",locks={},bans={},wide=false
 /* 남은 예산으로 전력을 더 올려요. 한 명 또는 두 명을 함께 바꿔 보며 선수 점수 합이 오르는 교체만 반복해요.
    가성비형은 예산의 70%까지만 더 써요. */
 function spend(catalog,keys,opts,mode,result,locks,bans){
- const share=ONE_PLAYER[mode]||.2;
- result=fill(catalog,keys,opts,mode,result,locks,bans,share,2);
+ const share=ONE_PLAYER[mode]||.2,memo=new Map();
+ result=fill(catalog,keys,opts,mode,result,locks,bans,share,2,memo);
  // 고르게 나눠 쓰고도 예산이 8% 넘게 남을 때만 몰아주기 제한을 차례로 풀어요.
- for(const [extra,penalty] of [[0,.8],[.1,.3],[.25,0]])if(mode!=="value"&&result.price<opts.budget*.92)result=fill(catalog,keys,opts,mode,result,locks,bans,share+extra,penalty);
+ for(const [extra,penalty] of [[0,.8],[.1,.3],[.25,0]])if(mode!=="value"&&result.price<opts.budget*.92)result=fill(catalog,keys,opts,mode,result,locks,bans,share+extra,penalty,memo);
  return result;
 }
-function fill(catalog,keys,opts,mode,result,locks,bans,share,penalty){
+function fill(catalog,keys,opts,mode,result,locks,bans,share,penalty,memo){
  const budget=mode==="value"?Math.max(result.price,Math.floor(opts.budget*.7)):opts.budget;
  const players=result.players.slice(),weight=p=>p==="GK"?1:Math.max(.5,result.targets[p].budget/(opts.budget/11)); // 점수 1점의 값어치를 자리별 목표 금액에 맞춰요. 그래야 돈이 골 넣는 자리부터 가요.
  // 그 자리 목표 금액을 넘는 돈은 두 배가 될 때마다 penalty 점씩 깎아요. 한 명의 강화 한 단계에 몇 억을 쓰기보다 나눠 쓰게 돼요.
@@ -327,9 +335,9 @@ function fill(catalog,keys,opts,mode,result,locks,bans,share,penalty){
    const pos=players[i].pos,ban=bans[i],key=pos+":"+(ban?i:"");
    if(cache.has(key))return cache.get(key);
    const best=new Map();
-   for(const row of catalog[pos]||[])for(const g of opts.grades){
-     const c=candidate(row,pos,g,opts,keys);
-     if(!c||!c.active||!withinShare(c,share,mode,opts,result.targets[pos])||pos!=="GK"&&c.ovr<floor||ban&&c.pid===ban.id%1000000)continue;
+   if(!memo.has(pos)){const all=[];for(const row of catalog[pos]||[])for(const g of opts.grades){if(!trades(row[14]||0,row[15],g))continue;const c=candidate(row,pos,g,opts,keys);if(c)all.push(c)}memo.set(pos,all)}
+   for(const c of memo.get(pos)){
+     if(!withinShare(c,share,mode,opts,result.targets[pos])||pos!=="GK"&&c.ovr<floor||ban&&c.pid===ban.id%1000000)continue;
      const list=best.get(c.pay)||[];list.push(c);best.set(c.pay,list);
    }
    if(pos==="GK"&&isManager(opts)){const ok=new Set(shortKeepers([...best.values()].flat(),pos,opts));for(const [k,l] of best)best.set(k,l.filter(c=>ok.has(c)))}

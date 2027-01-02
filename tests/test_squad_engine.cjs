@@ -20,10 +20,11 @@ test('all 3 modes satisfy 11 distinct players, team, BP, salary and positions',(
  }
 });
 test('lock exact card and grade, preserve all other slots when replacing',()=>{
- const cat=fixture(),r=E.solve(cat,manifest,opts,'value'); // 예산이 남는 유형이어야 교체할 자리가 있어요
+ const roomy={...opts,salary:130};
+ const cat=fixture(),r=E.solve(cat,manifest,roomy,'value'); // 예산이 남는 유형이어야 교체할 자리가 있어요
  assert.ok(r.ok);const p=r.players[0];
  const locks=Object.fromEntries(r.players.slice(1).map((p,i)=>[i+1,{id:p.id,grade:p.grade}]));
- const replacement=E.solve(cat,manifest,opts,'balanced',locks,{0:{id:p.id,grade:p.grade}});
+ const replacement=E.solve(cat,manifest,roomy,'balanced',locks,{0:{id:p.id,grade:p.grade}});
  assert.ok(replacement.ok);assert.notEqual(replacement.players[0].pid,p.pid);
  for(let i=1;i<11;i++)assert.deepEqual([replacement.players[i].id,replacement.players[i].grade],[r.players[i].id,r.players[i].grade]);
 });
@@ -117,19 +118,20 @@ test('silver, gold and platinum minimums include higher grades, custom range is 
  assert.deepEqual(E.gradeRange(8,5),[]);
 });
 test('manual search and automatic substitution preserve team, grade, budget, salary and unique players',()=>{
- const cat=fixture(),r=E.solve(cat,manifest,opts,'value');assert.ok(r.ok);
+ const roomy={...opts,salary:130};
+ const cat=fixture(),r=E.solve(cat,manifest,roomy,'value');assert.ok(r.ok);
  const old=r.players[0],other=r.players[1];
  const rows=[...cat.GK,row(other.id,1,1,150),row(9000001,1,1,150,[9]),row(9000002,100000,9,150),row(9000003,1,100,150)];
- const swaps=E.alternatives(rows,manifest,opts,'balanced',r.players,0,'',true);
+ const swaps=E.alternatives(rows,manifest,roomy,'balanced',r.players,0,'',true);
  assert.ok(swaps.length);
- assert.ok(swaps.every(p=>p.pid!==old.pid&&p.pid!==other.pid&&p.teams.includes(7)&&opts.grades.includes(p.grade)));
+ assert.ok(swaps.every(p=>p.pid!==old.pid&&p.pid!==other.pid&&p.teams.includes(7)&&roomy.grades.includes(p.grade)));
  const removed=r.players.slice();removed[0]=null;
- const found=E.alternatives(rows,manifest,opts,'balanced',removed,0,'P'+old.id,false);
+ const found=E.alternatives(rows,manifest,roomy,'balanced',removed,0,'P'+old.id,false);
  assert.ok(found.some(p=>p.id===old.id));
- assert.ok(found.every(p=>p.price<=opts.budget-(r.price-old.price)&&p.pay<=opts.salary-(r.pay-old.pay)));
- assert.deepEqual(E.alternatives(rows,manifest,opts,'balanced',removed,0,'no matching player'),[]);
+ assert.ok(found.every(p=>p.price<=roomy.budget-(r.price-old.price)&&p.pay<=roomy.salary-(r.pay-old.pay)));
+ assert.deepEqual(E.alternatives(rows,manifest,roomy,'balanced',removed,0,'no matching player'),[]);
  const p=swaps[0],players=r.players.slice();players[0]=p;
- assert.ok(E.validate({...r,players,price:r.price-old.price+p.price,pay:r.pay-old.pay+p.pay},opts));
+ assert.ok(E.validate({...r,players,price:r.price-old.price+p.price,pay:r.pay-old.pay+p.pay},roomy));
 });
 
 test('replacement popup ranks at least five different players when feasible, not five grades of one player',()=>{

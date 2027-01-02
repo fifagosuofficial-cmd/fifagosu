@@ -152,11 +152,12 @@ function slotBase(pos,base,stats,keys,natural,bases){
  return Math.round(sum);
 }
 /* 그 자리 OVR이 바탕이고, 랭커가 더 고르는 능력치·키·약발·원래 특성·랭커 사용을 OVR 점수로 바꿔 더해요. */
-/* 고른 팀컬러의 감독모드 랭커가 실제로 그 자리에 쓴 횟수. 팀 기록 파일(/assets/managers/team/…)의 use 목록에서 만들어요. */
+/* 고른 팀컬러의 랭커가 실제로 그 자리에 쓴 횟수. 팀 기록 파일(/assets/managers/team/…)의 use 목록에서 만들어요. */
 let teamUse=null;
-function setUsage(use){
+const USE_MAX=10,USE_LOG=3; // 공식경기 점수는 신특 비중이 커서 기용 점수도 그만큼 크게 줘요.
+function setUsage(use,game="manager"){
  teamUse=Array.isArray(use)&&use.length?{}:null;
- for(const [role,id,,n] of teamUse?use:[]){const k=role==="ST"?"CAM":MROLE(role),m=teamUse[k]||={};m[id]=(m[id]||0)+n}
+ for(const [role,id,,n] of teamUse?use:[]){const k=game!=="manager"?role:role==="ST"?"CAM":MROLE(role),m=teamUse[k]||={};m[id]=(m[id]||0)+n}
 }
 function managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id){
  const role=MROLE(pos),m=MANAGER[role];let q=ovr;
@@ -217,10 +218,11 @@ function candidate(row,pos,grade,options,keys){
  const preferred=profile.traits;
  const matched=preferred.filter(t=>traits.some(x=>String(x).replace(/\s/g,"").includes(t.replace(/\s/g,""))));
  if(options.traitMode==="required"&&preferred.length&&!matched.length)return null;
+ const teamUsed=teamUse?.[pos==="LWB"?"LB":pos==="RWB"?"RB":pos]?.[id]||0;
  const traitBonus=options.traitMode==="stats"?0:matched.reduce((n,t)=>n+(preferred.indexOf(t)===0?12:8),0);
  const physical=options.style==="cross"&&role==="ST"&&Number.isFinite(height)?Math.max(-2,Math.min(2,(height-180)*.1)):0;
- const roleMean=avg(vals.filter(x=>profile.stats.includes(x[0])));const quality=ovr*.40+(mean??ovr)*.25+(style??mean??ovr)*.15+(roleMean??mean??ovr)*.20+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(28,traitBonus);
- return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
+ const roleMean=avg(vals.filter(x=>profile.stats.includes(x[0])));const quality=ovr*.40+(mean??ovr)*.25+(style??mean??ovr)*.15+(roleMean??mean??ovr)*.20+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(28,traitBonus)+Math.min(USE_MAX,Math.log1p(teamUsed)*USE_LOG);
+ return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,teamUsed,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
 }
 /* 직접 고르거나 옮긴 선수: 예산·급여·팀컬러 조건 없이, 그 자리 OVR로 만들어요. */
 const LOOSE={budget:9e15,salary:9999,team:0,payGK:null,payFB:null,traitMode:"prefer"};

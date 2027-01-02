@@ -20,7 +20,7 @@ test('all 3 modes satisfy 11 distinct players, team, BP, salary and positions',(
  }
 });
 test('lock exact card and grade, preserve all other slots when replacing',()=>{
- const cat=fixture(),r=E.solve(cat,manifest,opts);
+ const cat=fixture(),r=E.solve(cat,manifest,opts,'value'); // 예산이 남는 유형이어야 교체할 자리가 있어요
  assert.ok(r.ok);const p=r.players[0];
  const locks=Object.fromEntries(r.players.slice(1).map((p,i)=>[i+1,{id:p.id,grade:p.grade}]));
  const replacement=E.solve(cat,manifest,opts,'balanced',locks,{0:{id:p.id,grade:p.grade}});
@@ -117,7 +117,7 @@ test('silver, gold and platinum minimums include higher grades, custom range is 
  assert.deepEqual(E.gradeRange(8,5),[]);
 });
 test('manual search and automatic substitution preserve team, grade, budget, salary and unique players',()=>{
- const cat=fixture(),r=E.solve(cat,manifest,opts);assert.ok(r.ok);
+ const cat=fixture(),r=E.solve(cat,manifest,opts,'value');assert.ok(r.ok);
  const old=r.players[0],other=r.players[1];
  const rows=[...cat.GK,row(other.id,1,1,150),row(9000001,1,1,150,[9]),row(9000002,100000,9,150),row(9000003,1,100,150)];
  const swaps=E.alternatives(rows,manifest,opts,'balanced',r.players,0,'',true);

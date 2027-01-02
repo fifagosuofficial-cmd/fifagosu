@@ -47,3 +47,13 @@ test("salary and budget targets follow the measured shares",()=>{
  const t=E.targets(opts),sum=k=>E.FORMATIONS["41230"].reduce((n,p)=>n+t[p][k],0);
  assert.ok(Math.abs(sum("pay")-315)<1e-8);assert.ok(Math.abs(sum("budget")-1e9)<1);assert.ok(t.CAM.budget>t.CM.budget&&t.CM.budget>t.LB.budget&&t.CAM.pay>t.GK.pay);
 });
+
+test("leftover budget is spent on better cards",()=>{
+ const steps=Array.from({length:13},(_,i)=>1e7*(i+1)**2),f=Object.fromEntries(Object.entries(files).map(([p,rows])=>[p,rows.map(r=>{const c=r.slice();c[5]=steps;return c})])),o={...opts,grades:[8,9,10,11,12,13],budget:1.3e10};
+ const spent=m=>{const r=E.solve(catalog(f,o),manifest,o,m);assert.ok(E.validate(r,o),m);return r.price/o.budget};
+ const all=["performance","balanced"].map(spent);assert.ok(all[0]>.93&&all[1]>.9,String(all));
+});
+test("goalkeepers up to 185cm are preferred to taller ones",()=>{
+ const pick=(...h)=>E.solve(catalog({...files,GK:h.map((x,i)=>row(600000001+i,115,{height:x}))}),manifest,opts).players[0].height;
+ assert.equal(pick(194,185),185);assert.equal(pick(190,188),188);assert.equal(pick(206,184),184);
+});

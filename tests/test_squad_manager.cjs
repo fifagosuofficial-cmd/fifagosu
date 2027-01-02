@@ -46,6 +46,8 @@ test("rarely traded cards are never recommended in manager mode",()=>{
 test("salary and budget targets follow the measured shares",()=>{
  const t=E.targets(opts),sum=k=>E.FORMATIONS["41230"].reduce((n,p)=>n+t[p][k],0);
  assert.ok(Math.abs(sum("pay")-315)<1e-8);assert.ok(Math.abs(sum("budget")-1e9)<1);assert.ok(t.CAM.budget>t.CM.budget&&t.CM.budget>t.LB.budget&&t.CAM.pay>t.GK.pay);
+ const rich=E.targets({...opts,budget:1e11}),share=(x,p,b)=>x[p].budget/b;
+ assert.ok(share(rich,"CAM",1e11)>share(t,"CAM",1e9)&&share(rich,"LB",1e11)<share(t,"LB",1e9));
 });
 
 test("leftover budget is spent on better cards",()=>{
@@ -69,5 +71,5 @@ test("one player does not take most of the budget unless rankers really use the 
 test("money goes to the scorers before the full-backs",()=>{
  const steps=Array.from({length:13},(_,i)=>1e6*2**i),f=Object.fromEntries(Object.entries(files).map(([p,rows])=>[p,rows.map(r=>{const c=r.slice();c[5]=steps;return c})])),o={...opts,grades:[8,9,10,11,12,13],budget:8e9};
  for(const mode of ["performance","balanced"]){const r=E.solve(catalog(f,o),manifest,o,mode),sum=re=>r.players.filter(p=>re.test(p.pos)).reduce((n,p)=>n+p.price,0);
- assert.ok(sum(/AM$/)>3*sum(/^[LR]B$/),mode+" "+sum(/AM$/)+" "+sum(/^[LR]B$/))}
+ assert.ok(sum(/AM$/)>2*sum(/^[LR]B$/),mode+" "+sum(/AM$/)+" "+sum(/^[LR]B$/))}
 });

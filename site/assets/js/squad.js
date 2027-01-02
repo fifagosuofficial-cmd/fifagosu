@@ -206,7 +206,7 @@ function showTeamList(all=false){
  const ts=manifest.teams.filter(t=>t.cards>=11);
  teamOptions=[{id:0,name:"소속 제한 없음",kind:"all"},...ts].filter(t=>!q||teamNorm(t.name).includes(q)).slice(0,120);
  teamCursor=-1;teamInput.removeAttribute("aria-activedescendant");
- teamList.innerHTML=teamOptions.length?teamOptions.map((t,i)=>'<button type="button" role="option" id="sqTeamOpt'+i+'" data-team-index="'+i+'" aria-selected="'+(t.id===(selectedTeam?.id||0))+'"><span>'+esc(t.name)+'</span><small>'+(t.kind==="nation"?"국가":t.kind==="club"?"클럽":"전체")+'</small></button>').join(""):'<p class="sq-note">검색 결과가 없습니다.</p>';
+ teamList.innerHTML=teamOptions.length?teamOptions.map((t,i)=>'<button type="button" role="option" id="sqTeamOpt'+i+'" data-team-index="'+i+'" aria-selected="'+(t.id===(selectedTeam?.id||0))+'"><span>'+esc(t.name)+'</span><small>'+(t.kind==="nation"?"국가":t.kind==="club"?"클럽":t.kind==="season"?"시즌":"전체")+'</small></button>').join(""):'<p class="sq-note">검색 결과가 없습니다.</p>';
  teamList.hidden=false;teamInput.setAttribute("aria-expanded","true");
 }
 function chooseTeam(t){

@@ -18,7 +18,7 @@ function project(players,rules,relations,selected,flags){
      const kind=t.type==="club"||t.type==="nation"?"club":t.type==="grade"?"grade":t.type==="special"||t.type==="relation"?"feature":null;
      if(!kind||!t.id)continue;
      const min=wave.get(t.name);
-     const members=roster.filter(p=>kind==="club"?p.teams?.includes(t.id):kind==="grade"?Number.isInteger(min)&&p.grade>=min:relations?.[p.id]?.some(x=>Number(x.id)===t.id));
+     const members=roster.filter(p=>kind==="club"?p.teams?.includes(t.id):kind==="grade"?Number.isInteger(min)&&p.grade>=min:p.teams?.includes(t.id)||relations?.[p.id]?.some(x=>Number(x.id)===t.id));
      const e=effect(t,members.length);
      if(e)groups[kind].push({id:t.id,name:t.name,kind,count:members.length,need:e.requiredCount,level:e.level,stats:e.stats,members:members.map(p=>p.id),minGrade:min});
    }

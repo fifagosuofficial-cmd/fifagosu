@@ -117,7 +117,8 @@ const MANAGER_BUILD={
  WM:{grade5:["승부욕","파워 헤더"],grade8:["2개의 심장","라인 브레이커","스피드스터"],grade11:"침착하게 골 찬스 만들기",coach:["능숙한 몸싸움","빠른 템포 공격","퍼스트 터치 후 바로 이동"]}};
 /* 같은 105명의 팀 전술에서 가장 많은 값(대부분 90% 이상, 공격 폭은 73%). */
 const MANAGER_TACTICS=[["수비 스타일","지속적인 압박"],["수비 폭","5"],["수비 깊이","10"],["빌드업","긴 패스"],["기회 창출","긴 패스"],["공격 폭","7"],["박스 안 인원","1"],["코너킥·프리킥","1"],["전술 성향","매우 공격적"],["참여도","수비수 공격 1·수비 3, 미드필더 3·3"]];
-const MANAGER_FROM={CM:["CM","CDM","CAM"],CDM:["CDM","CM"],CAM:["ST","CF","CAM","LW","RW"],LAM:["LW","RW","CF","CAM","ST","CM"],LM:["LM","RM","LW","RW","CF","ST","CAM"],LB:["LB","LWB","RB","RWB","CB"],RB:["RB","RWB","LB","LWB","CB"]};
+const WIDE=["LB","LWB","RB","RWB","CB"],MULTI=["CDM","CM","LM","RM"]; // 박지성·하미레스처럼 풀백 자리 능력치가 되는 멀티 선수도 후보에 넣어요.
+const MANAGER_FROM={CM:["CM","CDM","CAM","LM","RM"],CDM:["CDM","CM","LB","RB"],CAM:["ST","CF","CAM","LW","RW"],LAM:["LW","RW","CF","CAM","ST","CM","LM","RM"],LM:["LM","RM","LW","RW","CF","ST","CAM"],LB:[...WIDE,...MULTI],RB:[...WIDE,...MULTI]};
 MANAGER_FROM.RAM=MANAGER_FROM.LAM;MANAGER_FROM.RM=MANAGER_FROM.LM;
 const isManager=o=>o?.game==="manager";
 const MROLE=p=>p==="GK"||p==="CB"||p==="CDM"||p==="CM"||p==="CAM"?p:/^[LR]W?B$/.test(p)?"FB":"SAM";
@@ -186,11 +187,15 @@ function candidate(row,pos,grade,options,keys){
  const price=prices?.[grade-1];
  if(!safe(id)||!safe(pay)||!safe(base)||!safe(price)||pay>options.salary||price>options.budget)return null;
  if(options.team&&!teams?.includes(options.team))return null;
+ const wage=pos==="GK"?options.payGK:/^[LR]W?B$/.test(pos)?options.payFB:null;
+ if(wage&&(pay<wage[0]||pay>wage[1]))return null;
  const bonus=BONUS[grade];
  if(bonus==null)return null;
  if(isManager(options)){
    const own=slotBase(pos,base,stats,keys,natural,bases);if(!safe(own))return null;
-   const ovr=own+bonus,m=MANAGER[MROLE(pos)],{quality,matched,used}=managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id);
+   const ovr=own+bonus,m=MANAGER[MROLE(pos)],{quality:fit,matched,used}=managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id);
+   // 풀백·센터백 포지션이 없는 멀티 선수는 조금 뒤로. 본업 풀백이 마땅치 않을 때 올라와요.
+   const quality=fit-(MROLE(pos)==="FB"&&bases&&!WIDE.some(p=>bases[p])?1.5:0)-(/AM$|^[LR]M$/.test(pos)&&!attackTrait({traits})?8:0);
    const core=Object.keys(m.stats).map(k=>[k,stats?.[keys.indexOf(k)]]).filter(x=>Number.isFinite(x[1])&&x[1]>0).map(([k,v])=>[k,v+bonus]);
    return {id,pid:id%1000000,name,season,pay,base:own,grade,price,ovr,weak,quality,pos,natural:natural||pos,core,teams:teams||[],at,detail:core.length>0,games:Number.isInteger(games)&&games>=0?games:null,used,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
  }
@@ -227,6 +232,16 @@ function shortKeepers(list,pos,opts){
  const min=Math.min(...from.map(c=>c.height||999)),limit=min<=KEEPER_MAX?KEEPER_MAX:min+1,short=from.filter(c=>c.height&&c.height<=limit);
  return short.length?short:list;
 }
+/* 감독모드 공미 세 자리는 원래 라인 브레이커나 2개의 심장을 가진 카드만 골라요. 살 수 있는 선수가 여섯 명도 안 되는 작은 팀에서만 다른 카드도 열어 주고, 그때도 8점을 깎아 뒤로 미뤄요. */
+const ATTACK_TRAITS=["라인 브레이커","2개의 심장"];
+const attackTrait=c=>ATTACK_TRAITS.some(t=>c.traits?.includes(t));
+function slotRules(list,pos,opts){
+ if(!isManager(opts))return list;
+ if(pos==="GK")return shortKeepers(list,pos,opts);
+ if(!/AM$|^[LR]M$/.test(pos))return list;
+ const fit=list.filter(attackTrait);
+ return new Set(fit.filter(c=>c.price<=opts.budget*.3).map(c=>c.pid)).size>5?fit:list;
+}
 /* 한 선수에게 쓸 수 있는 예산 비율. 한 명에게 몰리면 다른 자리가 약해져요.
    랭커 5명 이상이 그 자리에 쓰는 검증된 카드는 두 배까지 허용해요. */
 const ONE_PLAYER={performance:.25,balanced:.2,value:.16};
@@ -244,7 +259,7 @@ function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
    for(const g of grades){if(!lock&&!trades(row[14]||0,row[15],g))continue;const c=candidate(row,pos,g,opts,keys);if(c&&(lock||c.active)&&(!ban||c.pid!==ban.id%1000000))all.push(c)}
  }
  if(lock)return all;
- const keepers=shortKeepers(all,pos,opts);if(keepers!==all){all.length=0;for(const c of keepers)all.push(c)}
+ const fit=slotRules(all,pos,opts);if(fit!==all){all.length=0;for(const c of fit)all.push(c)}
  // Retain strong cards as well as cheap/low-pay and different price bands.
  // Do not fill a squad with a severely underpowered bargain just to meet wage limits.
  // Benchmark only candidates affordable within a generous position allocation.
@@ -340,7 +355,7 @@ function fill(catalog,keys,opts,mode,result,locks,bans,share,penalty,memo){
      if(!withinShare(c,share,mode,opts,result.targets[pos])||pos!=="GK"&&c.ovr<floor||ban&&c.pid===ban.id%1000000)continue;
      const list=best.get(c.pay)||[];list.push(c);best.set(c.pay,list);
    }
-   if(pos==="GK"&&isManager(opts)){const ok=new Set(shortKeepers([...best.values()].flat(),pos,opts));for(const [k,l] of best)best.set(k,l.filter(c=>ok.has(c)))}
+   {const ok=new Set(slotRules([...best.values()].flat(),pos,opts));for(const [k,l] of best)best.set(k,l.filter(c=>ok.has(c)))}
    // 급여별로, 더 비싸면서 점수가 낮은 카드는 버려요.
    const out=[];
    for(const list of best.values()){list.sort((a,b)=>a.price-b.price||b.quality-a.quality);let top=-Infinity;const keep=[];for(const c of list)if(c.quality>top+.05){top=c.quality;keep.push(c)}out.push(...keep.slice(-14))}
@@ -386,7 +401,7 @@ function alternatives(rows,manifest,opts,mode,players,slot,query="",excludeCurre
      out.push({...c,slot,weakAlternative:median!=null&&c.ovr<median-18});
    }
  }
- const listed=manual?out:shortKeepers(out,pos,opts);
+ const listed=manual?out:slotRules(out,pos,opts);
  const sorted=listed.sort((a,b)=>score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id);
  if(!excludeCurrent)return sorted.slice(0,80);
  // Offer different real players first, prioritizing quality and wage utilization.

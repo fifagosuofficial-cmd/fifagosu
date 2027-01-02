@@ -84,9 +84,11 @@ async function summary(url, env, waitUntil) {
   const { ouid } = await idRes.json().catch(() => ({}));
   if (!ouid) return json(404, { code: 'no_user', message: '해당 닉네임의 구단주를 찾지 못했어요.' });
 
+  // lite=1: 경기 목록만 필요한 곳(랭커 스쿼드)은 프로필·최고 등급을 부르지 않아 넥슨 호출을 2번 줄여요.
+  const lite = url.searchParams.get('lite') === '1';
   const [b, m, l] = await Promise.all([
-    cachedFetch(env, waitUntil, '/fconline/v1/user/basic?ouid=' + ouid),
-    cachedFetch(env, waitUntil, '/fconline/v1/user/maxdivision?ouid=' + ouid),
+    lite ? new Response('null') : cachedFetch(env, waitUntil, '/fconline/v1/user/basic?ouid=' + ouid),
+    lite ? new Response('null') : cachedFetch(env, waitUntil, '/fconline/v1/user/maxdivision?ouid=' + ouid),
     cachedFetch(env, waitUntil, `/fconline/v1/user/match?ouid=${ouid}&matchtype=${mt}&offset=0&limit=${limit}`),
   ]);
   if ([b, m, l].some((r) => r.status === 429)) return json(429, { code: 'rate', message: '요청이 많아 잠시 막혔어요.' });

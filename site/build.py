@@ -722,6 +722,10 @@ def squad_catalog(data_dir, out):
         return re.sub(r"[^0-9a-z가-힣]", "", str(x or "").casefold())
     special = {flat(t.get("name")): t for t in teams if t.get("type") == "special" and t.get("id")
                and min(t.get("requiredCounts") or [0]) >= 8}
+    # 'Warriors of Glory'처럼 시즌 이름 그대로 이미 있는 팀컬러는 하나로 합쳐서 두 번 나오지 않게 해요.
+    for t in eligible.values():
+        if t["kind"] == "club" and len(flat(t["name"])) > 3:
+            special.setdefault(flat(t["name"]), t)
     season_team = {}
     for s in _load(data_dir / "meta/seasonid.json") or []:
         sid, label = str(s.get("seasonId")), str(s.get("className") or "").strip()
@@ -739,7 +743,7 @@ def squad_catalog(data_dir, out):
     # 13비트: 가격이 실제로 자주 움직이는 강화. AI 스쿼드는 이 강화만 추천해요. 파일이 없으면 None(거래 드묾만 거름).
     moving = (_load(data_dir / "market/active.json") or {}).get("items")
     by_pos = {p: [] for p in positions}
-    cards, counts = {}, {}
+    cards, counts, spots = {}, {}, {}  # spots: 카드에 적힌 포지션 전부. 교체 창에서 보여 줘요.
     dates = set()
     for shard in range(200):
         listed = _load(data_dir / "list" / f"{shard}.json") or {}
@@ -778,6 +782,7 @@ def squad_catalog(data_dir, out):
             at = str(l.get("at") or "")
             if at:
                 dates.add(at[:10])
+            spots[spid] = " · ".join(dict.fromkeys(p[0] for p in (l.get("pos") or d.get("pos") or []) if isinstance(p, list) and p and p[0] in by_pos))
             cards[spid] = {"name": name, "season": l.get("season") or str(spid // 1000000), "pay": pay, "prices": prices, "teams": ids,
                            "traits": [str(t[0] if isinstance(t, list) and t else t) for t in (d.get("traits") or []) if t]}
             seen = set()
@@ -794,6 +799,7 @@ def squad_catalog(data_dir, out):
         (target / name).write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     for pos, rows in by_pos.items():
         write(pos + ".json", rows)
+    write("positions.json", spots)
     write("bonuses.json", {"teams": teams, "adaptation": _load(data_dir / "rules/adaptation_bonus.json") or {},
                            "wave": _load(data_dir / "rules/grade_teamcolor.json") or {}})
     # 카드마다 시즌 이미지를 보여 주려고, 목록에 있는 시즌만 골라 주소를 담아요.

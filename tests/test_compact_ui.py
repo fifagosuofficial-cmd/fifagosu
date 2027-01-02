@@ -16,7 +16,7 @@ def test_mobile_navigation_is_balanced_and_trade_is_promoted():
     assert ".nav-sim-label::after" in css
 
 
-def test_ai_squad_keeps_help_accessible_and_caps_result_width():
+def test_ai_squad_is_one_page_with_pitch_left_and_details_right():
     html = (ROOT / "site/templates/squad.html").read_text("utf-8")
     css = (ROOT / "site/assets/css/squad.css").read_text("utf-8")
     js = (ROOT / "site/assets/js/squad.js").read_text("utf-8")
@@ -24,14 +24,15 @@ def test_ai_squad_keeps_help_accessible_and_caps_result_width():
     assert 'sq-role-settings' in html and 'id="sqRoleCM"' in html
     assert 'id="sqStyleHelp"' not in html and 'id="sqBudgetText"' in html
     assert 'id="sqLoading"' in html and 'id="sqLoadingProgress"' in html
-    assert "#sqOutput{max-width:760px" in css
-    assert "@media(max-width:600px)" in css
-    assert ".sq-fields{grid-template-columns:minmax(0,1fr)" in css
-    assert "width:clamp(54px,15vw,68px)" in css
-    assert html.count("sq-mobile-details") >= 2
+    assert ".sq-board{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)" in css and "@media(max-width:600px)" in css
+    assert html.index('class="sq-stage"') < html.index('id="sqPitch"') < html.index('class="sq-side') < html.index('data-ad-slot="squad-1"')
+    for panel in ("List", "Use", "Rankers", "Bonus", "Build", "Stats"):
+        assert f'id="sqPanel{panel}"' in html
+    for wage in ("sqPayGK", "sqPayFB"):
+        assert f'id="{wage}"' in js or f'"{wage}"' in js
     # 경기장은 한 화면에 들어오는 작은 선수 표시만, 조작은 선수를 눌러 여는 창에서
     assert 'class="sq-field"' in html and '<dialog id="sqSheet"' in html
-    assert ".sq-field{max-width:680px" in css and 'class="sq-token" data-open=' in js
+    assert ".sq-field{display:flex" in css and 'class="sq-token" data-open=' in js
     for tool in ("data-swap", "data-lock", "data-remove", "data-grade-slot"):
         assert js.index("function fillSheet") < js.index(tool + '="') < js.index("function openSheet")
 
@@ -142,7 +143,7 @@ def test_mobile_nav_keeps_primary_links_without_extra_callout_row():
     for name in ("base.html", "index.html"):
         html = (ROOT / "site/templates" / name).read_text("utf-8")
         menu = re.search(r'<nav class="menu"[^>]*>(.*?)</nav>', html, re.S).group(1)
-        assert len(re.findall(r'<a\s', menu)) == 17  # 5 top-level links + 12 inside (press is behind SHOW_PRESS) the 소식/시세/강화·팩 dropdowns
+        assert len(re.findall(r'<a\s', menu)) == 18  # 4 top-level links + 14 inside (press is behind SHOW_PRESS) the 소식/시세/강화·팩/AI 스쿼드 dropdowns
         assert "내 약점 찾기!" in menu and 'class="nav-fun"' in menu
     assert "gap:2px;margin-top:2px;padding:0 0 4px!important" in css
     assert "min-height:30px;height:30px;box-sizing:border-box" in css

@@ -3,52 +3,57 @@
 {% block content %}
 <main class="sq fg-feature-page" id="squad">
 <header class="sq-title sq-masthead fg-feature-banner">
-  <div><span class="sq-tag">AI 스쿼드</span><h1>예산은 당신이, <em>스쿼드는 AI가.</em></h1></div>
-  <a href="{{ root }}diag">전적 진단 <span aria-hidden="true">→</span></a>
+  <div><h1>예산은 당신이, <em>스쿼드는 AI가.</em></h1></div>
+  <a href="{{ root }}managers/">구단주 랭킹 <span aria-hidden="true">→</span></a>
 </header>
-<section class="sq-card">
-<h2>스쿼드 조건</h2>
-<form id="sqForm">
-<div class="sq-game" id="sqGame" role="radiogroup" aria-label="경기 종류"><label><input type="radio" name="sqGame" value="official" checked><span>공식경기</span></label><label><input type="radio" name="sqGame" value="manager"><span>감독모드</span></label></div>
+<form id="sqForm" class="sq-card sq-conditions">
+<div class="sq-topline"><div class="sq-game" id="sqGame" role="radiogroup" aria-label="경기 종류"><label><input type="radio" name="sqGame" value="official" checked><span>공식경기</span></label><label><input type="radio" name="sqGame" value="manager"><span>감독모드</span></label></div>
+<div class="sq-actions"><button type="button" id="sqImport">최근 진단 선수 가져오기</button><button type="button" id="sqLoad">저장한 스쿼드 불러오기</button></div></div>
 <div class="sq-fields">
-<label>구단 예산 (BP)<input id="sqBudget" type="text" inputmode="numeric" pattern="[0-9,]+" value="1,000,000,000" required><output id="sqBudgetText" aria-live="polite"></output></label>
-<label>급여 상한<input id="sqSalary" type="number" min="11" max="315" step="1" value="315" required><small>전력 저하를 방지하면서 315에 가깝게 사용</small></label>
-<div class="sq-team-field"><label for="sqTeam">팀컬러 선택</label><div class="sq-team-wrap"><input id="sqTeam" type="text" placeholder="소속 제한 없음" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sqTeamList"><button type="button" id="sqTeamToggle" aria-label="팀컬러 목록 열기">⌄</button><div id="sqTeamList" class="sq-team-list" role="listbox" hidden></div></div><small>이름을 입력한 뒤 목록에서 선택</small></div>
-<label>포메이션<select id="sqFormation"><option value="4231">4-2-3-1</option></select><small id="sqFormationCount"></small></label>
-<label id="sqStyleField">플레이 스타일<select id="sqStyle"><option value="balanced">밸런스</option><option value="speed">속력 · 치달 / 침투</option><option value="pass">티키타카 · 패스 연계</option><option value="longshot">중거리 슛 · 감아차기</option><option value="cross">크로스 · 헤더</option><option value="press">전방 압박</option><option value="counter">빠른 역습</option><option value="defense">수비 안정</option></select></label>
-<div class="sq-grade-field"><label>강화 단계<select id="sqGrades"><option value="silver">은빛 · 5~13강</option><option value="gold" selected>금빛 · 8~13강</option><option value="platinum">백금빛 · 11~13강</option><option value="custom">직접 범위 선택</option></select><small>AI 추천 강화 범위 · 추천 후 개별 변경 가능</small></label>
+<div class="sq-team-field"><label for="sqTeam">팀컬러</label><div class="sq-team-wrap"><input id="sqTeam" type="text" placeholder="예: 첼시, 26UP" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="sqTeamList"><button type="button" id="sqTeamToggle" aria-label="팀컬러 목록 열기">⌄</button><div id="sqTeamList" class="sq-team-list" role="listbox" hidden></div></div></div>
+<label>포메이션<select id="sqFormation"><option value="4231">4-2-3-1</option></select></label>
+<label class="sq-budget-field"><span>구단 예산 <output id="sqBudgetText" aria-live="polite"></output></span><input id="sqBudget" type="text" inputmode="numeric" pattern="[0-9,]+" value="1,000,000,000" required></label>
+<div class="sq-grade-field"><label>강화 단계<select id="sqGrades"><option value="silver">은빛 · 5~13강</option><option value="gold" selected>금빛 · 8~13강</option><option value="platinum">백금빛 · 11~13강</option><option value="custom">직접 범위 선택</option></select></label>
 <div id="sqGradeRange" class="sq-grade-range" hidden><label>최소 강화<select id="sqGradeMin">{% for g in range(1,14) %}<option value="{{ g }}"{% if g==8 %} selected{% endif %}>{{ g }}강</option>{% endfor %}</select></label><label>최대 강화<select id="sqGradeMax">{% for g in range(1,14) %}<option value="{{ g }}"{% if g==13 %} selected{% endif %}>{{ g }}강</option>{% endfor %}</select></label></div></div>
+<label>급여 상한<input id="sqSalary" type="number" min="11" max="315" step="1" value="315" required></label>
+<div class="sq-wage-field"><label>키퍼 급여<select id="sqPayGK"><option value="any">상관없음</option><option value="low">저급여 · 20 이하</option><option value="high">고급여 · 25 이상</option><option value="custom">직접 입력</option></select></label><div id="sqPayGKRange" class="sq-wage-range" hidden><input id="sqPayGKMin" type="number" min="1" max="99" value="1" aria-label="키퍼 급여 최소"><span>~</span><input id="sqPayGKMax" type="number" min="1" max="99" value="20" aria-label="키퍼 급여 최대"></div></div>
+<div class="sq-wage-field"><label>풀백 급여<select id="sqPayFB"><option value="any">상관없음</option><option value="low">저급여 · 24 이하</option><option value="high">고급여 · 28 이상</option><option value="custom">직접 입력</option></select></label><div id="sqPayFBRange" class="sq-wage-range" hidden><input id="sqPayFBMin" type="number" min="1" max="99" value="1" aria-label="풀백 급여 최소"><span>~</span><input id="sqPayFBMax" type="number" min="1" max="99" value="24" aria-label="풀백 급여 최대"></div></div>
+<label id="sqStyleField">플레이 스타일<select id="sqStyle"><option value="balanced">밸런스</option><option value="speed">속력 · 치달 / 침투</option><option value="pass">티키타카 · 패스 연계</option><option value="longshot">중거리 슛 · 감아차기</option><option value="cross">크로스 · 헤더</option><option value="press">전방 압박</option><option value="counter">빠른 역습</option><option value="defense">수비 안정</option></select></label>
+<button type="submit" id="sqRun">추천받기</button>
 </div>
 <details class="sq-help sq-role-settings" id="sqRoleSettings"><summary><span aria-hidden="true">⚙</span><span><b>포지션별 맞춤 신특 설정</b><small>내 전술에 맞는 선수 유형 선택</small></span></summary><div class="sq-fields"><label>스트라이커<select id="sqRoleST"><option value="balanced">만능형</option><option value="cross">타깃터형</option><option value="speed">침투형</option><option value="finish">골 결정력형</option><option value="link">연계형</option></select></label><label>윙어<select id="sqRoleW"><option value="balanced">스피드 돌파형</option><option value="dribble">드리블형</option><option value="cross">크로스형</option><option value="inside">안쪽 침투형</option></select></label><label>공미<select id="sqRoleCAM"><option value="balanced">플레이메이커형</option><option value="dribble">드리블형</option><option value="shot">중거리 슈팅형</option><option value="inside">침투형</option></select></label><label>중앙 미드필더<select id="sqRoleCM"><option value="balanced">박스투박스형</option><option value="pass">패스형</option><option value="attack">공격형</option><option value="defense">수비형</option></select></label><label>수미<select id="sqRoleCDM"><option value="balanced">수비 특화형</option><option value="physical">피지컬형</option><option value="pass">빌드업형</option><option value="attack">공격·밸런스형</option></select></label><label>센터백<select id="sqRoleCB"><option value="balanced">스피드형</option><option value="physical">피지컬형</option><option value="defense">수비 특화형</option><option value="pass">빌드업형</option></select></label><label>풀백<select id="sqRoleFB"><option value="balanced">수비형</option><option value="attack">오버래핑형</option><option value="speed">스피드형</option><option value="cross">크로스형</option></select></label><label>신특 반영<select id="sqTraitMode"><option value="prefer">신특 우선</option><option value="required">유효 신특 필수</option><option value="stats">스탯 우선</option></select></label></div></details>
-<div class="sq-actions"><button type="submit" id="sqRun">스쿼드 3종 추천</button><button type="button" id="sqImport">최근 진단 선수 가져오기</button><button type="button" id="sqLoad">저장한 스쿼드 불러오기</button></div>
 <div id="sqLocks" class="sq-locks"></div><p id="sqStatus" role="status" aria-live="polite">선수 데이터 불러오는 중…</p>
 </form>
-</section>
-  <aside class="slot" data-ad-slot="squad-1" aria-label="광고"></aside>
-<section id="sqOutput" hidden>
+<section id="sqOutput" class="sq-board">
+<div class="sq-stage">
 <div class="sq-modes" id="sqModes" role="group" aria-label="추천 유형"></div>
-<details class="sq-card sq-bonus-panel sq-mobile-details" open>
-<summary>능력치 보너스</summary>
-<div class="sq-mobile-details-body"><div class="sq-section-head"><div></div><div class="sq-bonus-options"><label><input type="checkbox" id="sqAdapt" checked>적응도 최대 (5단계)</label><label><input type="checkbox" id="sqTC" checked>팀컬러 포함</label></div></div>
-<div id="sqColorList" class="sq-color-list" aria-live="polite"></div>
-<p id="sqBonusNote" class="sq-note"></p><button type="button" id="sqBonusRetry" hidden>관계·특성 팀컬러 다시 조회</button>
-</div></details>
+<div class="sq-field-wrap">
 <div id="sqSummary" class="sq-summary"></div>
 <div id="sqPitch" class="sq-field" aria-label="선발 11명 배치"></div>
+<div id="sqLoading" class="sq-loading" role="status" aria-live="polite" aria-atomic="true" hidden><span class="sq-loading-spinner" aria-hidden="true"></span><strong id="sqLoadingTitle">스쿼드를 추천하고 있습니다</strong><p id="sqLoadingText">선수 데이터를 불러오는 중…</p><progress id="sqLoadingProgress" max="3" value="0" aria-label="추천 진행 상황"></progress><small>예산 · 급여 · 강화 조건을 검증하고 있습니다.</small></div>
+</div>
+<div class="sq-actions sq-roster-actions"><button type="button" id="sqImage">이미지 저장</button><button type="button" id="sqSave">저장</button><button type="button" id="sqShare">공유 링크 복사</button>{% if show_board %}<button type="button" id="sqBoardShare">게시판에 공유</button>{% endif %}<button type="button" id="sqCloudSave">내 스쿼드에 저장</button></div>
+</div>
+<div class="sq-side sq-card">
+<div class="sq-tabs" id="sqTabs" role="tablist" aria-label="스쿼드 정보">{% for k,t in (("List","선수 명단"),("Use","기용 순위"),("Rankers","랭커 스쿼드"),("Bonus","팀컬러 효과"),("Build","추천 세팅"),("Stats","능력치")) %}<button type="button" role="tab" id="sqTab{{ k }}" data-panel="{{ k }}" aria-controls="sqPanel{{ k }}" aria-selected="{{ 'true' if k=='List' else 'false' }}"{% if k in ("Use","Rankers","Build") %} hidden{% endif %}>{{ t }}</button>{% endfor %}</div>
+<div class="sq-panels">
+<div class="sq-panel" id="sqPanelList" role="tabpanel" aria-labelledby="sqTabList"><div id="sqRoster" class="sq-roster"></div></div>
+<div class="sq-panel" id="sqPanelUse" role="tabpanel" aria-labelledby="sqTabUse" hidden><div class="sq-use-filter"><label>스쿼드 가격<select id="sqUseTier"><option value="all">전체</option><option value="0">50억 미만</option><option value="1">50억~100억</option><option value="2">100억~300억</option><option value="3">300억~1,000억</option><option value="4">1,000억 이상</option></select></label><div class="sq-chips" id="sqUseRole" role="group" aria-label="포지션"></div></div><div id="sqUse"></div></div>
+<div class="sq-panel" id="sqPanelRankers" role="tabpanel" aria-labelledby="sqTabRankers" hidden><div id="sqRankers"></div></div>
+<div class="sq-panel" id="sqPanelBonus" role="tabpanel" aria-labelledby="sqTabBonus" hidden><div class="sq-bonus-options"><label><input type="checkbox" id="sqAdapt" checked>적응도 최대 (5단계)</label><label><input type="checkbox" id="sqTC" checked>팀컬러 포함</label></div><div id="sqColorList" class="sq-color-list" aria-live="polite"></div><p id="sqBonusNote" class="sq-note"></p><button type="button" id="sqBonusRetry" hidden>관계·특성 팀컬러 다시 조회</button></div>
+<div class="sq-panel" id="sqPanelBuild" role="tabpanel" aria-labelledby="sqTabBuild" hidden><dl id="sqTactics" class="sq-tactics"></dl><ul id="sqBuildRows" class="sq-build-rows"></ul><p class="sq-note">상위 120명의 감독모드 스쿼드 105개에서 가장 많이 쓴 값이에요. 선수가 이미 가진 특성은 빼고 골랐어요. 서포터는 기록으로 확인되지 않지만, 커뮤니티 공략에서는 '격양(MF)'을 많이 권해요.</p></div>
+<div class="sq-panel" id="sqPanelStats" role="tabpanel" aria-labelledby="sqTabStats" hidden><div class="tablewrap"><table class="sq-table sq-stat-matrix" id="sqStatMatrix"></table></div></div>
+</div></div>
+</section>
+<aside class="slot" data-ad-slot="squad-1" aria-label="광고"></aside>
+<details class="sq-help sq-info"><summary aria-label="OVR 및 시세 안내">?</summary><p class="sq-note">OVR은 강화·적응도·팀컬러 반영 표시값입니다. 실제 게임 OVR 및 시세와 차이가 있을 수 있습니다.</p><p class="sq-note">포메이션·팀컬러·강화 범위에 맞는 카드 중에서, 총 예산과 급여 상한을 지키는 11명을 찾습니다. 포지션별 핵심 능력치와 전술 유형별 가중치, 선택한 신특을 반영합니다. 성능형은 선수 성능을, 가성비형은 포지션 목표 예산 대비 비용을 더 크게 반영합니다.</p><p class="sq-note">한 달 동안 가격이 거의 움직이지 않은 거래 드묾 카드는 추천하지 않습니다. 직접 검색해서 넣을 수는 있습니다.</p><p class="sq-note">감독모드는 2026년 12월 30일~2027년 1월 2일 상위 120명의 경기 2,380판에서 구단주 본인이 쓴 카드를 기준으로 고릅니다. 그 자리에 세웠을 때의 OVR에 키, 몸싸움, 헤더, 중거리 슛, 공미 약발(4 이상), 원래 가진 특성, 랭커 사용 수를 더해 점수를 냅니다. 공격수를 공미에 세우면 OVR이 카드에 적힌 값보다 낮게 표시되며, 게임과 1 정도 다를 수 있습니다.</p><p class="sq-note">성능 최우선과 밸런스형은 예산을 최대한 쓰고, 가성비형은 비용 대비 효율을 먼저 보고 고릅니다. 경기장의 연두색은 카드가 원래 가진 신규 특성, 추천은 8강에서 새로 달기를 권하는 특성입니다.</p></details>
 <dialog id="sqSheet" class="sq-sheet" aria-labelledby="sqSheetName"><div id="sqSheetBody"></div></dialog>
-<details class="sq-card sq-mobile-details sq-build" id="sqBuild" open hidden><summary>감독모드 추천 세팅</summary><div class="sq-mobile-details-body"><p class="sq-note">상위 120명의 감독모드 스쿼드 105개에서 가장 많이 쓴 값이에요. 선수가 이미 가진 특성은 빼고 골랐어요.</p><dl id="sqTactics" class="sq-tactics"></dl><p class="sq-build-head"><b>자리</b><span>추천 특성 (5강 · 8강 · 11강)</span><span>추천 훈련코치</span></p><ul id="sqBuildRows" class="sq-build-rows"></ul><p class="sq-note">서포터는 기록으로 확인되지 않아요. 커뮤니티 공략에서는 미드필더 컨디션과 중거리 슛을 올리는 '격양(MF)'을 많이 권해요.</p></div></details>
-<div class="sq-roster-actions"><div class="sq-actions"><button type="button" id="sqImage">이미지 저장</button><button type="button" id="sqSave">저장</button><button type="button" id="sqShare">공유 링크 복사</button>{% if show_board %}<button type="button" id="sqBoardShare">게시판에 공유</button>{% endif %}<button type="button" id="sqCloudSave">내 스쿼드에 저장</button></div></div>
 <dialog id="sqPicker" class="sq-picker-modal" aria-labelledby="sqPickerTitle">
 <div class="sq-picker-head"><div><small>FIFAGOSU · AI SQUAD</small><h2 id="sqPickerTitle">선수 교체</h2><p id="sqPickerBudget" class="sq-note"></p></div><button type="button" id="sqPickerClose" aria-label="선수 교체 창 닫기">닫기 ×</button></div>
 <div class="sq-picker-body">
 <section class="sq-picker-reco"><h3>AI 추천 선수</h3><p id="sqRecoNote" role="status" class="sq-note"></p><div class="tablewrap"><table class="sq-table sq-search-table"><thead><tr><th>선수 / 시즌</th><th>강화</th><th>OVR</th><th>급여</th><th>시세</th><th>선택</th></tr></thead><tbody id="sqRecoResults"></tbody></table></div></section>
 <section class="sq-picker-search"><h3><label for="sqPlayerQuery">선수 직접 검색</label></h3><input id="sqPlayerQuery" type="search" placeholder="선수명 또는 시즌 입력 (예: 손흥민)" autocomplete="off"><p class="sq-note" id="sqPickerNote" role="status"></p><div id="sqPlayerResults" class="sq-manual-list"></div></section>
 </div></dialog>
-<details class="sq-help sq-info"><summary aria-label="OVR 및 시세 안내">?</summary><p class="sq-note">OVR은 강화·적응도·팀컬러 반영 표시값입니다. 실제 게임 OVR 및 시세와 차이가 있을 수 있습니다.</p><p class="sq-note">포메이션·팀컬러·강화 범위에 맞는 카드 중에서, 총 예산과 급여 상한을 지키는 11명을 찾습니다. 포지션별 핵심 능력치와 전술 유형별 가중치, 선택한 신특을 반영합니다. 성능형은 선수 성능을, 가성비형은 포지션 목표 예산 대비 비용을 더 크게 반영합니다.</p><p class="sq-note">한 달 동안 가격이 거의 움직이지 않은 거래 드묾 카드는 추천하지 않습니다. 직접 검색해서 넣을 수는 있습니다.</p><p class="sq-note">감독모드는 2026년 12월 30일~2027년 1월 2일 상위 120명의 경기 2,380판에서 구단주 본인이 쓴 카드를 기준으로 고릅니다. 그 자리에 세웠을 때의 OVR에 키, 몸싸움, 헤더, 중거리 슛, 공미 약발(4 이상), 원래 가진 특성, 랭커 사용 수를 더해 점수를 냅니다. 공격수를 공미에 세우면 OVR이 카드에 적힌 값보다 낮게 표시되며, 게임과 1 정도 다를 수 있습니다.</p><p class="sq-note">성능 최우선과 밸런스형은 예산을 최대한 쓰고, 가성비형은 비용 대비 효율을 먼저 보고 고릅니다. 경기장의 연두색은 카드가 원래 가진 신규 특성, 추천은 8강에서 새로 달기를 권하는 특성입니다.</p></details>
-<details class="sq-card sq-mobile-details sq-stat-details" open><summary>선수별 전체 능력치 비교</summary><div class="sq-mobile-details-body"><div class="tablewrap"><table class="sq-table sq-stat-matrix" id="sqStatMatrix"></table></div></div></details>
-</section>
-
-<section id="sqLoading" class="sq-loading" role="status" aria-live="polite" aria-atomic="true" hidden><span class="sq-loading-spinner" aria-hidden="true"></span><strong id="sqLoadingTitle">스쿼드를 추천하고 있습니다</strong><p id="sqLoadingText">선수 데이터를 불러오는 중…</p><progress id="sqLoadingProgress" max="3" value="0" aria-label="추천 진행 상황"></progress><small>예산 · 급여 · 강화 조건을 검증하고 있습니다.</small></section>
 </main>
 {% endblock %}
-{% block scripts %}<script defer src="{{ root }}assets/js/quiet-tip.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad-engine.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad-bonus.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad.js?v={{ ver }}"></script>{% endblock %}
+{% block scripts %}<script defer src="{{ root }}assets/js/quiet-tip.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad-engine.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad-bonus.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/lineup.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/squad.js?v={{ ver }}"></script>{% endblock %}

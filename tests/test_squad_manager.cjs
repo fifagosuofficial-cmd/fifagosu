@@ -92,3 +92,13 @@ test("salary range for the goalkeeper and full-backs is respected",()=>{
  assert.deepEqual(pays("GK",{payGK:[1,20]}),[18]);assert.deepEqual(pays("GK",{payGK:[24,99]}),[25]);
  assert.equal(E.solve(catalog(files),manifest,{...opts,payFB:[98,99]}).ok,false);
 });
+
+test("a ranker lineup maps to our two manager formations, others stay view-only",()=>{
+ const L=require("../site/assets/js/lineup.js"),line=ids=>ids.map(n=>[n,n+1,8]);
+ const a=L.formation(line([0,3,4,6,7,10,13,15,17,18,19]),E);assert.equal(a.id,"41230");
+ assert.deepEqual(a.slots.map(x=>L.NAMES[x[0]]),["GK","LB","LCB","RCB","RB","CDM","LCM","RCM","LAM","CAM","RAM"]);
+ const b=L.formation(line([0,2,4,6,8,10,12,13,15,16,18]),E);assert.equal(b.id,"41410");
+ assert.deepEqual(b.slots.map(x=>L.NAMES[x[0]]),["GK","LWB","LCB","RCB","RWB","CDM","LM","LCM","RCM","RM","CAM"]);
+ assert.equal(L.formation(line([0,3,4,6,7,9,11,17,18,19,25]),E),null);
+ assert.deepEqual(L.rows(line([0,3,7,25,18])).map(r=>r.map(x=>L.NAMES[x[0]]).join(" ")),["ST","CAM","LB RB","GK"]);
+});

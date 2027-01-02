@@ -1,0 +1,24 @@
+/* 구단주 랭킹: 왼쪽 목록, 오른쪽 선발 11명 */
+.mg-filter{display:grid;grid-template-columns:1.2fr 1.2fr 1fr 110px;gap:10px;align-items:end;margin-top:10px;padding:12px 14px}
+.mg-filter label{display:flex;flex-direction:column;gap:4px;min-width:0;color:var(--fg-text-subtle);font-size:13px;font-weight:600}
+.sq .mg-filter button{height:38px;border-color:#14634e;background:#14634e;color:#fff;font-size:15px}
+.mg-board{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start;margin-top:12px}
+.mg-list{padding:6px 14px 14px}
+.mg-head,.sq .mg-row{display:grid;grid-template-columns:48px minmax(0,1.3fr) minmax(0,1.2fr) 74px 46px;gap:10px;align-items:center}
+.mg-head{padding:6px 6px;border-bottom:1px solid var(--fg-border);color:var(--fg-text-subtle);font-size:12px}.mg-head span:nth-child(n+4){text-align:right}
+.mg-rows{margin:0;padding:0;list-style:none}
+.sq .mg-row{width:100%;padding:10px 6px;border:0;border-bottom:1px solid var(--fg-border);border-radius:0;background:none;text-align:left;font-weight:500}
+.sq .mg-row:hover{background:var(--accent-soft)}.sq .mg-row[aria-pressed=true]{background:var(--accent-soft);box-shadow:inset 3px 0 0 #14866a}
+.mg-row em{color:var(--fg-primary);font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}
+.mg-row b,.mg-team{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mg-row b{font-size:14px}.mg-team small{color:var(--fg-text-subtle);font-size:12px}
+.mg-row strong,.mg-rate{text-align:right;font-variant-numeric:tabular-nums}.mg-rate{color:var(--fg-text-subtle)}
+#mgMore{width:100%;margin-top:10px;padding:11px}
+.mg-detail{position:sticky;top:90px;padding:14px;scroll-margin-top:80px}
+.mg-detail-head{display:flex;align-items:center;gap:12px}.mg-detail-head img{width:44px;height:44px;object-fit:contain}.mg-detail-head h2{margin:0;font-size:20px;line-height:1.3;overflow-wrap:anywhere}.mg-detail-head p{margin:2px 0 0;color:var(--fg-text-subtle);font-size:13px}
+.mg-facts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.mg-facts dt{color:var(--fg-text-subtle);font-size:12px}.mg-facts dd{margin:2px 0 0;font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.mg-field{border-radius:14px;background-color:#10382d}.mg-field .sq-token{cursor:default}
+.mg-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.mg-actions :is(button,a){flex:1;min-width:130px;padding:11px;border:1px solid var(--fg-border-strong);border-radius:9px;background:var(--fg-surface);color:var(--fg-text);font-size:14px;font-weight:700;text-align:center;text-decoration:none}.sq .mg-actions [data-load]{border-color:#14634e;background:#14634e;color:#fff}
+.mg-about{margin:26px 2px 0}.mg-about h2{margin:0 0 6px;font-size:17px}.mg-about p{margin:0 0 8px;color:var(--fg-text-subtle);font-size:14px;line-height:1.7}
+
+@media(max-width:900px){.mg-board{grid-template-columns:minmax(0,1fr)}.mg-detail{position:static;order:-1}.mg-detail:has(>.sq-empty-note:only-child){display:none}}
+@media(max-width:600px){.mg-filter{grid-template-columns:1fr 1fr;padding:10px}.sq .mg-filter button{height:42px}.mg-list{padding:4px 8px 10px}.mg-head{display:none}.sq .mg-row{grid-template-columns:40px minmax(0,1fr) auto;gap:2px 8px}.mg-row b{grid-column:2}.mg-row strong{grid-column:3;grid-row:1}.mg-row em{grid-row:1/3}.mg-team{grid-column:2;grid-row:2;color:var(--fg-text-subtle);font-size:13px}.mg-rate{grid-column:3;grid-row:2;font-size:13px}.mg-detail{padding:12px 10px}}

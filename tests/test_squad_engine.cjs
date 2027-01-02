@@ -156,9 +156,11 @@ test('manual search uses one row per season card at grade one regardless of AI g
  const old=r.players[0],o={...opts,grades:[5,8,11],budget:5000,salary:200};
  const x=row(7000101,50,9,120),y=row(8000101,70,9,121),wrong=row(7000102,50,9,120,[9]);
  const rec=E.manualSearch([x,x,y,wrong],manifest,o,'balanced',r.players,0,'P');
- assert.equal(rec.length,2);
  assert.ok(rec.every(p=>p.grade===1&&p.price===p.prices[0]));
- assert.deepEqual(new Set(rec.map(p=>p.id)),new Set([x[0],y[0]]));
+ // 직접 찾을 때는 팀컬러가 달라도 나오되 맨 뒤로 가요.
+ assert.equal(rec.length,3);assert.deepEqual(new Set(rec.slice(0,2).map(p=>p.id)),new Set([x[0],y[0]]));assert.equal(rec[2].id,wrong[0]);
+ // 예산과 급여를 넘는 카드도 찾을 수 있어요.
+ const poor=E.manualSearch([x,y],manifest,{...o,budget:1,salary:11},'balanced',r.players,0,'P');assert.equal(poor.length,2);
 });
 test('changing grade updates exact price and stats while preserving card, salary and position',()=>{
  const r=E.solve(fixture(),manifest,opts);assert.ok(r.ok);
@@ -183,4 +185,11 @@ test('expanded search and seed refinement preserve exact budget, wage, team and 
  const cat=fixture(),r=E.solve(cat,manifest,opts,'balanced',{}, {},true);assert.ok(r.ok);assert.ok(E.validate(r,opts));
  const refined=E.refineSeed(cat,manifest,opts,'value',r);assert.ok(refined?.ok);assert.ok(E.validate(refined,opts));
  assert.equal(E.solve(cat,manifest,{...opts,budget:1},'value',{}, {},true).ok,false);
+});
+
+test('moving a player uses the OVR of the new slot and ignores budget, salary and team',()=>{
+ const keys=['finishing','shotpower','positioning','heading'],r=row(7100001,50,9,120,[9]);r[7]=keys.map(()=>100);
+ const only=E.mergeRows([[r],[]],['GK','CB'])[0],same=E.place(only,'GK',1,{...opts,budget:1,salary:11,team:3},keys);
+ assert.ok(same&&same.price>1&&same.ovr===only[4]+E.BONUS[1]);
+ const moved=E.place(only,'ST',1,opts,keys);assert.equal(moved,null); // 능력치를 모르면 짐작하지 않아요
 });

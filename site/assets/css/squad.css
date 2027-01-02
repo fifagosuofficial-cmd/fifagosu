@@ -33,7 +33,7 @@ main.sq .sq-masthead>a:is(:hover,:focus-visible){background:#a9eed3;color:#112e2
 .sq-grade-field,.sq-wage-field{min-width:0}
 .sq-grade-range{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px}.sq .sq-grade-range select{padding-inline:4px}
 .sq-wage-range{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4px;margin-top:5px}
-.sq-budget-field output{color:var(--fg-primary);font-weight:700}
+.sq-budget-field>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sq-budget-field output{display:inline;color:var(--fg-primary);font-weight:700}
 main.sq .sq-info{border:0;background:none!important}
 .sq-chips{display:flex;flex-wrap:wrap;gap:5px}
 .sq .sq-chips button{padding:5px 11px;border-radius:15px;font-weight:600}

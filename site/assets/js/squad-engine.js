@@ -77,7 +77,11 @@ const SLOT_OVR={
  CDM:{shortpassing:.121,vision:.046,longpassing:.108,ballcontrol:.099,reactions:.071,marking:.091,standingtackle:.126,interceptions:.142,strength:.036,stamina:.058,aggression:.049,slidingtackle:.049},
  CM:{finishing:.022,longshots:.043,positioning:.064,shortpassing:.152,vision:.132,longpassing:.136,dribbling:.071,ballcontrol:.131,reactions:.084,standingtackle:.051,interceptions:.052,stamina:.057},
  CAM:{sprintspeed:.029,acceleration:.039,finishing:.071,longshots:.051,positioning:.096,shortpassing:.15,vision:.141,longpassing:.044,dribbling:.132,ballcontrol:.14,agility:.025,reactions:.077},
- WM:{sprintspeed:.059,acceleration:.064,finishing:.062,positioning:.082,shortpassing:.103,vision:.072,crossing:.103,longpassing:.051,dribbling:.153,ballcontrol:.118,reactions:.077,stamina:.05}};
+ WM:{sprintspeed:.059,acceleration:.064,finishing:.062,positioning:.082,shortpassing:.103,vision:.072,crossing:.103,longpassing:.051,dribbling:.153,ballcontrol:.118,reactions:.077,stamina:.05},
+ // 공식경기에서 선수를 다른 자리로 옮길 때 써요. 카드 2만 2천 장으로 맞춰 99.7%가 1 이내예요.
+ ST:{sprintspeed:.05,acceleration:.037,finishing:.178,shotpower:.097,longshots:.028,positioning:.134,shortpassing:.051,dribbling:.069,ballcontrol:.09,reactions:.085,heading:.099,strength:.046,volleys:.025},
+ CF:{sprintspeed:.051,acceleration:.046,finishing:.108,shotpower:.049,longshots:.04,positioning:.135,shortpassing:.082,vision:.082,crossing:.007,dribbling:.139,ballcontrol:.141,reactions:.094,heading:.02},
+ WG:{sprintspeed:.059,acceleration:.066,finishing:.097,longshots:.038,positioning:.095,shortpassing:.089,vision:.06,crossing:.092,dribbling:.159,ballcontrol:.133,agility:.026,reactions:.077}};
 const MANAGER={
  GK:{pay:19.3,saver:true,stats:{gkreflexes:.3,gkdiving:.2,reactions:.1,jumping:.05},peak:[183,185,1],traits:{"GK 적극적 크로스 수비":2.5,"강철몸":2}},
  FB:{pay:25.8,saver:true,stats:{crossing:.3,stamina:.25,dribbling:.2,acceleration:.15,sprintspeed:.1},traits:{"스피드 드리블러":2,"테크니컬 드리블러":1.5,"얼리 크로스 선호":1.5}},
@@ -141,7 +145,7 @@ function slotBase(pos,base,stats,keys,natural,bases){
  const name=slotName(pos);
  if(bases?.[name])return bases[name];
  if(!natural||natural===name)return base;
- const formula=SLOT_OVR[/^[LR]W?B$/.test(name)?"FB":/^[LR]M$/.test(name)?"WM":name];
+ const formula=SLOT_OVR[/^[LR]W?B$/.test(name)?"FB":/^[LR]M$/.test(name)?"WM":/^[LR]W$/.test(name)?"WG":name];
  if(!formula)return base;
  let sum=0;
  for(const [k,w] of Object.entries(formula)){const v=stats?.[keys.indexOf(k)];if(!(v>0))return null;sum+=w*v}
@@ -210,6 +214,12 @@ function candidate(row,pos,grade,options,keys){
  const physical=options.style==="cross"&&role==="ST"&&Number.isFinite(height)?Math.max(-2,Math.min(2,(height-180)*.1)):0;
  const roleMean=avg(vals.filter(x=>profile.stats.includes(x[0])));const quality=ovr*.40+(mean??ovr)*.25+(style??mean??ovr)*.15+(roleMean??mean??ovr)*.20+(pos!=="GK"&&Number.isFinite(weak)?(weak-3)*.65:0)+physical+Math.min(28,traitBonus);
  return {id,pid:id%1000000,name,season,pay,base,grade,price,ovr,weak,quality,pos,core:vals.map(([k,v])=>[k,v+bonus]),teams:teams||[],at,detail:vals.length>0,games:Number.isInteger(games)&&games>=0?games:null,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
+}
+/* 직접 고르거나 옮긴 선수: 예산·급여·팀컬러 조건 없이, 그 자리 OVR로 만들어요. */
+const LOOSE={budget:9e15,salary:9999,team:0,payGK:null,payFB:null,traitMode:"prefer"};
+function place(row,pos,grade,opts,keys){
+ if(!isManager(opts)&&row[16]&&row[16]!==pos){const base=slotBase(pos,row[4],row[7],keys,row[16],row[17]);if(!safe(base))return null;row=row.slice();row[4]=base}
+ return candidate(row,pos,grade,{...opts,...LOOSE},keys);
 }
 function score(c,mode,opts,target){
  const relative=c.price/Math.max(1,target.budget),gap=Math.abs(c.pay-target.pay);
@@ -300,7 +310,7 @@ function solve(catalog,manifest,opts,mode="balanced",locks={},bans={},wide=false
    else{if(!poolCache.has(k))poolCache.set(k,poolFor(catalog[p],p,opts,keys,mode,null,null,allocation[p],wide));pool=poolCache.get(k)}
    return {p,i,pool};
  }).sort((a,b)=>a.pool.length-b.pool.length||a.i-b.i);
- const empty=slots.find(s=>!s.pool.length);if(empty)return {ok:false,reason:empty.p+" 포지션에 조건에 맞고 거래되는 카드가 없습니다. 예산이나 강화 범위를 넓혀 주세요."};
+ const empty=slots.find(s=>!s.pool.length);if(empty)return {ok:false,reason:empty.p+" 포지션에 조건에 맞고 거래되는 카드가 없습니다. "+((empty.p==="GK"?opts.payGK:/^[LR]W?B$/.test(empty.p)?opts.payFB:null)?(empty.p==="GK"?"키퍼":"풀백")+" 급여 조건이나 ":"")+"예산, 강화 범위를 넓혀 주세요."};
  const minP=Array(12).fill(0),minW=Array(12).fill(0);
  for(let i=10;i>=0;i--){minP[i]=minP[i+1]+Math.min(...slots[i].pool.map(c=>c.price));minW[i]=minW[i+1]+Math.min(...slots[i].pool.map(c=>c.pay))}
  if(minP[0]>opts.budget||minW[0]>opts.salary)return {ok:false,reason:"최소 후보 비용 또는 급여가 제한을 초과합니다."};
@@ -388,7 +398,7 @@ function fill(catalog,keys,opts,mode,result,locks,bans,share,penalty,memo){
 function alternatives(rows,manifest,opts,mode,players,slot,query="",excludeCurrent=false,manual=false){
  const pos=FORMATIONS[opts.formation]?.[slot];if(!pos)return [];
  const other=players.filter((p,i)=>p&&i!==slot),used=new Set(other.map(p=>p.pid));
- const remainBP=opts.budget-other.reduce((n,p)=>n+p.price,0),remainPay=opts.salary-other.reduce((n,p)=>n+p.pay,0);
+ const remainBP=manual?Infinity:opts.budget-other.reduce((n,p)=>n+p.price,0),remainPay=manual?Infinity:opts.salary-other.reduce((n,p)=>n+p.pay,0);
  const old=players[slot],norm=v=>String(v||"").toLowerCase().replace(/\s+/g,""),words=String(query).trim().split(/\s+/).filter(Boolean).map(norm);
  const target=targets(opts)[pos],keys=manifest.stats||[],out=[];
  const field=other.filter(p=>p.pos!=="GK").map(p=>p.ovr).sort((a,b)=>a-b),median=field.length>=5?field[Math.floor(field.length/2)]:null;
@@ -396,13 +406,14 @@ function alternatives(rows,manifest,opts,mode,players,slot,query="",excludeCurre
    if(used.has(row[0]%1000000)||(excludeCurrent&&old&&row[0]%1000000===old.pid))continue;
    if(!words.every(w=>norm(row[1]+" "+row[2]).includes(w)))continue;
    for(const grade of opts.grades){
-     const c=candidate(row,pos,grade,opts,keys);
+     const c=candidate(row,pos,grade,manual?{...opts,...LOOSE}:opts,keys);
      if(!c||!c.active&&!manual||c.price>remainBP||c.pay>remainPay)continue;
      out.push({...c,slot,weakAlternative:median!=null&&c.ovr<median-18});
    }
  }
  const listed=manual?out:slotRules(out,pos,opts);
- const sorted=listed.sort((a,b)=>score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id);
+ const mine=c=>manual&&opts.team&&c.teams.includes(opts.team)?1:0;
+ const sorted=listed.sort((a,b)=>mine(b)-mine(a)||score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id);
  if(!excludeCurrent)return sorted.slice(0,80);
  // Offer different real players first, prioritizing quality and wage utilization.
  // Weaker feasible candidates are explicitly marked, never used as automatic substitutes.
@@ -449,5 +460,5 @@ function refineSeed(catalog,manifest,opts,mode,seed,locks={},bans={}){
  return validate(r,opts,locks)?r:null;
 }
 const NEW_TRAITS=["아크로바틱 피니셔","크로스 포쳐","라인 브레이커","와일드 태클러","체이서","2개의 심장","파이터","GK 빠른 반응","커맨더","GK 공중볼 장악","블로커","스피드스터","타이탄","트릭스터","레이저 슈터","프레데터","GK 데드아이"];
-return {NEW_TRAITS,MANAGER,MANAGER_FORMATIONS,MANAGER_TACTICS,managerBuild,sources,mergeRows,isManager,FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade,refineSeed};
+return {place,NEW_TRAITS,MANAGER,MANAGER_FORMATIONS,MANAGER_TACTICS,managerBuild,sources,mergeRows,isManager,FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade,refineSeed};
 });

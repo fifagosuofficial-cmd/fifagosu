@@ -119,12 +119,16 @@ def targets(rows, team_top=TEAM_TOP, overall=OVERALL_TOP):
     return out
 
 
-def collect_lineups(session, names, state, limit, pause=.4, now=None, matchtype=52):
+def collect_lineups(session, names, state, limit, pause=.4, now=None, matchtype=52, minutes=35):
     now = now or dt.datetime.now(KST)
     items, seen = state.setdefault("items", {}), state.setdefault("seen", {})
     queue = sorted(names, key=lambda n: (items.get(n) or {}).get("got", ""))[:limit]
     done = failed = 0
+    deadline = time.monotonic() + minutes * 60
     for name in queue:
+        if time.monotonic() > deadline:  # 작업 제한 시간에 걸려 모두 잃지 않게, 모은 데까지 저장해요
+            print(f"[manager-rankers] {minutes}분이 지나 {done}명에서 마쳐요", flush=True)
+            break
         try:
             found = get(session, API + "/summary", nickname=name, matchtype=matchtype, limit=2, lite=1)
             data = found.json() if found is not None else {}
@@ -179,6 +183,7 @@ def main():
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--limit", type=int, default=500)
     parser.add_argument("--pages", type=int, default=MAX_PAGES)
+    parser.add_argument("--minutes", type=float, default=35)
     parser.add_argument("--mode", choices=["both", *MODES], default="both")
     args = parser.parse_args()
     for mode in MODES if args.mode == "both" else [args.mode]:
@@ -199,7 +204,7 @@ def run(mode, args):
             return
         write(rank_path, ranks)
         names = targets(ranks["rows"])
-        done = collect_lineups(session, names, state, args.limit, matchtype=matchtype)
+        done = collect_lineups(session, names, state, args.limit, matchtype=matchtype, minutes=args.minutes)
     prune(state, names)
     state["updated"] = dt.datetime.now(KST).isoformat(timespec="seconds")
     write(lineup_path, state)

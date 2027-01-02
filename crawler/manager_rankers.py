@@ -1,4 +1,4 @@
-"""감독모드 랭킹 1만 명과 팀컬러별 상위 구단주의 최근 선발 11명을 모아요.
+"""감독모드·공식경기 랭킹 1만 명과 팀컬러별 상위 구단주의 최근 선발 11명을 모아요.
 
 순위·구단가치·전적·팀컬러는 넥슨 데이터센터 랭킹 화면, 선발은 넥슨 오픈 API(피파고수 /api 경유)예요.
 선발은 팀컬러마다 위에서 TEAM_TOP명까지만, 오래된 것부터 하루 limit명씩 새로 받아요."""
@@ -19,6 +19,8 @@ API = "https://fifagosu.com/api"
 MAX_PAGES = 500
 TEAM_TOP = 20
 OVERALL_TOP = 300
+# 이름: (랭킹 화면 구분, 오픈 API 경기 종류, 파일 이름 앞머리)
+MODES = {"manager": ("manager", 52, ""), "official": ("1vs1", 50, "official-")}
 KEEP_DAYS = 21
 SEEN_MAX = 6000
 
@@ -81,10 +83,10 @@ def get(session, url, **params):
     raise requests.RequestException(str(last))
 
 
-def collect_ranks(session, pages=MAX_PAGES, pause=.35):
+def collect_ranks(session, pages=MAX_PAGES, pause=.35, rt="manager"):
     stamp, rows, crests = None, {}, {}
     for page in range(1, pages + 1):
-        response = get(session, RANK, rt="manager", n4seasonno=0, n4pageno=page)
+        response = get(session, RANK, rt=rt, n4seasonno=0, n4pageno=page)
         at, found, images = parse_page(response.text)
         fresh = [r for r in found if r[1] not in rows]
         if not fresh:
@@ -117,21 +119,21 @@ def targets(rows, team_top=TEAM_TOP, overall=OVERALL_TOP):
     return out
 
 
-def collect_lineups(session, names, state, limit, pause=.4, now=None):
+def collect_lineups(session, names, state, limit, pause=.4, now=None, matchtype=52):
     now = now or dt.datetime.now(KST)
     items, seen = state.setdefault("items", {}), state.setdefault("seen", {})
     queue = sorted(names, key=lambda n: (items.get(n) or {}).get("got", ""))[:limit]
     done = failed = 0
     for name in queue:
         try:
-            found = get(session, API + "/summary", nickname=name, matchtype=52, limit=2, lite=1)
+            found = get(session, API + "/summary", nickname=name, matchtype=matchtype, limit=2, lite=1)
             data = found.json() if found is not None else {}
             time.sleep(pause)
             ids, ouid = [m for m in data.get("matches") or [] if isinstance(m, str)][:2], data.get("ouid")
             mine = None
             if ids and ouid:
                 for match in get(session, API + "/matches", ids=",".join(ids)).json():
-                    if not match or match.get("matchType") != 52:
+                    if not match or match.get("matchType") != matchtype:
                         continue
                     for side in match.get("matchInfo") or []:
                         players = lineup(side)
@@ -177,24 +179,32 @@ def main():
     parser.add_argument("--data", type=Path, default=Path("data"))
     parser.add_argument("--limit", type=int, default=500)
     parser.add_argument("--pages", type=int, default=MAX_PAGES)
+    parser.add_argument("--mode", choices=["both", *MODES], default="both")
     args = parser.parse_args()
+    for mode in MODES if args.mode == "both" else [args.mode]:
+        run(mode, args)
+
+
+def run(mode, args):
+    rt, matchtype, prefix = MODES[mode]
     folder = args.data / "manager"
-    lineup_path = folder / "lineups.json"
+    rank_path, lineup_path = folder / f"{prefix}ranks.json", folder / f"{prefix}lineups.json"
     state = json.loads(lineup_path.read_text("utf-8")) if lineup_path.exists() else {}
     with requests.Session() as session:
         session.headers["User-Agent"] = "Mozilla/5.0 (compatible; fifagosu-manager-rankers/1.0; +https://fifagosu.com)"
-        ranks = collect_ranks(session, args.pages)
-        previous = json.loads((folder / "ranks.json").read_text("utf-8")) if (folder / "ranks.json").exists() else {"rows": []}
+        ranks = collect_ranks(session, args.pages, rt=rt)
+        previous = json.loads(rank_path.read_text("utf-8")) if rank_path.exists() else {"rows": []}
         if len(ranks["rows"]) < max(20, len(previous["rows"]) // 2):
-            raise SystemExit("[manager-rankers] 랭킹을 충분히 받지 못해 이전 자료를 그대로 둬요")
-        write(folder / "ranks.json", ranks)
+            print(f"::warning::[manager-rankers] {mode} 랭킹을 충분히 받지 못해 이전 자료를 그대로 둬요")
+            return
+        write(rank_path, ranks)
         names = targets(ranks["rows"])
-        done = collect_lineups(session, names, state, args.limit)
+        done = collect_lineups(session, names, state, args.limit, matchtype=matchtype)
     prune(state, names)
     state["updated"] = dt.datetime.now(KST).isoformat(timespec="seconds")
     write(lineup_path, state)
     have = sum(1 for v in state["items"].values() if v.get("p"))
-    print(f"[manager-rankers] 랭킹 {len(ranks['rows'])}명 · 대상 {len(names)}명 · 이번 {done}명 · 선발 {have}명 · 상대 팀 {len(state['seen'])}개")
+    print(f"[manager-rankers] {mode} 랭킹 {len(ranks['rows'])}명 · 대상 {len(names)}명 · 이번 {done}명 · 선발 {have}명 · 상대 팀 {len(state['seen'])}개")
 
 
 if __name__ == "__main__":

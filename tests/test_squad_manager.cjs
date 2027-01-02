@@ -108,3 +108,13 @@ test("cards the team's rankers really use in that role move up, and clear again"
  const before=q();E.setUsage([["CB",840000002,0,9,8],["ST",840000001,0,9,8]]);const after=q();E.setUsage(null);
  assert.equal(before[840000001],before[840000002]);assert.ok(after[840000002]>after[840000001]+2);assert.deepEqual(q(),before);
 });
+
+test("official ranker lineups map to one of our formations by their positions",()=>{
+ const L=require("../site/assets/js/lineup.js"),line=ids=>ids.map(n=>[n,n+1,8]),names=x=>x.slots.map(s=>L.NAMES[s[0]]);
+ const a=L.official(line([0,3,4,6,7,9,11,12,16,18,25]),E);assert.equal(a.id,"4231");assert.deepEqual(names(a),["GK","LB","LCB","RCB","RB","LDM","RDM","LM","CAM","RM","ST"]);
+ const b=L.official(line([0,3,4,6,7,10,13,15,23,25,27]),E);assert.deepEqual(names(b).slice(-3),["LW","ST","RW"]);
+ const c=L.official(line([0,3,4,6,7,9,11,17,18,19,25]),E);assert.ok(c);assert.equal(new Set(names(c)).size,11);
+ assert.equal(L.official(line([0,3,4]),E),null);
+ assert.match(L.trait("라인 브레이커"),/trait_icon_52\.png/);assert.match(L.trait("강철몸"),/trait_icon_05\.png/);assert.doesNotMatch(L.trait("없는 특성"),/img/);
+ for(const t of E.NEW_TRAITS)assert.ok(L.ICONS[t],t);
+});

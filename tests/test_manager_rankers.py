@@ -72,8 +72,33 @@ def test_site_data_has_ranks_team_usage_and_squads(tmp_path):
     team = json.loads((base / "team/1.json").read_text("utf-8"))
     assert team["tiers"] == [2, 0, 0, 0, 0] and team["squads"][0]["name"] == "가나" and team["squads"][0]["total"] == 110000
     assert ["CAM", 100000010, 0, 2, 8] in team["use"] and team["cards"]["100000010"][3] == ["2개의 심장"]
-    assert json.loads((base / "squads/1.json").read_text("utf-8"))["items"]["가나"]["p"][0][3] == 10000
+    shard = json.loads((base / "squads/1.json").read_text("utf-8"))
+    assert shard["items"]["가나"]["p"][0][3] == 10000 and shard["items"]["가나"]["p"][0][4] is None and shard["cards"]["100000001"][4] is None
+
+
+def test_official_mode_uses_its_own_match_type_files_and_roles(tmp_path):
+    assert mr.MODES["official"] == ("1vs1", 50, "official-")
+    state = {}
+    assert mr.collect_lineups(Fake([side("me"), side("you")]), ["가나"], state, 10, pause=0, matchtype=50) == 1
+    assert "p" not in state["items"]["가나"] and not state["seen"]  # 감독모드 경기는 섞이지 않아요
+    folder = tmp_path / "data/manager"
+    folder.mkdir(parents=True)
+    me = mr.lineup(side("me"))
+    (folder / "official-ranks.json").write_text(json.dumps({"rows": [[1, "가나", 5, 1.0, 1, 0, 0, "아스널", 11, "4-3-3"]]}), "utf-8")
+    (folder / "official-lineups.json").write_text(json.dumps({"items": {"가나": {"at": "2027-01-02T10:00:00", "p": me}}}), "utf-8")
+    cards = {100000001 + i: {"name": f"선수{i}", "season": "AA", "pay": 20, "prices": [10 ** 8] * 13, "teams": {1}, "traits": []} for i in range(11)}
+    assert build.manager_data(tmp_path / "data", tmp_path / "out", cards, {1: {"id": 1, "name": "아스널"}}, True) == {"ranks": 1, "squads": 1, "teams": 1}
+    use = json.loads((tmp_path / "out/assets/managers/official/team/1.json").read_text("utf-8"))["use"]
+    assert {u[0] for u in use} == {"GK", "RB", "CB", "LB", "CDM", "CM", "CAM"}
 
 
 def test_missing_manager_data_still_builds(tmp_path):
     assert build.manager_data(tmp_path, tmp_path / "out", {}, {}) == {"ranks": 0, "squads": 0, "teams": 0}
+
+
+def test_slot_ovr_uses_listed_position_then_the_shared_formula():
+    formulas = build.slot_formulas()
+    assert {"CB", "FB", "CDM", "CM", "CAM", "WM", "ST", "CF", "WG"} <= set(formulas) and abs(sum(formulas["ST"].values()) - 1) < .03
+    card = {"pos": {"ST": 120}, "stats": {k: 100 for f in formulas.values() for k in f}}
+    assert build.slot_base(card, 25, formulas) == 120 and build.slot_base(card, 18, formulas) in (99, 100)
+    assert build.slot_base({"pos": {"ST": 120}, "stats": {}}, 18, formulas) is None

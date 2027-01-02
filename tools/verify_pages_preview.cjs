@@ -5,7 +5,7 @@ const live = "https://fifagosu.com";
 const preview = process.argv[2];
 assert.match(preview, /^https:\/\/[a-z0-9-]+\.fifagosu\.pages\.dev$/);
 const standard = ["/", "/market/", "/diag", "/cards", "/sim/", "/sim/enhance/",
-  "/sim/pack/", "/sim/cash/", "/meta-lab/", "/squad/", "/events/", "/board/", "/mypage/", "/admin/"];
+  "/sim/pack/", "/sim/cash/", "/meta-lab/", "/squad/", "/managers/", "/events/", "/board/", "/mypage/", "/admin/"];
 
 function url(origin, route) {
   const address = new URL(route, origin);

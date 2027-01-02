@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block head %}<link rel="stylesheet" href="{{ root }}assets/css/squad.css?v={{ ver }}"><link rel="stylesheet" href="{{ root }}assets/css/managers.css?v={{ ver }}">{% endblock %}
+{% macro bp(man) %}{% if man >= 100000000 %}{{ "{:,.1f}".format(man / 100000000) }}조{% elif man >= 10000 %}{{ "{:,.0f}".format(man / 10000) }}억{% else %}{{ "{:,}".format(man) }}만{% endif %}{% endmacro %}
+{% block content %}
+<main class="sq mg" id="managers">
+<header class="fg-page-title"><div class="fg-page-title-copy"><h1 class="fg-page-title-text">감독모드 구단주 랭킹</h1><p class="fg-page-title-note">상위 1만 명의 구단가치와 팀컬러, 랭커가 쓰는 선발 11명{% if ranks.get('at') %} · {{ ranks.at[:16]|replace('-', '.') }} 기준{% endif %}</p></div><a class="fg-page-title-link" href="/squad/?game=manager">감독모드 스쿼드 추천받기</a></header>
+<form id="mgForm" class="sq-card mg-filter" role="search">
+<label>구단주명<input id="mgName" type="search" placeholder="구단주명 입력" autocomplete="off" maxlength="24"></label>
+<label>팀컬러<input id="mgTeam" type="search" list="mgTeams" placeholder="전체 팀컬러" autocomplete="off"><datalist id="mgTeams"></datalist></label>
+<label>정렬<select id="mgSort"><option value="rank">랭킹 순</option><option value="value">구단가치 높은 순</option><option value="low">구단가치 낮은 순</option></select></label>
+<button type="submit" id="mgFind">찾기</button>
+</form>
+<div class="mg-board">
+<section class="sq-card mg-list" aria-label="구단주 목록">
+<p id="mgCount" class="sq-note" role="status">{% if ranks.get('rows') %}{{ "{:,}".format(ranks.rows|length) }}명{% else %}랭킹을 불러오는 중…{% endif %}</p>
+<div class="mg-head" aria-hidden="true"><span>순위</span><span>구단주</span><span>팀컬러</span><span>구단가치</span><span>승률</span></div>
+<ol id="mgRows" class="mg-rows">{% for r in (ranks.get('rows') or [])[:50] %}<li><button type="button" class="mg-row" data-name="{{ r[1]|e }}"><em>{{ r[0] }}</em><b>{{ r[1]|e }}</b><span class="mg-team">{{ ranks.teams[r[7]]|e or '—' }}{% if r[8] %} <small>{{ r[8] }}명</small>{% endif %}</span><strong>{{ bp(r[2]) }}</strong><span class="mg-rate">{% if r[4]+r[5]+r[6] %}{{ "{:.0f}".format(r[4] / (r[4]+r[5]+r[6]) * 100) }}%{% else %}—{% endif %}</span></button></li>{% endfor %}</ol>
+<button type="button" id="mgMore" hidden>더 보기</button>
+</section>
+<section class="sq-card mg-detail" id="mgDetail" aria-live="polite" aria-label="구단주 스쿼드"><p class="sq-empty-note">구단주를 누르면<br>선발 11명과 구단가치가 나와요.</p></section>
+</div>
+<section class="mg-about"><h2>랭킹 읽는 법</h2><p>순위, 구단가치, 전적, 팀컬러는 넥슨 데이터센터의 감독모드 랭킹 1만 명을 매일 저녁 모은 값이에요. 구단가치는 구단이 가진 선수 전체의 값이고, 선발 11명 가격은 최근 감독모드 경기에 나온 선수의 현재 시세를 더한 값이라 서로 달라요.</p><p>선발 명단은 전체 300위 안과 팀컬러별 상위 20명을 미리 모아 두고, 나머지 구단주는 누를 때 최근 경기에서 바로 가져와요. 마음에 드는 스쿼드는 AI 스쿼드로 불러와 내 예산에 맞게 바꿔 보세요.</p></section>
+</main>
+{% endblock %}
+{% block scripts %}<script defer src="{{ root }}assets/js/squad-engine.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/lineup.js?v={{ ver }}"></script><script defer src="{{ root }}assets/js/managers.js?v={{ ver }}"></script>{% endblock %}

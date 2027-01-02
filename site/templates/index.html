@@ -27,7 +27,10 @@
       <a href="/sim/pack/"{% if (view=='sim' or (active is defined and active=='sim')) and (sim_tab|default('win')=='pack') %} aria-current="page"{% endif %}><b>팩 오픈</b><small>상점 팩 열어 보기</small></a>
       <a href="/sim/cash/"{% if (view=='sim' or (active is defined and active=='sim')) and (sim_tab|default('win')=='cash') %} aria-current="page"{% endif %}><b>현질 효율</b><small>FC당 기대 BP 비교</small></a>
     </div></div>
-    <a href="/squad/"{% if view=='squad' %} aria-current="page"{% endif %}>AI 스쿼드</a>
+    <div class="nav-group" data-nav-group><button type="button" class="nav-group-btn{% if view in ('squad','managers') %} is-current{% endif %}" aria-expanded="false" aria-haspopup="true">AI 스쿼드<svg class="nav-caret" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="nav-pop">
+      <a href="/squad/"{% if view=='squad' %} aria-current="page"{% endif %}><b>AI 스쿼드 추천</b><small>예산·급여·팀컬러로 11명 추천</small></a>
+      <a href="/managers/"{% if view=='managers' %} aria-current="page"{% endif %}><b>구단주 랭킹</b><small>감독모드 랭커 스쿼드와 구단가치</small></a>
+    </div></div>
     <a href="/meta-lab/"{% if active is defined and active=='meta-lab' %} aria-current="page"{% endif %}>메타 연구소</a>
     <a class="core nav-diag-feature" href="/diag" data-view="diag"{% if view=='diag' %} aria-current="page"{% endif %}><svg class="fg-diag-icon" viewBox="0 0 20 20" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v14h14M6 13l4-5 3 3 4-6"/><path d="M14 5h3v3"/></svg><span>전적 진단</span><span class="fg-diag-bubble" aria-hidden="true">내 약점 찾기!</span></a>
 {% if show_board %}    <a href="/board/"{% if view=='board' %} aria-current="page"{% endif %}>게시판</a>

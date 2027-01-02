@@ -2,8 +2,8 @@
 .sq{max-width:1320px;margin:0 auto;padding:0 0 40px;color:var(--fg-text)}
 .sq *{box-sizing:border-box}
 .sq [hidden]{display:none!important}
-main.sq.fg-feature-page>.sq-masthead{min-height:0;padding:12px 18px;margin-bottom:10px}
-main.sq .sq-masthead h1{margin:0;color:#fff!important;font-size:22px;line-height:1.3;letter-spacing:-.04em}
+main.sq .sq-masthead .sq-tag{color:#a9e6d1!important;font-size:12px;font-weight:800;letter-spacing:.06em}
+main.sq .sq-masthead h1{margin:5px 0 0;color:#fff!important;font-size:clamp(22px,3vw,36px);line-height:1.25;letter-spacing:-.045em}
 main.sq .sq-masthead h1 em{color:#a9eed3!important;font-style:normal}
 main.sq .sq-masthead>a{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;border:1px solid #c9f0df66;border-radius:8px;background:#0c3034;color:#e4fff2;font-weight:700;text-decoration:none;white-space:nowrap}
 main.sq .sq-masthead>a:is(:hover,:focus-visible){background:#a9eed3;color:#112e2a}
@@ -155,7 +155,6 @@ main.sq .sq-info{border:0;background:none!important}
 }
 @media(max-width:600px){
   .sq{padding-bottom:26px}
-  main.sq.fg-feature-page>.sq-masthead{grid-template-columns:minmax(0,1fr) auto;padding:10px 12px}main.sq .sq-masthead h1{font-size:16px}main.sq .sq-masthead>a{min-height:34px;padding:4px 9px}
   .sq-conditions{padding:10px}.sq-topline{gap:8px}.sq-topline .sq-game{display:grid;grid-template-columns:1fr 1fr;width:100%;text-align:center}.sq-topline .sq-actions{width:100%}.sq-topline .sq-actions button{flex:1;padding-inline:4px}
   .sq-conditions>.sq-fields,.sq-role-settings .sq-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
   .sq input:not([type=checkbox]):not([type=radio]),.sq select{height:42px;font-size:16px}#sqRun{grid-column:1/-1;height:46px;margin-top:2px}

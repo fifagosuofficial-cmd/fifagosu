@@ -71,6 +71,7 @@ def test_site_data_has_ranks_team_usage_and_squads(tmp_path):
     assert ranks["teams"] == ["아스널", "첼시"] and ranks["rows"][0][-1] == 1 and ranks["rows"][1][-1] == 0
     team = json.loads((base / "team/1.json").read_text("utf-8"))
     assert team["tiers"] == [2, 0, 0, 0, 0] and team["squads"][0]["name"] == "가나" and team["squads"][0]["total"] == 110000
+    assert ["CAM", 0, 2] in team["seats"] and ["LM", 0, 2] not in team["seats"]
     assert ["CAM", 100000010, 0, 2, 8] in team["use"] and team["cards"]["100000010"][3] == ["2개의 심장"]
     shard = json.loads((base / "squads/1.json").read_text("utf-8"))
     assert shard["items"]["가나"]["p"][0][3] == 10000 and shard["items"]["가나"]["p"][0][4] is None and shard["cards"]["100000001"][4] is None

@@ -87,8 +87,8 @@ PAGES = [
     ("admin/index.html", "community.html", "/admin/", "관리자 | 피파고수", "운영 관리", False),
     ("squad/index.html", "squad.html", "/squad/", "FC온라인 AI 스쿼드 추천 — 예산·급여 맞춤 | 피파고수",
      "보유 BP와 급여, 팀컬러, 포메이션에 맞춘 선수 조합을 자동으로 추천해요.", True),
-    ("managers/index.html", "managers.html", "/managers/", "FC온라인 감독모드 구단주 랭킹 — 랭커 스쿼드·구단가치 | 피파고수",
-     "감독모드 상위 1만 명을 구단주명과 팀컬러로 찾고, 구단가치와 랭커가 쓰는 선발 11명을 확인하세요.", True),
+    ("managers/index.html", "managers.html", "/managers/", "FC온라인 구단주 랭킹 — 랭커 스쿼드·구단가치 | 피파고수",
+     "감독모드와 공식경기 상위 1만 명을 구단주명과 팀컬러로 찾고, 구단가치와 랭커가 쓰는 선발 11명을 확인하세요.", True),
     ("patch/index.html", "patch.html", "/patch/", "FC온라인 패치노트 — 업데이트·밸런스·개선 내역 | 피파고수",
      "FC온라인 공식 업데이트·패치·밸런스 조정 공지를 날짜순으로 모아 핵심만 요약했어요. 매일 자동 갱신.", False),
     ("news/index.html", "news.html", "/news/", "FC온라인 소식 — 공지·점검·업데이트·이벤트 | 피파고수",
@@ -814,14 +814,17 @@ def squad_catalog(data_dir, out):
 
 MANAGER_ROLES = ["GK", "CB", "RB", "RB", "CB", "CB", "CB", "LB", "LB", "CDM", "CDM", "CDM", "RAM", "CM", "CM", "CM", "LAM",
                  "RAM", "CAM", "LAM", "ST", "ST", "ST", "RAM", "ST", "ST", "ST", "LAM"]
+OFFICIAL_ROLES = ["GK", "CB", "RB", "RB", "CB", "CB", "CB", "LB", "LB", "CDM", "CDM", "CDM", "RM", "CM", "CM", "CM", "LM",
+                  "CAM", "CAM", "CAM", "CF", "CF", "CF", "RW", "ST", "ST", "ST", "LW"]
 MANAGER_TIERS = [50, 100, 300, 1000]  # 선발 11명 가격 합계(억) 구간의 경계
 
 
-def manager_data(data_dir, out, cards, teams):
-    """감독모드 구단주 랭킹, 팀컬러별 랭커 스쿼드, 팀컬러별 선수 기용 순위. 외부 호출은 없어요."""
-    ranks = _load(data_dir / "manager/ranks.json") or {}
-    state = _load(data_dir / "manager/lineups.json") or {}
-    target = out / "assets" / "managers"
+def manager_data(data_dir, out, cards, teams, official=False):
+    """감독모드(또는 공식경기) 구단주 랭킹, 팀컬러별 랭커 스쿼드, 팀컬러별 선수 기용 순위. 외부 호출은 없어요."""
+    ranks = _load(data_dir / f"manager/{'official-' if official else ''}ranks.json") or {}
+    state = _load(data_dir / f"manager/{'official-' if official else ''}lineups.json") or {}
+    target = out / "assets" / "managers" / ("official" if official else "")
+    roles = OFFICIAL_ROLES if official else MANAGER_ROLES
     target.mkdir(parents=True, exist_ok=True)
 
     def write(name, value):
@@ -891,7 +894,7 @@ def manager_data(data_dir, out, cards, teams):
             tiers[tier] += 1
             for pos, spid, grade, price in players:
                 if t in (cards.get(spid) or {}).get("teams", ()):
-                    use.setdefault((MANAGER_ROLES[pos], spid, tier), []).append(grade)
+                    use.setdefault((roles[pos], spid, tier), []).append(grade)
         ranked = sorted((x for x in found if x[0]), key=lambda x: x[0][0])[:30]
         picks = [[role, spid, tier, len(grades), sorted(grades)[len(grades) // 2]] for (role, spid, tier), grades in use.items()]
         picks.sort(key=lambda x: (x[0], x[2], -x[3], x[1]))
@@ -1063,7 +1066,9 @@ def main(argv=None):
                       autoescape=False, keep_trailing_newline=True)
     data_dir = (ROOT / a.data) if not Path(a.data).is_absolute() else Path(a.data)
     arcade_price_pool(data_dir, out)
-    manager_data(data_dir, out, *squad_catalog(data_dir, out))
+    catalog_cards, catalog_teams = squad_catalog(data_dir, out)
+    for official in (False, True):
+        manager_data(data_dir, out, catalog_cards, catalog_teams, official)
     try:
         write_finder_files(data_dir, out)
     except Exception as e:  # noqa: BLE001 - 조건 찾기 파일이 없어도 나머지 사이트는 배포

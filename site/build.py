@@ -773,7 +773,11 @@ def squad_catalog(data_dir, out):
         write(pos + ".json", rows)
     write("bonuses.json", {"teams": teams, "adaptation": _load(data_dir / "rules/adaptation_bonus.json") or {},
                            "wave": _load(data_dir / "rules/grade_teamcolor.json") or {}})
-    write("manifest.json", {"schema": 2, "stats": stat_keys, "popularity": "data-center-card-games", "positions": {p: len(r) for p, r in by_pos.items()},
+    # 카드마다 시즌 이미지를 보여 주려고, 목록에 있는 시즌만 골라 주소를 담아요.
+    used = {str(r[0] // 1000000) for rows in by_pos.values() for r in rows}
+    season_img = {str(s.get("seasonId")): s["seasonImg"] for s in _load(data_dir / "meta/seasonid.json") or []
+                  if str(s.get("seasonId")) in used and str(s.get("seasonImg") or "").startswith("https://")}
+    write("manifest.json", {"schema": 2, "stats": stat_keys, "seasons": season_img, "popularity": "data-center-card-games", "positions": {p: len(r) for p, r in by_pos.items()},
                            "teams": sorted([{**t, "cards": counts.get(i, 0)} for i,t in eligible.items() if counts.get(i, 0)], key=lambda t: t["name"]),
                            "dateFrom": min(dates) if dates else None, "dateTo": max(dates) if dates else None})
 

@@ -247,3 +247,13 @@ def test_posts_talk_about_the_grades_and_ovr_people_use_now():
         pick = post["body"].split("피파고수의 추천", 1)[1]
         assert "5강" not in post["title"] + post["desc"] + pick, post["slug"]
         assert not re.search(r"(?<!1강 )OVR 1[0-3]\d", post["title"] + post["desc"]), post["slug"]
+
+
+def test_active_cards_need_frequent_and_recent_price_moves(tmp_path):
+    """4 changes in 35 days is not 'quiet', but AI squad must not recommend it."""
+    rows = lambda prices: [[day, price] for day, price in zip(days(len(prices)), prices)]
+    rare = [100] * 8 + [101] * 8 + [102] * 8 + [103] * 8 + [104] * 3
+    assert not fg_index.quiet(rows(rare)) and not fg_index.active(rows(rare))
+    assert fg_index.active(rows([100 + i // 2 for i in range(34)]))
+    assert not fg_index.active(rows([100 + i for i in range(26)] + [125] * 9))   # 최근 7일 멈춤
+    assert fg_index.active(rows([100, 100])) and not fg_index.active([])

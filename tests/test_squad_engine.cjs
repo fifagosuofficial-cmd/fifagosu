@@ -90,8 +90,8 @@ test('style scoring favors cross providers and tall heading finishers',()=>{
  assert.ok(r.ok);assert.equal(r.players[10].id,y[0]);
 });
 
-test('all 33 formation presets use exactly 11 distinct pitch slots and supported positions',()=>{
- assert.equal(Object.keys(E.FORMATIONS).length,33);
+test('all 35 formation presets use exactly 11 distinct pitch slots and supported positions',()=>{
+ assert.equal(Object.keys(E.FORMATIONS).length,35);
  for(const [id,positions] of Object.entries(E.FORMATIONS)){
   assert.equal(positions.length,11,id);
   assert.equal(positions.filter(p=>p==='GK').length,1,id);

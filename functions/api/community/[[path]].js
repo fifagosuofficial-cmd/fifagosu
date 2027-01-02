@@ -50,7 +50,7 @@ function squadPayload(v){
  check(v?.schema===1&&Array.isArray(v.players)&&v.players.length===11&&v.opts&&typeof v.opts==="object","스쿼드 형식이 올바르지 않습니다.");
  const players=v.players.map(p=>({id:integer(p.id),grade:integer(p.grade,1,13),name:str(p.name,80),pos:str(p.pos,4)}));
  check(new Set(players.map(p=>p.id%1000000)).size===11,"중복 선수입니다.");
- const o=v.opts,opts={budget:integer(o.budget),salary:integer(o.salary,11,315),team:integer(o.team??0,0),formation:str(o.formation,12),style:str(o.style,20),grades:Array.isArray(o.grades)?o.grades.map(x=>integer(x,1,13)):[]};
+ const o=v.opts,opts={budget:integer(o.budget),salary:integer(o.salary,11,315),team:integer(o.team??0,0),formation:str(o.formation,12),style:str(o.style,20),grades:Array.isArray(o.grades)?o.grades.map(x=>integer(x,1,13)):[],...(o.game==="manager"?{game:"manager"}:{})};
  check(opts.grades.length>0&&opts.grades.length<=13,"강화 범위를 확인해 주세요.");
  return {schema:1,opts,mode:["performance","balanced","value"].includes(v.mode)?v.mode:"balanced",players};
 }

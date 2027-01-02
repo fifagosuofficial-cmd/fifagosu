@@ -21,6 +21,10 @@ SHARDS = 200
 # 거래 드묾: 최근 한 달 동안 가격이 바뀐 날이 10%도 안 되는 카드·강화. 매물이 없다는 뜻은 아니에요.
 QUIET_DAYS = 35
 QUIET_RATIO = 0.1
+# AI 스쿼드 추천용: 가격이 3일에 한 번꼴로는 움직이고 최근 7일 안에도 움직여야 해요.
+ACTIVE_RATIO = 0.3
+ACTIVE_RECENT = 7
+ACTIVE_MIN = 3
 RECO_SIDES = {          # 왼쪽·오른쪽을 가리는 포지션 묶음: (오른쪽, 왼쪽)
     "FB": ({"RB", "RWB"}, {"LB", "LWB"}), "WM": ({"RM"}, {"LM"}), "W": ({"RW", "RF"}, {"LW", "LF"}),
 }
@@ -93,6 +97,17 @@ def quiet(rows, since=""):
     return days >= QUIET_MIN and sum(a != b for a, b in zip(prices, prices[1:])) < QUIET_RATIO * days
 
 
+def active(rows, since=""):
+    """Whether AI squad may recommend this card/grade: a price that really moves, and moved within the last week.
+    Stricter than `not quiet`: a card that changed 4 times in 35 days is not marked quiet but is still hard to buy."""
+    prices = [value for day, value in rows if day >= since and valid(value)]
+    days = len(prices) - 1
+    if days < ACTIVE_MIN:
+        return days >= 0     # 막 나온 카드는 아직 판단할 수 없어 막지 않아요.
+    moved = [a != b for a, b in zip(prices, prices[1:])]
+    return sum(moved) >= ACTIVE_RATIO * days and any(moved[-ACTIVE_RECENT:])
+
+
 def quiet_since(dates):
     return (dt.date.fromisoformat(dates[-1]) - dt.timedelta(days=QUIET_DAYS)).isoformat() if dates else ""
 
@@ -103,18 +118,23 @@ def mark_quiet(data, only_missing=False):
     path = data / "market/pool.json"
     pool = load(path, {})
     dates = snapshot_dates(data)
-    if not pool.get("items") or not dates or (only_missing and "quiet" in pool):
+    if not pool.get("items") or not dates or (
+            only_missing and "quiet" in pool and (data / "market/active.json").exists()):
         return None
     since = quiet_since(dates)
-    masks = {}
+    masks, moving = {}, {}
     for shard in range(SHARDS):
         for card, grades in load(data / "market/all_card_history" / f"{shard}.json", {}).items():
             mask = sum(1 << (int(grade) - 1) for grade, rows in grades.items() if quiet(rows, since))
             if mask:
                 masks[int(card)] = mask
+            live = sum(1 << (int(grade) - 1) for grade, rows in grades.items() if active(rows, since))
+            if live:
+                moving[card] = live
     pool["items"] = [row[:4] + ([masks[row[0]]] if row[0] in masks else []) for row in pool["items"]]
     pool["quiet"] = {"days": QUIET_DAYS, "ratio": QUIET_RATIO, "minimum": QUIET_MIN}
     write(path, pool)
+    write(data / "market/active.json", {"ratio": ACTIVE_RATIO, "recent": ACTIVE_RECENT, "items": moving})
     return len(masks)
 
 

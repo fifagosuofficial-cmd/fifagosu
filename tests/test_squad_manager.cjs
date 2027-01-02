@@ -102,3 +102,9 @@ test("a ranker lineup maps to our two manager formations, others stay view-only"
  assert.equal(L.formation(line([0,3,4,6,7,9,11,17,18,19,25]),E),null);
  assert.deepEqual(L.rows(line([0,3,7,25,18])).map(r=>r.map(x=>L.NAMES[x[0]]).join(" ")),["ST","CAM","LB RB","GK"]);
 });
+
+test("cards the team's rankers really use in that role move up, and clear again",()=>{
+ const rows=[row(840000001,112),row(840000002,112)],q=()=>Object.fromEntries(E.alternatives(rows,manifest,opts,"balanced",Array(11).fill(null),2).map(c=>[c.id,c.quality]));
+ const before=q();E.setUsage([["CB",840000002,0,9,8],["ST",840000001,0,9,8]]);const after=q();E.setUsage(null);
+ assert.equal(before[840000001],before[840000002]);assert.ok(after[840000002]>after[840000001]+2);assert.deepEqual(q(),before);
+});

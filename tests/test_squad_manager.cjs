@@ -1,7 +1,7 @@
 /* 감독모드 스쿼드: 랭커가 실제로 세우는 카드(가운데 공미=ST, 양옆 공미=윙어)를 기준으로 골라요 */
 const test=require("node:test"),assert=require("node:assert/strict");
 const E=require("../site/assets/js/squad-engine.js");
-const stats=["sprintspeed","acceleration","finishing","stamina","strength","heading","standingtackle","interceptions","crossing","dribbling","shortpassing","agility","balance"];
+const stats=["sprintspeed","acceleration","finishing","stamina","strength","heading","standingtackle","interceptions","crossing","dribbling","shortpassing","agility","balance","longshots","positioning","vision","longpassing","ballcontrol","reactions","marking","slidingtackle","aggression","jumping"];
 const manifest={stats,teams:[]},opts={game:"manager",formation:"41230",budget:1e9,salary:315,team:0,grades:[8],style:"balanced",roles:{},traitMode:"prefer"};
 const row=(id,base,{pay=27,height=183,traits=[],v={},quiet=0,active=8191}={})=>[id,"P"+id,"T",pay,base,Array(13).fill(1e6),3,stats.map(k=>v[k]??base),[],"",10,height,traits,{},quiet,active];
 const files={};[..."GK CB LB RB CDM CM CAM ST CF LM RM LW RW LWB RWB".split(" ")].forEach((p,i)=>{files[p]=Array.from({length:4},(_,j)=>row(100000000+i*100+j,110))});
@@ -20,15 +20,28 @@ test("the same card listed in two positions appears once, at its best OVR",()=>{
  const a=row(1000001,115),b=row(1000001,120),m=E.mergeRows([[a],[b]],["CAM","ST"]);
  assert.equal(m.length,1);assert.equal(m[0][4],120);assert.equal(m[0][16],"ST");assert.equal(a.length,16);
 });
-test("height counts for centre backs; weak foot never does",()=>{
+test("height counts for centre backs; weak foot only for the attacking midfielders",()=>{
  const pick=(x,y)=>E.solve(catalog({...files,CB:[x,y,row(3,90),row(4,90)]}),manifest,opts).players.filter(p=>p.pos==="CB").sort((p,q)=>q.quality-p.quality)[0].id;
  assert.equal(pick(row(1,115,{height:192}),row(2,115,{height:178})),1);
- const weak=row(5,115),strong=row(6,115);weak[6]=1;strong[6]=5;
- const q=E.solve(catalog({...files,CB:[weak,strong]}),manifest,opts).players.filter(p=>p.pos==="CB");assert.equal(q[0].quality,q[1].quality);
+ const pair=pos=>{const weak=row(700000005,115),strong=row(700000006,115);weak[6]=3;strong[6]=4;const cards=E.alternatives([weak,strong],manifest,opts,"balanced",Array(11).fill(null),E.FORMATIONS["41230"].indexOf(pos));return Object.fromEntries(cards.map(c=>[c.id,c.quality]))};
+ for(const pos of ["CB","CM","CDM"]){const q=pair(pos);assert.equal(q[700000005],q[700000006],pos)}
+ for(const pos of ["LAM","CAM","RAM"]){const q=pair(pos);assert.ok(q[700000006]>q[700000005],pos)}
+});
+test("a card out of position uses the OVR of the slot it plays in",()=>{
+ const keys=["sprintspeed","acceleration","finishing","longshots","positioning","shortpassing","vision","longpassing","dribbling","ballcontrol","agility","reactions"],m={stats:keys,teams:[]};
+ const r=row(900000003,120);r[7]=keys.map(k=>k==="shortpassing"||k==="vision"?100:110);
+ const one=(rows,i=9)=>E.alternatives(rows,m,opts,"balanced",Array(11).fill(null),i)[0];
+ const st=one(E.mergeRows([[r],[]],["ST","CAM"]));assert.ok(st.base<110&&st.base>104,String(st.base));assert.equal(st.ovr,st.base+15);
+ const cam=r.slice();cam[4]=117;assert.equal(one(E.mergeRows([[r],[cam]],["ST","CAM"])).base,117);
+});
+test("the build skips traits the card already has",()=>{
+ assert.equal(E.managerBuild("CM",[]).grade8,"2개의 심장");assert.equal(E.managerBuild("CM",["2개의 심장"]).grade8,"라인 브레이커");assert.equal(E.managerBuild("CAM",["2개의 심장","라인 브레이커"]).grade8,"아크로바틱 피니셔");
+ assert.equal(E.managerBuild("LB",[]).coach[2],"좌측 수비 강화");assert.equal(E.managerBuild("RB",[]).coach[2],"우측 수비 강화");
+ for(const f of E.MANAGER_FORMATIONS)for(const p of E.FORMATIONS[f]){const b=E.managerBuild(p,["승부욕"]);assert.equal(b.coach.length,3);assert.ok(b.grade5&&b.grade5!=="승부욕"&&b.grade8&&b.grade11)}
 });
 test("rarely traded cards are never recommended in manager mode",()=>{
  const f=Object.fromEntries(Object.entries(files).map(([p,rows],i)=>[p,[row(800000000+i,125,{quiet:8191}),row(810000000+i,125,{active:0}),...rows]]));
- for(const mode of ["performance","balanced","value"]){const r=E.solve(catalog(f),manifest,opts,mode);assert.ok(r.ok);assert.ok(r.players.every(p=>p.active&&!p.quiet&&p.base===110),mode)}
+ for(const mode of ["performance","balanced","value"]){const r=E.solve(catalog(f),manifest,opts,mode);assert.ok(r.ok);assert.ok(r.players.every(p=>p.active&&!p.quiet&&p.id<800000000),mode)}
 });
 test("salary and budget targets follow the measured shares",()=>{
  const t=E.targets(opts),sum=k=>E.FORMATIONS["41230"].reduce((n,p)=>n+t[p][k],0);

@@ -56,4 +56,13 @@ test("leftover budget is spent on better cards",()=>{
 test("goalkeepers up to 185cm are preferred to taller ones",()=>{
  const pick=(...h)=>E.solve(catalog({...files,GK:h.map((x,i)=>row(600000001+i,115,{height:x}))}),manifest,opts).players[0].height;
  assert.equal(pick(194,185),185);assert.equal(pick(190,188),188);assert.equal(pick(206,184),184);
+ // 더 강한 큰 키퍼가 있어도 188cm 이하를 골라요. 없으면 가장 작은 키예요.
+ const strong=(...xs)=>E.solve(catalog({...files,GK:xs.map(([h,b],i)=>row(600000001+i,b,{height:h}))}),manifest,opts).players[0].height;
+ assert.equal(strong([196,125],[188,105]),188);assert.equal(strong([196,125],[190,105]),190);
+});
+
+test("one player does not take most of the budget unless rankers really use the card",()=>{
+ const o={...opts,grades:[8],budget:1e9},star=id=>{const c=row(id,121,{height:178});c[5]=Array(13).fill(5.5e8);return c};
+ const has=id=>{const r=E.solve(catalog({...files,LW:[star(id),...files.LW]},o),manifest,o,"performance");assert.ok(E.validate(r,o));return r.players.some(p=>p.id===id)};
+ assert.equal(has(999000111),false);assert.equal(has(848202652),true);
 });

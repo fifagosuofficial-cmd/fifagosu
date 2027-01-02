@@ -68,6 +68,7 @@ const ROLE=p=>p==="GK"?"GK":p==="CB"?"CB":/^[LR]W?B$/.test(p)?"FB":/^[LR][MW]$/.
    SLOT_OVR: 게임의 포지션 OVR 계산식. 카드 목록의 능력치와 OVR에서 거꾸로 구했고 90%가 정확히 같고 99.7%가 ±1 안이에요.
    stats   : 그 자리 OVR이 같을 때 랭커가 더 고르는 능력치. 값은 능력치 1이 OVR 몇 점 몫인지예요.
    peak    : 골키퍼 키. [가장 좋은 최소, 최대, 벗어난 1cm당 감점]. 랭커 키퍼는 185cm 이하가 41%(전체 키퍼는 13%), 188cm 이하가 71%예요.
+             상위 120명 경기에서도 185cm 이하가 선방률이 가장 높고 189~192cm가 가장 낮았어요.
    height  : [기준 cm, 1cm당 점수]. weak 는 약발 4 이상일 때 더하는 점수(공미 세 자리는 랭커 카드의 95%가 약발 4 이상).
    traits  : 카드가 원래 가진 특성의 점수. pay 는 급여 평균, bp 는 카드 가격 중앙값(억)이에요. */
 const SLOT_OVR={
@@ -78,7 +79,7 @@ const SLOT_OVR={
  CAM:{sprintspeed:.029,acceleration:.039,finishing:.071,longshots:.051,positioning:.096,shortpassing:.15,vision:.141,longpassing:.044,dribbling:.132,ballcontrol:.14,agility:.025,reactions:.077},
  WM:{sprintspeed:.059,acceleration:.064,finishing:.062,positioning:.082,shortpassing:.103,vision:.072,crossing:.103,longpassing:.051,dribbling:.153,ballcontrol:.118,reactions:.077,stamina:.05}};
 const MANAGER={
- GK:{pay:19.3,bp:4.4,saver:true,stats:{gkreflexes:.3,gkdiving:.2,reactions:.1,jumping:.05},peak:[183,185,.6],traits:{"GK 적극적 크로스 수비":2.5,"강철몸":2}},
+ GK:{pay:19.3,bp:4.4,saver:true,stats:{gkreflexes:.3,gkdiving:.2,reactions:.1,jumping:.05},peak:[183,185,1],traits:{"GK 적극적 크로스 수비":2.5,"강철몸":2}},
  FB:{pay:25.8,bp:12.6,saver:true,stats:{crossing:.3,stamina:.25,dribbling:.2,acceleration:.15,sprintspeed:.1},traits:{"스피드 드리블러":2,"테크니컬 드리블러":1.5,"얼리 크로스 선호":1.5}},
  CB:{pay:29.9,bp:26.9,stats:{standingtackle:.3,sprintspeed:.14,balance:.1,heading:.1,acceleration:.05,aggression:.05,strength:.05},height:[188,.34],traits:{"블로커":2.3,"타이탄":1.3}},
  CDM:{pay:29.7,bp:18.8,stats:{standingtackle:.12,stamina:.08,longshots:.05,aggression:.05},height:[185,.5],traits:{"타이탄":3,"승부욕":.5,"플레이 메이커":.5,"2개의 심장":.5}},
@@ -209,6 +210,18 @@ function score(c,mode,opts,target){
  // Prefer high-pay core players and efficient fullbacks/GK without forcing a rigid per-slot cap.
  return c.quality*strength*priority+pop-cost*Math.log1p(relative)-(saver?1.15:.65)*excess-(saver?.18:.72)*shortage-gap*.12-(saver?1.5:.3)*Math.log1p(Math.max(0,relative-1));
 }
+/* 감독모드 골키퍼는 키가 먼저예요. 188cm 이하가 있으면 그중에서만 고르고, 없으면 가장 작은 키 쪽에서 골라요. */
+const KEEPER_MAX=188;
+function shortKeepers(list,pos,opts){
+ if(pos!=="GK"||!isManager(opts)||!list.length)return list;
+ const fair=list.filter(c=>c.height&&c.price<=opts.budget*.25),from=fair.length?fair:list;
+ const min=Math.min(...from.map(c=>c.height||999)),limit=min<=KEEPER_MAX?KEEPER_MAX:min+1,short=from.filter(c=>c.height&&c.height<=limit);
+ return short.length?short:list;
+}
+/* 한 선수에게 쓸 수 있는 예산 비율. 한 명에게 몰리면 다른 자리가 약해져요.
+   랭커 5명 이상이 그 자리에 쓰는 검증된 카드는 두 배까지 허용해요. */
+const ONE_PLAYER={performance:.25,balanced:.2,value:.16};
+const withinShare=(c,share,opts)=>c.price<=opts.budget*share*(c.used>=5?2:1);
 function unique(xs){const seen=new Set();return xs.filter(c=>{const k=c.id+":"+c.grade;if(seen.has(k))return false;seen.add(k);return true})}
 function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
  const all=[];
@@ -218,6 +231,7 @@ function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
    for(const g of grades){const c=candidate(row,pos,g,opts,keys);if(c&&(lock||c.active)&&(!ban||c.pid!==ban.id%1000000))all.push(c)}
  }
  if(lock)return all;
+ const keepers=shortKeepers(all,pos,opts);if(keepers!==all){all.length=0;for(const c of keepers)all.push(c)}
  // Retain strong cards as well as cheap/low-pay and different price bands.
  // Do not fill a squad with a severely underpowered bargain just to meet wage limits.
  // Benchmark only candidates affordable within a generous position allocation.
@@ -226,8 +240,8 @@ function poolFor(rows,pos,opts,keys,mode,lock,ban,target,wide=false){
  if(!Number.isFinite(top))for(const c of all)top=Math.max(top,c.ovr);
  const eligible=wide?all.slice():all.filter(c=>c.ovr>=top-12||c.matched?.length>0&&opts.traitMode!=="stats"&&!isManager(opts));
  all.length=0;for(const c of eligible)all.push(c);
- // 성능형이 아니면 한 선수에게 예산이 몰리지 않게 해요. 넓은 재탐색에서는 풀어요.
- if(mode!=="performance"&&!wide){const fair=all.filter(c=>c.price<=target.budget*1.6);if(fair.length){all.length=0;for(const c of fair)all.push(c)}}
+ // 한 선수에게 예산이 몰리지 않게 해요. 넓은 재탐색에서는 풀어요.
+ if(!wide){const fair=all.filter(c=>withinShare(c,ONE_PLAYER[mode]||.2,opts));if(fair.length){all.length=0;for(const c of fair)all.push(c)}}
  const byScore=(a,b)=>score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id;
  all.sort(byScore);
  const buckets=new Map();
@@ -281,7 +295,7 @@ function solve(catalog,manifest,opts,mode="balanced",locks={},bans={},wide=false
      for(const state of next){const bucket=wide?state.pay+":"+Math.floor(state.price/(Math.max(1,opts.budget)/20)):state.pay;const n=byPay.get(bucket)||0;if(n>=5)continue;byPay.set(bucket,n+1);kept.push(state);if(kept.length>=(wide?120:64))break}
      beam=kept;
    }
-   for(const s of beam)if(s.players.length===11){const field=s.players.filter(p=>p.pos!=="GK");const sorted=field.map(p=>p.ovr).sort((a,b)=>a-b);const median=(sorted[4]+sorted[5])/2;if(s.players.some(p=>!locks[p.slot]&&p.ovr<median-18))continue;finalists.push(s)}
+   for(const s of beam)if(s.players.length===11){const field=s.players.filter(p=>p.pos!=="GK");const sorted=field.map(p=>p.ovr).sort((a,b)=>a-b);const median=(sorted[4]+sorted[5])/2;if(s.players.some(p=>!locks[p.slot]&&p.ovr<median-18&&!(p.pos==="GK"&&isManager(opts))))continue;finalists.push(s)}
  }
  const bestQuality=Math.max(...finalists.map(s=>s.total));
  // Try to fill all 315, without sacrificing more than 2 points per player on our score.
@@ -292,9 +306,10 @@ function solve(catalog,manifest,opts,mode="balanced",locks={},bans={},wide=false
 /* 남은 예산으로 전력을 더 올려요. 한 명 또는 두 명을 함께 바꿔 보며 선수 점수 합이 오르는 교체만 반복해요.
    가성비형은 예산의 70%까지만 더 써요. */
 function spend(catalog,keys,opts,mode,result,locks,bans){
- if(mode!=="balanced")return fill(catalog,keys,opts,mode,result,locks,bans,mode==="value"?1.6:Infinity);
- // 밸런스형은 고르게 나눠 쓰고, 그래도 예산이 8% 넘게 남으면 상한을 풀어요.
- for(const share of [1.6,3,Infinity]){result=fill(catalog,keys,opts,mode,result,locks,bans,share);if(result.price>=opts.budget*.92)break}
+ const share=ONE_PLAYER[mode]||.2;
+ result=fill(catalog,keys,opts,mode,result,locks,bans,share);
+ // 상한 안에서 고를 카드가 모자라 예산이 많이 남을 때만 상한을 조금 풀어요.
+ for(const extra of [.1,.25])if(mode!=="value"&&result.price<opts.budget*.9)result=fill(catalog,keys,opts,mode,result,locks,bans,share+extra);
  return result;
 }
 function fill(catalog,keys,opts,mode,result,locks,bans,share){
@@ -304,24 +319,27 @@ function fill(catalog,keys,opts,mode,result,locks,bans,share){
  const options=i=>{
    const pos=players[i].pos,ban=bans[i],key=pos+":"+(ban?i:"");
    if(cache.has(key))return cache.get(key);
-   const cap=share*result.targets[pos].budget,best=new Map();
+   const best=new Map();
    for(const row of catalog[pos]||[])for(const g of opts.grades){
      const c=candidate(row,pos,g,opts,keys);
-     if(!c||!c.active||c.price>cap||pos!=="GK"&&c.ovr<floor||ban&&c.pid===ban.id%1000000)continue;
+     if(!c||!c.active||!withinShare(c,share,opts)||pos!=="GK"&&c.ovr<floor||ban&&c.pid===ban.id%1000000)continue;
      const list=best.get(c.pay)||[];list.push(c);best.set(c.pay,list);
    }
+   if(pos==="GK"&&isManager(opts)){const ok=new Set(shortKeepers([...best.values()].flat(),pos,opts));for(const [k,l] of best)best.set(k,l.filter(c=>ok.has(c)))}
    // 급여별로, 더 비싸면서 점수가 낮은 카드는 버려요.
    const out=[];
    for(const list of best.values()){list.sort((a,b)=>a.price-b.price||b.quality-a.quality);let top=-Infinity;const keep=[];for(const c of list)if(c.quality>top+.05){top=c.quality;keep.push(c)}out.push(...keep.slice(-14))}
    cache.set(key,out);return out;
  };
  let price=result.price,pay=result.pay;
- for(let round=0;round<40;round++){
+ for(let round=0;round<80;round++){
    let pick=null;
    const moves=players.map((old,i)=>locks[i]?[]:options(i).filter(c=>c.id!==old.id||c.grade!==old.grade).map(c=>({i,c,gain:(c.quality-old.quality)*weight(old.pos),price:c.price-old.price,pay:c.pay-old.pay})));
    const fits=(dp,dw)=>price+dp<=budget&&pay+dw<=opts.salary&&pay+dw>=minPay;
    const free=(c,...skip)=>players.every((p,j)=>skip.includes(j)||p.pid!==c.pid);
-   for(const list of moves)for(const m of list)if(m.gain>(pick?.gain??.05)&&fits(m.price,m.pay)&&free(m.c,m.i))pick={gain:m.gain,set:[m]};
+   // 돈을 덜 쓰고 많이 오르는 교체부터 해요. 그래야 비싼 한 명 대신 여러 자리가 함께 좋아져요.
+   const unit=opts.budget*.005,rate=(gain,dp)=>gain/(unit+Math.max(0,dp));
+   for(const list of moves)for(const m of list)if(m.gain>.05&&rate(m.gain,m.price)>(pick?.rate??0)&&fits(m.price,m.pay)&&free(m.c,m.i))pick={gain:m.gain,rate:rate(m.gain,m.price),set:[m]};
    if(!pick){
      const short=moves.map(list=>[...list].sort((a,b)=>b.gain-a.gain).filter((m,k)=>k<45||m.price<0&&m.gain>-5&&k<400));
      for(let a=0;a<short.length;a++)for(let b=a+1;b<short.length;b++)for(const x of short[a]){
@@ -353,7 +371,8 @@ function alternatives(rows,manifest,opts,mode,players,slot,query="",excludeCurre
      out.push({...c,slot,weakAlternative:median!=null&&c.ovr<median-18});
    }
  }
- const sorted=out.sort((a,b)=>score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id);
+ const listed=manual?out:shortKeepers(out,pos,opts);
+ const sorted=listed.sort((a,b)=>score(b,mode,opts,target)-score(a,mode,opts,target)||(b.games??-1)-(a.games??-1)||a.price-b.price||a.id-b.id);
  if(!excludeCurrent)return sorted.slice(0,80);
  // Offer different real players first, prioritizing quality and wage utilization.
  // Weaker feasible candidates are explicitly marked, never used as automatic substitutes.

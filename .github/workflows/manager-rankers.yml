@@ -8,6 +8,9 @@ on:
       limit:
         description: "이번에 선발 명단을 받을 구단주 수"
         default: "500"
+      mode:
+        description: "both, manager, official"
+        default: "both"
 
 permissions:
   contents: write
@@ -32,9 +35,10 @@ jobs:
       - name: 랭킹과 선발 명단 모으기
         env:
           LIMIT: ${{ github.event.inputs.limit || '500' }}
+          MODE: ${{ github.event.inputs.mode || 'both' }}
         run: |
           pip install -q -r crawler/requirements.txt
-          python crawler/manager_rankers.py --limit "$LIMIT"
+          python crawler/manager_rankers.py --limit "$LIMIT" --mode "$MODE"
       - name: data 브랜치에 저장
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

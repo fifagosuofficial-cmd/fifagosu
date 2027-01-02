@@ -60,8 +60,8 @@ def test_simplified_navigation_and_retired_calculator(tmp_path):
     out.mkdir()
     (out / "calc.html").write_text("old", encoding="utf-8")
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["트렌드 리포트", "AI 스쿼드", "메타 연구소", "전적 진단", "킥킥"]
-    groups = [["소식", ["FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]]]
+    expected = ["트렌드 리포트", "메타 연구소", "전적 진단", "킥킥"]
+    groups = [["소식", ["FC온라인 공지", "패치노트", "이벤트 캘린더"]], ["시세", ["시세 동향", "카드 검색"]], ["강화·팩", ["강화 효율", "강화 시뮬레이터", "팩 오픈", "현질 효율"]], ["AI 스쿼드", ["AI 스쿼드 추천", "구단주 랭킹"]]]
     for file in ("index.html", "board/index.html", "news/index.html", "analysis/index.html", "patch/index.html", "sim/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         bubble = doc.select_one("nav.menu > a.nav-diag-feature .fg-diag-bubble")
@@ -168,7 +168,7 @@ def test_page_specific_middle_ad_positions(tmp_path):
     assert len(board.select('#fcBoardList > #fcBoardAd')) == 1
     assert len(board.select('[data-ad-slot="board-1"]')) == 1
     sq = soup("squad/index.html")
-    assert sq.select_one('[data-ad-slot="squad-1"]').find_next_sibling()["id"] == "sqOutput"
+    assert sq.select_one("#sqOutput").find_next_sibling()["data-ad-slot"] == "squad-1"
 
 def test_live_beta_notice_removed_but_offline_preview_retained(tmp_path):
     from bs4 import BeautifulSoup
@@ -315,7 +315,7 @@ def test_primary_menu_links_survive_spa_path_changes(tmp_path):
     from urllib.parse import urljoin
     out = tmp_path / "site"
     build.main(["--data", str(tmp_path / "missing"), "--out", str(out)])
-    expected = ["/analysis/", "/news/", "/patch/", "/events/", "/market/", "/cards", "/sim/", "/sim/enhance/", "/sim/pack/", "/sim/cash/", "/squad/", "/meta-lab/", "/diag", "/fun/"]
+    expected = ["/analysis/", "/news/", "/patch/", "/events/", "/market/", "/cards", "/sim/", "/sim/enhance/", "/sim/pack/", "/sim/cash/", "/squad/", "/managers/", "/meta-lab/", "/diag", "/fun/"]
     for file in ("index.html", "diag.html", "sim/index.html", "guide/index.html", "board/index.html", "news/index.html", "squad/index.html"):
         doc = BeautifulSoup((out / file).read_text("utf-8"), "html.parser")
         hrefs = [a["href"] for a in doc.select("nav.menu a")]

@@ -303,8 +303,11 @@ $("sqTabs").addEventListener("keydown",e=>{
 });
 /* 고른 팀컬러의 랭커 기록(감독모드·공식경기 따로). 하루 한 번 모은 파일만 읽어요. */
 const boards=new Map();let boardTeam=null,useRole="CAM";
-const USE_ROLES={manager:[["CAM"],["LAM · RAM","LAM","RAM"],["ST"],["CM"],["CDM"],["LB"],["CB"],["RB"],["GK"]],official:[["ST"],["CF"],["LW"],["RW"],["CAM"],["LM"],["RM"],["CM"],["CDM"],["LB"],["CB"],["RB"],["GK"]]};
-const useRoles=()=>USE_ROLES[gameMode()].map(([label,...pos])=>[label,pos.length?pos:[label]]);
+/* 기용 순위 탭은 지금 고른 포메이션의 자리 그대로(공격부터 키퍼까지) */
+const useRoles=()=>{const f=$("sqFormation").value;return [...new Set(LINES[f].flat().map(i=>FORM[f][i]))]};
+const DATA_ROLE={LWB:"LB",RWB:"RB"},NEAR_ROLE={LM:["LAM","LW"],RM:["RAM","RW"],LAM:["LM","LW"],RAM:["RM","RW"],LW:["LM"],RW:["RM"],CF:["ST"],CAM:["CF"]},USE_MIN=8;
+/* 그 자리 기록이 너무 적으면 바로 옆 성격의 자리 기록까지 합쳐서 보여 줘요. */
+function useSource(role,seat){const own=DATA_ROLE[role]||role;return seat(own)>=USE_MIN?[own]:[own,...(NEAR_ROLE[role]||[]).filter(r=>seat(r)>0)]}
 function teamBoard(team,game=gameMode()){
  const id=(game==="manager"?"":"official/")+"team/"+team;
  if(!boards.has(id))boards.set(id,fetch("/assets/managers/"+id+".json?v="+encodeURIComponent(ver)).then(r=>r.status===404?null:r.ok?r.json():Promise.reject(Error("랭커 기록을 불러오지 못했어요."))).catch(e=>{boards.delete(id);throw e}));
@@ -323,15 +326,14 @@ async function loadTeamBoard(){
 }
 const cardInfo=id=>{const c=boardTeam.cards[id];return c?{id:+id,pid:id%1000000,name:c[0],season:c[1],pay:c[2],traits:c[3],prices:c[4]}:null};
 function showBoard(){
- // 기용 순위: 고른 가격대의 선발 중 몇 %가 이 카드를 그 자리에 썼는지
- const tier=$("sqUseTier").value,use=boardTeam.use.filter(u=>tier==="all"||u[2]===+tier),total=tier==="all"?boardTeam.tiers.reduce((a,b)=>a+b,0):boardTeam.tiers[+tier];
- const roles=useRoles().filter(([,pos])=>use.some(u=>pos.includes(u[0])));
- if(!roles.some(r=>r[0]===useRole)&&roles.length)useRole=roles[0][0];
- $("sqUseRole").innerHTML=roles.map(([k])=>'<button type="button" data-use-role="'+k+'" aria-pressed="'+(k===useRole)+'">'+k+"</button>").join("");
- const sum=new Map();
- for(const [pos,id,,n,grade] of use){if(!roles.find(r=>r[0]===useRole)?.[1].includes(pos))continue;const x=sum.get(id)||{n:0,top:0,grade};x.n+=n;if(n>x.top){x.top=n;x.grade=grade}sum.set(id,x)}
+ // 기용 순위: 고른 가격대에서 그 자리를 세운 선발 중 몇 %가 이 카드를 썼는지
+ const tier=$("sqUseTier").value,inTier=t=>tier==="all"||t===+tier,roles=useRoles(),seat=role=>(boardTeam.seats||[]).reduce((n,[r,t,c])=>n+(r===role&&inTier(t)?c:0),0);
+ if(!roles.includes(useRole))useRole=roles[0];
+ $("sqUseRole").innerHTML=roles.map(k=>'<button type="button" data-use-role="'+k+'" aria-pressed="'+(k===useRole)+'">'+k+"</button>").join("");
+ const from=useSource(useRole,seat),total=from.reduce((n,x)=>n+seat(x),0),sum=new Map();
+ for(const [pos,id,t,n,grade] of boardTeam.use){if(!inTier(t)||!from.includes(pos))continue;const x=sum.get(id)||{n:0,top:0,grade};x.n+=n;if(n>x.top){x.top=n;x.grade=grade}sum.set(id,x)}
  const rows=[...sum].map(([id,x])=>({...x,c:cardInfo(id)})).filter(x=>x.c).sort((a,b)=>b.n-a.n||a.c.id-b.c.id).slice(0,20),best=rows[0]?.n||1;
- $("sqUse").innerHTML=rows.length?rows.map((x,i)=>'<div class="sq-line sq-use-row"><em>'+(i+1)+"</em>"+photo(x.c)+'<span class="sq-who"><b>'+seasonBadge(x.c)+"<span>"+esc(x.c.name)+"</span></b><small class=\"sq-trait-line\">급여 "+x.c.pay+" · "+(x.c.traits.map(FGLineup.trait).join("")||"신특 없음")+"</small></span><button type=\"button\" data-put=\""+x.c.id+":"+x.grade+"\">"+x.grade+"강 "+(x.c.prices[x.grade-1]?shortMoney(x.c.prices[x.grade-1]*1e4):"시세 없음")+' ＋</button><span class="sq-share" style="--w:'+Math.round(x.n/best*100)+'%">'+(x.n/total*100).toFixed(x.n/total<.1?1:0)+"%</span></div>").join("")+'<p class="sq-note">이 팀컬러 카드를 8명 이상 쓴 '+(boardTeam.game==="manager"?"감독모드":"공식경기")+' 선발 '+total+"개 기준이에요. 강화는 가장 흔한 단계, ＋를 누르면 경기장에 넣어요.</p>":'<p class="sq-empty-note">이 가격대는 아직 기록이 없어요.</p>';
+ $("sqUse").innerHTML=rows.length?rows.map((x,i)=>'<div class="sq-line sq-use-row"><em>'+(i+1)+"</em>"+photo(x.c)+'<span class="sq-who"><b>'+seasonBadge(x.c)+"<span>"+esc(x.c.name)+"</span></b><small class=\"sq-trait-line\">급여 "+x.c.pay+" · "+(x.c.traits.map(FGLineup.trait).join("")||"신특 없음")+"</small></span><button type=\"button\" data-put=\""+x.c.id+":"+x.grade+"\">"+x.grade+"강 "+(x.c.prices[x.grade-1]?shortMoney(x.c.prices[x.grade-1]*1e4):"시세 없음")+' ＋</button><span class="sq-share" style="--w:'+Math.round(x.n/best*100)+'%">'+(x.n/total*100).toFixed(x.n/total<.1?1:0)+"%</span></div>").join("")+'<p class="sq-note">이 팀컬러 카드를 8명 이상 쓴 '+(boardTeam.game==="manager"?"감독모드":"공식경기")+" 선발 중 "+from.join("·")+" 자리가 있는 "+total+"개 기준이에요."+(from.length>1?" "+useRole+" 기록이 적어 비슷한 자리를 합쳤어요.":"")+" 강화는 가장 흔한 단계, ＋를 누르면 경기장에 넣어요.</p>":'<p class="sq-empty-note">이 가격대는 아직 기록이 없어요.</p>';
  bindPhotos($("sqUse"));
  $("sqRankers").innerHTML=boardTeam.squads.length?boardTeam.squads.map((q,i)=>{const f=boardTeam.game==="manager"?FGLineup.formation(q.p):FGLineup.official(q.p);return '<div class="sq-line sq-ranker-row"><em>'+q.rank.toLocaleString("ko-KR")+'위</em><span class="sq-who"><b><span>'+esc(q.name)+"</span></b><small>"+"구단가치 "+shortMoney(q.value*1e4)+" · "+esc(q.form)+'</small></span><span class="sq-end"><small>선발 11명</small><b>'+(q.total?shortMoney(q.total*1e4):"—")+"</b></span>"+(f?'<button type="button" data-lineup="'+i+'">불러오기</button>':'<a href="/managers/?'+(boardTeam.game==="manager"?"":"mode=official&")+'name='+encodeURIComponent(q.name)+'">보기</a>')+"</div>"}).join("")+'<p class="sq-note">랭킹 순서이고, 선발은 그 구단주의 최근 경기 기준이에요.</p>':'<p class="sq-empty-note">상위 구단주 중에는 이 팀컬러가 아직 없어요.</p>';
 }
@@ -351,8 +353,7 @@ async function cardAt(i,id,grade,opts){
 $("sqUse").addEventListener("click",async e=>{
  const b=e.target.closest("[data-put]");if(!b||task||slotBusy)return;
  if(!results[active]?.ok&&!startManual())return;
- const [id,grade]=b.dataset.put.split(":").map(Number),manager=currentOpts.game==="manager",want=useRoles().find(r=>r[0]===useRole)[1].map(p=>manager&&p==="ST"?"CAM":p),r=results[active],pos=FORM[currentOpts.formation];
- const near=manager?{LM:"LAM",RM:"RAM"}:{LWB:"LB",RWB:"RB"},side={LW:"LM",RW:"RM",LM:"LW",RM:"RW",CF:"ST"},open=names=>pos.map((p,i)=>i).filter(i=>names.includes(near[pos[i]]||pos[i])&&!locks[i]),exact=open(want),slots=exact.length||manager?exact:open(want.map(p=>side[p]));
+ const [id,grade]=b.dataset.put.split(":").map(Number),r=results[active],pos=FORM[currentOpts.formation],slots=pos.map((p,i)=>i).filter(i=>pos[i]===useRole&&!locks[i]);
  const old=r.players.findIndex(p=>p&&p.pid===id%1000000),slot=old>=0?old:slots.find(i=>!r.players[i])??slots.sort((a,b)=>r.players[a].price-r.players[b].price)[0];
  if(slot==null){status("이 포메이션에는 넣을 자리가 없어요.",true);return}
  b.disabled=true;

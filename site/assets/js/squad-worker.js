@@ -13,7 +13,7 @@ self.onmessage=async e=>{
    const manifest=await load("manifest");
    const positions=FGSquad.FORMATIONS[opts.formation];
    if(!positions)throw Error("포메이션 오류");
-   const catalog=Object.fromEntries(await Promise.all([...new Set(positions)].map(async p=>[p,await load(p)])));
+   const catalog=Object.fromEntries(await Promise.all([...new Set(positions)].map(async p=>{const names=FGSquad.sources(p,opts);return [p,FGSquad.mergeRows(await Promise.all(names.map(load)),names)]})));
    const results={};
    for(const [i,mode] of modes.entries()){
      self.postMessage({id,progress:{mode,index:i+1,total:modes.length,done:i}});

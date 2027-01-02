@@ -152,6 +152,12 @@ function slotBase(pos,base,stats,keys,natural,bases){
  return Math.round(sum);
 }
 /* 그 자리 OVR이 바탕이고, 랭커가 더 고르는 능력치·키·약발·원래 특성·랭커 사용을 OVR 점수로 바꿔 더해요. */
+/* 고른 팀컬러의 감독모드 랭커가 실제로 그 자리에 쓴 횟수. 팀 기록 파일(/assets/managers/team/…)의 use 목록에서 만들어요. */
+let teamUse=null;
+function setUsage(use){
+ teamUse=Array.isArray(use)&&use.length?{}:null;
+ for(const [role,id,,n] of teamUse?use:[]){const k=role==="ST"?"CAM":MROLE(role),m=teamUse[k]||={};m[id]=(m[id]||0)+n}
+}
 function managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id){
  const role=MROLE(pos),m=MANAGER[role];let q=ovr;
  for(const [k,w] of Object.entries(m.stats)){const v=stats?.[keys.indexOf(k)];if(Number.isFinite(v)&&v>0)q+=w*(v+bonus-ovr)}
@@ -160,7 +166,8 @@ function managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id){
  if(m.weak&&weak>=4)q+=m.weak;
  const matched=Object.keys(m.traits).filter(t=>(traits||[]).includes(t)),used=RANKER_USE[role]?.[id]||0;
  for(const t of matched)q+=m.traits[t];
- return {quality:q+Math.min(2.5,Math.log1p(used)*.7),matched,used};
+ const team=teamUse?.[role]?.[id]||0;
+ return {quality:q+Math.min(2.5,Math.log1p(used)*.7)+Math.min(4,Math.log1p(team)*1.4),matched,used:Math.max(used,0),team};
 }
 /* 선수에게 권할 특성 3개와 훈련코치 3명. 이미 가진 특성은 건너뛰어요. */
 function managerBuild(pos,traits){
@@ -197,11 +204,11 @@ function candidate(row,pos,grade,options,keys){
  if(bonus==null)return null;
  if(isManager(options)){
    const own=slotBase(pos,base,stats,keys,natural,bases);if(!safe(own))return null;
-   const ovr=own+bonus,m=MANAGER[MROLE(pos)],{quality:fit,matched,used}=managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id);
+   const ovr=own+bonus,m=MANAGER[MROLE(pos)],{quality:fit,matched,used,team:teamUsed}=managerQuality(pos,ovr,bonus,stats,keys,height,traits,weak,id);
    // 풀백·센터백 포지션이 없는 멀티 선수는 조금 뒤로. 본업 풀백이 마땅치 않을 때 올라와요.
    const quality=fit-(MROLE(pos)==="FB"&&bases&&!WIDE.some(p=>bases[p])?1.5:0)-(/AM$|^[LR]M$/.test(pos)&&!attackTrait({traits})?8:0);
    const core=Object.keys(m.stats).map(k=>[k,stats?.[keys.indexOf(k)]]).filter(x=>Number.isFinite(x[1])&&x[1]>0).map(([k,v])=>[k,v+bonus]);
-   return {id,pid:id%1000000,name,season,pay,base:own,grade,price,ovr,weak,quality,pos,natural:natural||pos,core,teams:teams||[],at,detail:core.length>0,games:Number.isInteger(games)&&games>=0?games:null,used,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
+   return {id,pid:id%1000000,name,season,pay,base:own,grade,price,ovr,weak,quality,pos,natural:natural||pos,core,teams:teams||[],at,detail:core.length>0,games:Number.isInteger(games)&&games>=0?games:null,used,teamUsed,height:height||null,matched,traits,foot,stats:stats||[],prices:prices||[],quietGrades,activeGrades,quiet:isQuiet(quietGrades,grade),active:trades(quietGrades,activeGrades,grade)};
  }
  const role=ROLE(pos),group=ROLE_PROFILES[pos]||ROLE_PROFILES[role]||{},selected=options.roles?.[pos]||options.roles?.[role]||options.style,profile=group[selected]||group.balanced||{traits:[],stats:[]},tactical=[...new Set([...(STYLES[options.style]||{})[role]||[],...profile.stats])],coreKeys=[...new Set([...(CORE[pos]||[]),...tactical])];
  const vals=coreKeys.map(k=>[k,stats?.[keys.indexOf(k)]]).filter(x=>Number.isFinite(x[1])&&x[1]>0);
@@ -460,5 +467,5 @@ function refineSeed(catalog,manifest,opts,mode,seed,locks={},bans={}){
  return validate(r,opts,locks)?r:null;
 }
 const NEW_TRAITS=["아크로바틱 피니셔","크로스 포쳐","라인 브레이커","와일드 태클러","체이서","2개의 심장","파이터","GK 빠른 반응","커맨더","GK 공중볼 장악","블로커","스피드스터","타이탄","트릭스터","레이저 슈터","프레데터","GK 데드아이"];
-return {place,NEW_TRAITS,MANAGER,MANAGER_FORMATIONS,MANAGER_TACTICS,managerBuild,sources,mergeRows,isManager,FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade,refineSeed};
+return {place,setUsage,NEW_TRAITS,MANAGER,MANAGER_FORMATIONS,MANAGER_TACTICS,managerBuild,sources,mergeRows,isManager,FORMATIONS,LINES,LABELS,CORE,BONUS,solve,validate,targets,gradeRange,alternatives,manualSearch,changeGrade,refineSeed};
 });

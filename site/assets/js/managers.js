@@ -3,6 +3,12 @@
 "use strict";
 const $=id=>document.getElementById(id),esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ver=new URL(document.currentScript.src).searchParams.get("v")||"",IMG="https://fco.dn.nexoncdn.co.kr/live/externalAssets/common/";
+/* 배포 순간에 열려 새 파일과 예전 파일이 섞이면, 이 화면의 스크립트를 새로 받아 한 번만 다시 열어요. */
+if(!(window.FGLineup?.feet&&window.FGSquad?.place)){
+ const key="fg-refresh-"+ver;let done=true;try{done=sessionStorage.getItem(key)==="1";sessionStorage.setItem(key,"1")}catch(e){}
+ if(!done)Promise.all([...document.scripts].map(s=>s.src).filter(s=>s.startsWith(location.origin+"/")).map(s=>fetch(s,{cache:"reload"}).catch(()=>null))).then(()=>location.reload());
+ return;
+}
 const norm=s=>String(s||"").toLowerCase().replace(/\s+/g,"");
 const json=(url,opt)=>fetch(url,opt).then(async r=>{const j=await r.json().catch(()=>null);if(!r.ok)throw Object.assign(Error(j?.message||"불러오지 못했어요."),{status:r.status});return j});
 /* 만 BP → 1,553억 · 1.2조 */
@@ -56,10 +62,24 @@ const badge=(id,season)=>{const u=seasons[Math.floor(id/1e6)];return u?'<img cla
 function pitch(q){
  return '<div class="sq-field mg-field">'+window.FGLineup.rows(q.p).map(line=>'<div class="sq-row">'+line.map(([pos,id,g,price,base])=>{
    const c=q.cards[id]||{},t=(c.traits||[]).map(window.FGLineup.trait).join("");
-   const ovr=base?base+window.FGSquad.BONUS[g]:null;return '<a class="sq-token" href="/cards?card='+id+'" title="'+esc(c.name||"")+' 상세 능력치"><span class="sq-photo"><img alt="" loading="lazy" src="'+IMG+"playersAction/p"+id+'.png" data-fallback="'+IMG+"players/p"+id%1000000+'.png"><span class="sq-ovr">'+(ovr?"<b>"+ovr+"</b>":"")+'<small>'+window.FGLineup.NAMES[pos]+"</small></span>"+chip(g)+(c.foot?window.FGLineup.feet(c.foot[0],c.foot[1]):"")+'</span><span class="sq-token-name">'+badge(id,c.season)+"<span>"+esc(c.name||"이름 확인 중")+"</span></span><span class=\"sq-token-price\">"+[price?money(price):"",c.pay?"급여 "+c.pay:""].filter(Boolean).join(" · ")+"</span>"+(t?'<span class="sq-token-traits">'+t+"</span>":"")+"</a>";
+   const ovr=base?base+window.FGSquad.BONUS[g]:null;return '<a class="sq-token" href="/cards?card='+id+'" title="'+esc(c.name||"")+' 상세 능력치"><span class="sq-photo"><img alt="" loading="lazy" src="'+IMG+"playersAction/p"+id+'.png" data-fallback="'+IMG+"players/p"+id%1000000+'.png"><span class="sq-ovr">'+(ovr?"<b>"+ovr+"</b>":"")+'<small>'+window.FGLineup.NAMES[pos]+"</small></span>"+chip(g)+(c.foot?window.FGLineup.feet(c.foot[0],c.foot[1]):"")+'</span><span class="sq-token-name">'+badge(id,c.season)+"<span>"+esc(c.name||"이름 확인 중")+"</span></span><span class=\"sq-token-price\">"+[price?money(price):"",c.pay?"급여 "+c.pay:""].filter(Boolean).join(" · ")+"</span>"+'<span class="sq-token-traits" data-owner-trait="'+id+'">'+t+"</span></a>";
  }).join("")+"</div>").join("")+"</div>";
 }
 function bind(root){root.querySelectorAll("img").forEach(el=>el.addEventListener("error",()=>{if(el.dataset.trait){el.outerHTML='<i class="fg-trait-text">'+esc(el.dataset.trait)+"</i>";return}if(el.dataset.season){el.outerHTML='<i class="sq-season-text">'+esc(el.dataset.season)+"</i>";return}if(el.dataset.fallback){el.src=el.dataset.fallback;delete el.dataset.fallback}else el.style.visibility="hidden"}))}
+/* 구단주가 직접 단 신규 특성(8강). 카드가 원래 가진 특성 뒤에 ＋로 붙여요. */
+const GOLD=Object.fromEntries(window.FGSquad.NEW_TRAITS.map(t=>[window.FGLineup.ICONS[t],t]));
+async function ownerTraits(name,q,mine){
+ const note=$("mgTraitNote");if(!note)return;
+ try{
+   const r=await json("/api/owner-traits?nickname="+encodeURIComponent(name)+"&mode="+matchtype()+"&cards="+q.p.map(x=>x[1]+"-"+x[2]).join(","),{signal:AbortSignal.timeout(20000)});if(mine!==seq)return;
+   let n=0;
+   for(const el of $("mgDetail").querySelectorAll("[data-owner-trait]")){
+     const added=(r.traits[el.dataset.ownerTrait]||[]).map(i=>GOLD[i]).filter(Boolean);if(!added.length)continue;n++;
+     el.insertAdjacentHTML("beforeend",'<i class="sq-trait-add" aria-label="구단주가 단 신규 특성"><b>＋</b>'+added.map(window.FGLineup.trait).join("")+"</i>");
+   }
+   note.textContent=n?"＋ 뒤의 그림은 이 구단주가 직접 단 신규 특성이에요.":"이 구단주가 단 신규 특성은 확인되지 않아요.";bind($("mgDetail"));
+ }catch(e){if(mine===seq)note.textContent="구단주가 단 신규 특성을 지금은 가져오지 못했어요."}
+}
 async function open(name,scroll=true){
  const mine=++seq,row=data?.rows.find(r=>r[1]===name)||data?.rows.find(r=>norm(r[1])===norm(name));if(row)name=row[1];
  picked=name;document.querySelectorAll(".mg-row").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.name===name)));
@@ -72,7 +92,7 @@ async function open(name,scroll=true){
  try{
    const q=await squadOf(row,name);if(mine!==seq)return;
    const game=mode,can=mode==="manager"?window.FGLineup.formation(q.p):window.FGLineup.official(q.p),at=String(q.at||"").slice(0,10).replace(/-/g,".");
-   box.innerHTML=head+facts(q)+pitch(q)+'<div class="mg-actions">'+(can?'<button type="button" data-load>AI 스쿼드로 불러오기</button>':"")+diag+"</div>"+(at?'<p class="sq-note">'+at+" 경기의 선발이에요. OVR은 강화만 더한 값이고, 선수를 누르면 상세 능력치가 나와요.</p>":"");bind(box);
+   box.innerHTML=head+facts(q)+pitch(q)+'<div class="mg-actions">'+(can?'<button type="button" data-load>AI 스쿼드로 불러오기</button>':"")+diag+"</div>"+(at?'<p class="sq-note">'+at+" 경기의 선발이에요. OVR은 강화만 더한 값이고, 선수를 누르면 상세 능력치가 나와요.</p>":"")+'<p class="sq-note" id="mgTraitNote" role="status">구단주가 단 신규 특성을 확인하는 중…</p>';bind(box);void ownerTraits(name,q,mine);
    box.querySelector("[data-load]")?.addEventListener("click",()=>{try{sessionStorage.setItem("fg-lineup",JSON.stringify({name,team,game,p:q.p}))}catch(e){}location.assign("/squad/?"+(game==="manager"?"game=manager&":"")+"lineup=1")});
  }catch(e){if(mine===seq){box.innerHTML=head+(row?facts({total:null}):"")+'<p class="sq-empty-note">'+esc(e.name==="TimeoutError"?"응답이 늦어요. 잠시 뒤에 다시 눌러 주세요.":e.message)+'</p><div class="mg-actions">'+diag+"</div>";bind(box)}}
 }

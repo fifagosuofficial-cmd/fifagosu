@@ -2,6 +2,12 @@
 "use strict";
 const $=id=>document.getElementById(id), esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ver=new URL(document.currentScript.src).searchParams.get("v")||"";
+/* 배포 순간에 열려 새 파일과 예전 파일이 섞이면, 이 화면의 스크립트를 새로 받아 한 번만 다시 열어요. */
+if(!(window.FGLineup?.feet&&window.FGSquad?.place&&window.FGSquadBonus)){
+ const key="fg-refresh-"+ver;let done=true;try{done=sessionStorage.getItem(key)==="1";sessionStorage.setItem(key,"1")}catch(e){}
+ if(!done)Promise.all([...document.scripts].map(s=>s.src).filter(s=>s.startsWith(location.origin+"/")).map(s=>fetch(s,{cache:"reload"}).catch(()=>null))).then(()=>location.reload());
+ return;
+}
 const E=window.FGSquad,B=window.FGSquadBonus,FORM=E.FORMATIONS,LINES=E.LINES;
 const gameMode=()=>document.querySelector('#sqForm input[name="sqGame"]:checked')?.value==="manager"?"manager":"official";
 /* 감독모드는 랭커가 쓰는 제로톱 전술만, 포지션별 기준은 고정이라 스타일·신특 설정을 숨겨요. */

@@ -65,6 +65,7 @@ jobs:
           cp -r functions dist/
           cp -r data dist/
           rm -rf dist/data/prob
+          rm -rf dist/data/manager   # 랭킹 화면용 파일로 이미 나가요
           rm -f dist/data/weekly-samples.json dist/data/meta-lab-samples.json
           rm -rf dist/data/weekly
           rm -rf dist/data/analysis-weekly

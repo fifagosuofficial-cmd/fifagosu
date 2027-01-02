@@ -73,3 +73,22 @@ test("money goes to the scorers before the full-backs",()=>{
  for(const mode of ["performance","balanced"]){const r=E.solve(catalog(f,o),manifest,o,mode),sum=re=>r.players.filter(p=>re.test(p.pos)).reduce((n,p)=>n+p.price,0);
  assert.ok(sum(/AM$/)>2*sum(/^[LR]B$/),mode+" "+sum(/AM$/)+" "+sum(/^[LR]B$/))}
 });
+
+test("the three attacking midfielders own 라인 브레이커 or 2개의 심장",()=>{
+ const plain=row(810000001,118,{traits:["파워 헤더"]}),runner=row(810000002,112,{traits:["라인 브레이커"]}),heart=row(810000003,112,{traits:["2개의 심장"]});
+ const f={...files,ST:[plain,runner],LW:[row(810000011,118,{traits:[]}),row(810000012,112,{traits:["2개의 심장"]})],RW:[row(810000021,118,{traits:[]}),row(810000022,112,{traits:["라인 브레이커"]})],CF:[],CAM:[heart]};
+ const r=E.solve(catalog(f),manifest,opts);assert.ok(r.ok);
+ for(const p of r.players.filter(p=>/AM$/.test(p.pos)))assert.ok(p.traits.includes("라인 브레이커")||p.traits.includes("2개의 심장"),p.pos+p.id);
+ const none=E.alternatives([plain],manifest,opts,"balanced",Array(11).fill(null),9);assert.equal(none.length,1);
+});
+test("multi-position players can play full-back, behind a natural one of the same strength",()=>{
+ for(const p of ["CM","CDM","LM","RM"])assert.ok(E.sources("LB",opts).includes(p)&&E.sources("RB",opts).includes(p));
+ const a=row(820000001,110),b=row(820000002,110),q=rows=>E.alternatives(rows,manifest,opts,"balanced",Array(11).fill(null),1);
+ const full=q(E.mergeRows([[a],[]],["LB","CM"]))[0],multi=q(E.mergeRows([[],[b]],["LB","CM"]))[0];
+ assert.ok(multi&&full.quality>multi.quality);
+});
+test("salary range for the goalkeeper and full-backs is respected",()=>{
+ const pays=(pos,o)=>E.solve(catalog({...files,GK:[18,25].map((p,i)=>{const c=row(830000001+i,115,{height:184});c[3]=p;return c})}),manifest,{...opts,...o}).players?.filter(p=>p.pos===pos).map(p=>p.pay);
+ assert.deepEqual(pays("GK",{payGK:[1,20]}),[18]);assert.deepEqual(pays("GK",{payGK:[24,99]}),[25]);
+ assert.equal(E.solve(catalog(files),manifest,{...opts,payFB:[98,99]}).ok,false);
+});

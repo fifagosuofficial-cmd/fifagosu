@@ -34,6 +34,10 @@ for attempt in 1 2 3; do
     mkdir -p data/news data/diag
     cp -r "$source_dir/news/." data/news/
     cp -r "$source_dir/diag/." data/diag/
+  elif [[ "$kind" == "managers" && -n "$previous" ]]; then
+    git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x
+    mkdir -p data/manager
+    cp -r "$source_dir/manager/." data/manager/
   elif [[ "$kind" == "bootstrap" && -n "$previous" ]]; then
     git -C "$GITHUB_WORKSPACE" archive "$previous" data | tar -x
     mkdir -p data/news
@@ -59,6 +63,11 @@ for attempt in 1 2 3; do
     cp -r "$source_dir" data
     if [[ -n "$previous" ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$previous:data/news"; then
       git -C "$GITHUB_WORKSPACE" archive "$previous" data/news | tar -x
+    fi
+    # 감독모드 랭커 자료는 따로 모으는 작업의 것이라, 오래 걸리는 수집이 옛 자료로 되돌리지 않게 해요.
+    if [[ -n "$previous" ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$previous:data/manager" 2>/dev/null; then
+      rm -rf data/manager
+      git -C "$GITHUB_WORKSPACE" archive "$previous" data/manager | tar -x
     fi
     # The probability store is owned by its collector; a long crawl must not roll it back.
     if [[ -n "$previous" ]] && git -C "$GITHUB_WORKSPACE" cat-file -e "$previous:data/prob"; then

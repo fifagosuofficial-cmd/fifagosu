@@ -715,12 +715,29 @@ def squad_catalog(data_dir, out):
         m = re.fullmatch(r"(.*?)\s*\((.*)\)", label)
         names = [label, m.group(1), m.group(2)] if m else [label]
         seasons[str(s.get("seasonId"))] = set().union(*(clubs.get(norm(x), set()) for x in names))
+    # 시즌 단일팀(26UP 등). 공식 시즌 팀컬러가 있으면 그 번호를 쓰고, 없으면 시즌 카드만 모으는 선택지로 둬요.
+    def flat(x):
+        return re.sub(r"[^0-9a-z가-힣]", "", str(x or "").casefold())
+    special = {flat(t.get("name")): t for t in teams if t.get("type") == "special" and t.get("id")
+               and min(t.get("requiredCounts") or [0]) >= 8}
+    season_team = {}
+    for s in _load(data_dir / "meta/seasonid.json") or []:
+        sid, label = str(s.get("seasonId")), str(s.get("className") or "").strip()
+        if not label or sid in restricted or re.search(r"\bLIVE\b|Premium Live", label):
+            continue
+        short, _, long = label.partition(" (")
+        long = long.rstrip(")").strip()
+        found = special.get(flat(long)) or special.get(flat(short))
+        tid = int(found["id"]) if found else 9000000 + int(sid)
+        name = short if not long or flat(long) == flat(short) else f"{short} ({long})"
+        eligible[tid] = {"id": tid, "name": name, "kind": "season", "season": int(sid)}
+        season_team[sid] = tid
     # 13비트: (강화 - 1)번째 비트가 켜지면 최근 한 달 가격이 거의 안 바뀐 단계예요.
     quiet = {row[0]: row[4] for row in (_load(data_dir / "market/pool.json") or {}).get("items") or [] if len(row) > 4}
     # 13비트: 가격이 실제로 자주 움직이는 강화. AI 스쿼드는 이 강화만 추천해요. 파일이 없으면 None(거래 드묾만 거름).
     moving = (_load(data_dir / "market/active.json") or {}).get("items")
     by_pos = {p: [] for p in positions}
-    counts = {}
+    cards, counts = {}, {}
     dates = set()
     for shard in range(200):
         listed = _load(data_dir / "list" / f"{shard}.json") or {}
@@ -748,6 +765,8 @@ def squad_catalog(data_dir, out):
             for club in d.get("clubs") or []:
                 if isinstance(club, list) and len(club) > 1:
                     ids |= clubs.get(norm(club[1]), set())
+            if str(spid // 1000000) in season_team:
+                ids.add(season_team[str(spid // 1000000)])
             for tid in ids:
                 counts[tid] = counts.get(tid, 0) + 1
             foot = d.get("foot") or l.get("foot") or {}
@@ -757,6 +776,8 @@ def squad_catalog(data_dir, out):
             at = str(l.get("at") or "")
             if at:
                 dates.add(at[:10])
+            cards[spid] = {"name": name, "season": l.get("season") or str(spid // 1000000), "pay": pay, "prices": prices, "teams": ids,
+                           "traits": [str(t[0] if isinstance(t, list) and t else t) for t in (d.get("traits") or []) if t]}
             seen = set()
             for p in (l.get("pos") or d.get("pos") or []):
                 if not isinstance(p, list) or len(p) < 2 or p[0] not in by_pos or p[0] in seen or type(p[1]) is not int or p[1] <= 0:
@@ -780,6 +801,100 @@ def squad_catalog(data_dir, out):
     write("manifest.json", {"schema": 2, "stats": stat_keys, "seasons": season_img, "popularity": "data-center-card-games", "positions": {p: len(r) for p, r in by_pos.items()},
                            "teams": sorted([{**t, "cards": counts.get(i, 0)} for i,t in eligible.items() if counts.get(i, 0)], key=lambda t: t["name"]),
                            "dateFrom": min(dates) if dates else None, "dateTo": max(dates) if dates else None})
+    return cards, {i: t for i, t in eligible.items() if counts.get(i, 0)}
+
+
+MANAGER_ROLES = ["GK", "CB", "RB", "RB", "CB", "CB", "CB", "LB", "LB", "CDM", "CDM", "CDM", "RAM", "CM", "CM", "CM", "LAM",
+                 "RAM", "CAM", "LAM", "ST", "ST", "ST", "RAM", "ST", "ST", "ST", "LAM"]
+MANAGER_TIERS = [50, 100, 300, 1000]  # 선발 11명 가격 합계(억) 구간의 경계
+
+
+def manager_data(data_dir, out, cards, teams):
+    """감독모드 구단주 랭킹, 팀컬러별 랭커 스쿼드, 팀컬러별 선수 기용 순위. 외부 호출은 없어요."""
+    ranks = _load(data_dir / "manager/ranks.json") or {}
+    state = _load(data_dir / "manager/lineups.json") or {}
+    target = out / "assets" / "managers"
+    target.mkdir(parents=True, exist_ok=True)
+
+    def write(name, value):
+        path = target / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    new_traits = {"아크로바틱 피니셔", "크로스 포쳐", "라인 브레이커", "와일드 태클러", "체이서", "2개의 심장", "파이터", "GK 빠른 반응", "커맨더",
+                  "GK 공중볼 장악", "블로커", "스피드스터", "타이탄", "트릭스터", "레이저 슈터", "프레데터", "GK 데드아이"}
+
+    def info(spid):
+        c = cards.get(spid)
+        return [c["name"], c["season"], c["pay"], [t for t in c["traits"] if t in new_traits]] if c else None
+
+    def squad(players):
+        """[포지션, 선수, 강화, 가격(만)] 11명과 합계. 시세를 모르는 카드가 있으면 합계는 None."""
+        rows, total = [], 0
+        for pos, spid, grade in players:
+            prices = (cards.get(spid) or {}).get("prices") or []
+            price = prices[grade - 1] if 0 < grade <= len(prices) else None
+            rows.append([pos, spid, grade, price // 10000 if price else None])
+            total = total + price if price and total is not None else None
+        return rows, total
+
+    names, team_ix, rows, items, shards = [], {}, [], state.get("items") or {}, []
+    lined = []
+    for r in ranks.get("rows") or []:
+        rank, name, value, score, w, d, l, team, count, form = r
+        if team not in team_ix:
+            team_ix[team] = len(names)
+            names.append(team)
+        item, shard = items.get(name) or {}, 0
+        if item.get("p"):
+            players, total = squad(item["p"])
+            if not shards or len(shards[-1]["items"]) >= 60:
+                shards.append({"cards": {}, "items": {}})
+            shards[-1]["items"][name] = {"at": item.get("at"), "total": total // 10000 if total else None, "p": players}
+            for p in players:
+                if info(p[1]):
+                    shards[-1]["cards"][p[1]] = info(p[1])
+            shard = len(shards)
+            lined.append((r, item, players, total))
+        rows.append([rank, name, value, score, w, d, l, team_ix[team], count, form, shard])
+    for i, s in enumerate(shards, 1):
+        write(f"squads/{i}.json", s)
+    crest = ranks.get("crests") or {}
+    write("ranks.json", {"at": ranks.get("at"), "teams": names, "crests": [crest.get(n, "") for n in names], "rows": rows})
+
+    # 팀컬러별 묶음: 선발 중 8명 이상이 그 팀컬러 카드면 그 팀으로 세요.
+    everyone = lined + [(None, v, *squad(v["p"])) for v in (state.get("seen") or {}).values() if v.get("p")]
+    by_team = {}
+    for r, item, players, total in everyone:
+        count = {}
+        for p in players:
+            for t in (cards.get(p[1]) or {}).get("teams") or ():
+                count[t] = count.get(t, 0) + 1
+        for t, n in count.items():
+            if n >= 8 and t in teams:
+                by_team.setdefault(t, []).append((r, item, players, total))
+    available = {}
+    for t, found in by_team.items():
+        use, tiers = {}, [0] * (len(MANAGER_TIERS) + 1)
+        for r, item, players, total in found:
+            if total is None:
+                continue
+            tier = sum(total / 1e8 >= edge for edge in MANAGER_TIERS)
+            tiers[tier] += 1
+            for pos, spid, grade, price in players:
+                if t in (cards.get(spid) or {}).get("teams", ()):
+                    use.setdefault((MANAGER_ROLES[pos], spid, tier), []).append(grade)
+        ranked = sorted((x for x in found if x[0]), key=lambda x: x[0][0])[:30]
+        picks = [[role, spid, tier, len(grades), sorted(grades)[len(grades) // 2]] for (role, spid, tier), grades in use.items()]
+        picks.sort(key=lambda x: (x[0], x[2], -x[3], x[1]))
+        ids = {p[1] for p in picks} | {p[1] for x in ranked for p in x[2]}
+        write(f"team/{t}.json", {"tiers": tiers, "use": picks,
+              "squads": [{"rank": r[0], "name": r[1], "value": r[2], "form": r[9], "at": item.get("at"),
+                          "total": total // 10000 if total else None, "p": players} for r, item, players, total in ranked],
+              "cards": {i: info(i) + [[v // 10000 if v else None for v in cards[i]["prices"]]] for i in ids if info(i)}})
+        available[t] = [len(found), len(ranked)]
+    write("index.json", {"at": ranks.get("at"), "updated": state.get("updated"), "teams": available})
+    return {"ranks": len(rows), "squads": len(lined), "teams": len(available)}
 
 
 def configure_fun_ads(out, cfg, ver):
@@ -940,7 +1055,7 @@ def main(argv=None):
                       autoescape=False, keep_trailing_newline=True)
     data_dir = (ROOT / a.data) if not Path(a.data).is_absolute() else Path(a.data)
     arcade_price_pool(data_dir, out)
-    squad_catalog(data_dir, out)
+    manager_data(data_dir, out, *squad_catalog(data_dir, out))
     try:
         write_finder_files(data_dir, out)
     except Exception as e:  # noqa: BLE001 - 조건 찾기 파일이 없어도 나머지 사이트는 배포

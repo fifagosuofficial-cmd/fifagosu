@@ -32,11 +32,11 @@ def test_squad_catalog_uses_exact_prices_and_confirmable_eligibility(tmp_path):
     rows = json.loads((catalog / "ST.json").read_text("utf-8"))
     assert len(rows) == 1
     assert rows[0][5] == [123456789, None, None, None, 987654321]
-    assert rows[0][6] == 4 and rows[0][8] == [11, 21]
+    assert rows[0][6] == 4 and rows[0][8] == [11, 21, 9000001]
     manifest = json.loads((catalog / "manifest.json").read_text("utf-8"))
     assert manifest["positions"]["ST"] == 1 and manifest["dateTo"] == "2026-11-24"
     assert rows[0][7][manifest["stats"].index("finishing")] == 114
-    assert {t["id"] for t in manifest["teams"]} == {11, 21}
+    assert {t["id"] for t in manifest["teams"]} == {11, 21, 9000001}  # 시즌 단일팀도 고를 수 있어요
     assert manifest["seasons"] == {"1": "https://ssl.nexon.com/a.png"}  # 목록에 있는 시즌만
 
 

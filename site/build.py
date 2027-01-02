@@ -87,6 +87,8 @@ PAGES = [
     ("admin/index.html", "community.html", "/admin/", "관리자 | 피파고수", "운영 관리", False),
     ("squad/index.html", "squad.html", "/squad/", "FC온라인 AI 스쿼드 추천 — 예산·급여 맞춤 | 피파고수",
      "보유 BP와 급여, 팀컬러, 포메이션에 맞춘 선수 조합을 자동으로 추천해요.", True),
+    ("managers/index.html", "managers.html", "/managers/", "FC온라인 감독모드 구단주 랭킹 — 랭커 스쿼드·구단가치 | 피파고수",
+     "감독모드 상위 1만 명을 구단주명과 팀컬러로 찾고, 구단가치와 랭커가 쓰는 선발 11명을 확인하세요.", True),
     ("patch/index.html", "patch.html", "/patch/", "FC온라인 패치노트 — 업데이트·밸런스·개선 내역 | 피파고수",
      "FC온라인 공식 업데이트·패치·밸런스 조정 공지를 날짜순으로 모아 핵심만 요약했어요. 매일 자동 갱신.", False),
     ("news/index.html", "news.html", "/news/", "FC온라인 소식 — 공지·점검·업데이트·이벤트 | 피파고수",
@@ -1222,9 +1224,11 @@ def main(argv=None):
         elif path == "/meta-lab/":
             extra["lab_data"] = build_lab_payload(data_dir, dt.date.fromisoformat(today))
             extra["lab_initial"] = initial_lab(extra["lab_data"])
+        elif path == "/managers/":
+            extra["ranks"] = _load(out / "assets/managers/ranks.json") or {}
         render(fname, tpl, path, title, desc, in_map, root="/" if fname == "404.html" else ("../" if "/" in fname else ""),
                active=fname.split("/")[0] if fname.startswith(("news/", "press/", "patch/", "events/", "meta-lab/")) else "",
-               view=fname.split("/")[0] if fname in ("squad/index.html","board/index.html","mypage/index.html","admin/index.html") else "",
+               view=fname.split("/")[0] if fname in ("squad/index.html","managers/index.html","board/index.html","mypage/index.html","admin/index.html") else "",
                bkind="press" if fname.startswith("press/") else "official", **extra)
     market_shards(data_dir, out / "data" / "assets-market")
     if (out / "fun" / "index.html").exists():

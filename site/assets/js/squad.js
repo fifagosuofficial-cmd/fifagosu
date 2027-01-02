@@ -147,10 +147,7 @@ const quietTag=p=>p.quiet?'<i class="quiet-tag" data-quiet="buy" role="button" t
 const lockIcon='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4"/></svg>';
 const isLocked=(i,p)=>locks[i]?.id===p.id&&locks[i]?.grade===p.grade;
 const photo=p=>'<img alt="" loading="lazy" src="'+img+'playersAction/p'+p.id+'.png" data-fallback="'+img+'players/p'+p.pid+'.png">';
-/* 홈 신규카드와 같은 깔창 모양 발 배지. 5는 초록, 나머지는 회색 */
-const SOLE='<path d="M8 1C12.6 1 15.6 3.6 15.8 8.2 16 11.6 15 13.8 13.7 15.7 12.7 17.2 12.5 18.8 13.1 20.6 13.8 22.8 13.5 25.7 10.7 26.9 8.3 27.9 5.3 27.1 4.1 24.7 2.7 21.9 1.9 18.1 1.7 14.5 1.5 10.1 1.5 6.1 3.5 3.5 4.7 1.9 6.2 1 8 1Z"/>';
-const sole=(n,right)=>'<svg class="sq-sole'+(n===5?" max":"")+'" viewBox="0 0 17.4 28.4" aria-hidden="true"><g'+(right?' transform="translate(17.4 0) scale(-1 1)"':"")+">"+SOLE+'</g><text x="'+(right?9:8.4)+'" y="19.2" text-anchor="middle">'+n+"</text></svg>";
-const feet=p=>p.foot?.l&&p.foot?.r?'<span class="sq-feet" role="img" aria-label="왼발 '+p.foot.l+", 오른발 "+p.foot.r+'">'+sole(p.foot.l)+sole(p.foot.r,true)+"</span>":"";
+const feet=p=>p.foot?.l&&p.foot?.r?FGLineup.feet(p.foot.l,p.foot.r):"";
 const gradeChip=g=>'<i class="sq-chip sq-chip-'+(g>10?"platinum":g>7?"gold":g>4?"silver":g>1?"bronze":"base")+'">'+g+'</i>';
 const shortMoney=n=>n>=1e12?(n/1e12).toFixed(1).replace(/\.0$/,"")+"조":n>=1e8?(n>=1e10?Math.round(n/1e8).toLocaleString("ko-KR"):(n/1e8).toFixed(1).replace(/\.0$/,""))+"억":n>=1e4?Math.round(n/1e4).toLocaleString("ko-KR")+"만":n.toLocaleString("ko-KR");
 /* 공식 시즌 이미지. 없거나 못 불러오면 시즌 이름을 글자로 보여 줘요. */
@@ -160,7 +157,7 @@ function bindPhotos(root){root.querySelectorAll("img").forEach(el=>el.addEventLi
 /* 선수 이름 아래 신특: 원래 가진 것, 그리고 감독모드에서 8강에 새로 달면 좋은 것(추천) */
 const traitLine=(p,pos)=>{
  const own=E.NEW_TRAITS.filter(t=>p.traits?.includes(t)),add=currentOpts.game==="manager"?E.managerBuild(pos,p.traits).grade8:"";
- return '<span class="sq-token-traits">'+own.map(FGLineup.trait).join("")+(add?'<i class="sq-trait-add">추천 '+FGLineup.trait(add)+"</i>":own.length?"":'<i class="sq-trait-none">신특 없음</i>')+"</span>";
+ return '<span class="sq-token-traits">'+own.map(FGLineup.trait).join("")+(add?'<i class="sq-trait-add" aria-label="추천 신특"><b>＋</b>'+FGLineup.trait(add)+"</i>":own.length?"":'<i class="sq-trait-none">신특 없음</i>')+"</span>";
 };
 let sheetSlot=null;
 function fillSheet(projection){
@@ -187,7 +184,7 @@ const rosterRow=(p,i,ovr)=>{
  const pos=FORM[currentOpts.formation][i];
  if(!p)return '<button type="button" class="sq-line" data-add="'+i+'"><em>'+pos+'</em><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><span class="sq-who"><b>선수 넣기</b></span><span></span><span></span><span class="sq-end">＋</span></button>';
  const own=E.NEW_TRAITS.filter(t=>p.traits?.includes(t)),add=currentOpts.game==="manager"?E.managerBuild(pos,p.traits).grade8:"";
- return '<button type="button" class="sq-line" data-open="'+i+'"><em>'+pos+'</em>'+photo(p)+'<span class="sq-who"><b>'+seasonBadge(p)+'<span>'+esc(p.name)+'</span></b><small class="sq-trait-line">OVR '+ovr+' · 급여 '+p.pay+" · "+(own.map(FGLineup.trait).join("")||"신특 없음")+(add?" · 추천 "+FGLineup.trait(add):"")+'</small></span>'+(feet(p)||"<span></span>")+gradeChip(p.grade)+'<span class="sq-end"><b>'+shortMoney(p.price)+'</b>'+(p.quiet?'<small>거래 드묾</small>':"")+'</span></button>';
+ return '<button type="button" class="sq-line" data-open="'+i+'"><em>'+pos+'</em>'+photo(p)+'<span class="sq-who"><b>'+seasonBadge(p)+'<span>'+esc(p.name)+'</span></b><small class="sq-trait-line">OVR '+ovr+' · 급여 '+p.pay+" · "+(own.map(FGLineup.trait).join("")||"신특 없음")+(add?' <b class="sq-plus" aria-label="추천 신특">＋</b>'+FGLineup.trait(add):"")+'</small></span>'+(feet(p)||"<span></span>")+gradeChip(p.grade)+'<span class="sq-end"><b>'+shortMoney(p.price)+'</b>'+(p.quiet?'<small>거래 드묾</small>':"")+'</span></button>';
 };
 function render(){
  $("sqModes").innerHTML=Object.entries(results).map(([k,r])=>'<button type="button" data-mode="'+k+'" aria-pressed="'+(active===k)+'">'+esc(modeLabel(k))+(r.ok?(r.sharedFallback?" · 공통 조합":""):" · 조합 없음")+"</button>").join("");

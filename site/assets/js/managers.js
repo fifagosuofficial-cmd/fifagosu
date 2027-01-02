@@ -37,8 +37,8 @@ function lookup(name){
    for(const m of await json("/api/matches?ids="+ids.join(","),{signal:AbortSignal.timeout(20000)})){
      const side=m?.matchInfo?.find(x=>x.ouid===s.ouid),p=(side?.player||[]).filter(x=>x.spPosition>=0&&x.spPosition<28).map(x=>[x.spPosition,x.spId,x.spGrade]);
      if(p.length!==11)continue;
-     const info={};await Promise.all(p.map(async([,id])=>{const c=(await cardShard(id%200))[id];if(c)info[id]={name:c.name,season:c.season,price:c.price}}));
-     const price=p.map(([,id,g])=>info[id]?.price?.[g-1]);
+     const info={};await Promise.all(p.map(async([,id])=>{const c=(await cardShard(id%200))[id];if(c)info[id]={name:c.name,season:c.season,price:c.price,pay:c.pay,foot:c.foot?.l&&c.foot?.r?[c.foot.l,c.foot.r]:null,pos:Object.fromEntries((c.pos||[]).slice().reverse())}}));
+     const price=p.map(([,id,g])=>info[id]?.price?.[g-1]);p.forEach((x,i)=>x.push(price[i]>0?price[i]/1e4:null,info[x[1]]?.pos?.[window.FGLineup.PLAIN[x[0]]]||null));
      return {at:m.matchDate,p,cards:info,total:price.every(v=>v>0)?price.reduce((a,b)=>a+b,0)/1e4:null};
    }
    throw Error("최근 경기에서 선발 11명을 확인하지 못했어요.");
@@ -48,15 +48,15 @@ function lookup(name){
 async function squadOf(row,name){
  if(!row?.[10])return lookup(name);
  const s=await shard(row[10]),q=s.items[name];if(!q)return lookup(name);
- const info={};for(const [,id] of q.p)if(s.cards[id])info[id]={name:s.cards[id][0],season:s.cards[id][1],traits:s.cards[id][3]};
+ const info={};for(const [,id] of q.p)if(s.cards[id])info[id]={name:s.cards[id][0],season:s.cards[id][1],pay:s.cards[id][2],traits:s.cards[id][3],foot:s.cards[id][4]};
  return {at:q.at,p:q.p,total:q.total,cards:info};
 }
 const chip=g=>'<i class="sq-chip sq-chip-'+(g>10?"platinum":g>7?"gold":g>4?"silver":g>1?"bronze":"base")+'">'+g+"</i>";
 const badge=(id,season)=>{const u=seasons[Math.floor(id/1e6)];return u?'<img class="sq-season" src="'+esc(u)+'" alt="'+esc(season)+'" data-season="'+esc(season)+'">':season?'<i class="sq-season-text">'+esc(season)+"</i>":""};
 function pitch(q){
- return '<div class="sq-field mg-field">'+window.FGLineup.rows(q.p).map(line=>'<div class="sq-row">'+line.map(([pos,id,g])=>{
+ return '<div class="sq-field mg-field">'+window.FGLineup.rows(q.p).map(line=>'<div class="sq-row">'+line.map(([pos,id,g,price,base])=>{
    const c=q.cards[id]||{},t=(c.traits||[]).map(window.FGLineup.trait).join("");
-   return '<div class="sq-token"><span class="sq-photo"><img alt="" loading="lazy" src="'+IMG+"playersAction/p"+id+'.png" data-fallback="'+IMG+"players/p"+id%1000000+'.png"><span class="sq-ovr"><small>'+window.FGLineup.NAMES[pos]+"</small></span>"+chip(g)+'</span><span class="sq-token-name">'+badge(id,c.season)+"<span>"+esc(c.name||"이름 확인 중")+"</span></span>"+(t?'<span class="sq-token-traits">'+t+"</span>":"")+"</div>";
+   const ovr=base?base+window.FGSquad.BONUS[g]:null;return '<a class="sq-token" href="/cards?card='+id+'" title="'+esc(c.name||"")+' 상세 능력치"><span class="sq-photo"><img alt="" loading="lazy" src="'+IMG+"playersAction/p"+id+'.png" data-fallback="'+IMG+"players/p"+id%1000000+'.png"><span class="sq-ovr">'+(ovr?"<b>"+ovr+"</b>":"")+'<small>'+window.FGLineup.NAMES[pos]+"</small></span>"+chip(g)+(c.foot?window.FGLineup.feet(c.foot[0],c.foot[1]):"")+'</span><span class="sq-token-name">'+badge(id,c.season)+"<span>"+esc(c.name||"이름 확인 중")+"</span></span><span class=\"sq-token-price\">"+[price?money(price):"",c.pay?"급여 "+c.pay:""].filter(Boolean).join(" · ")+"</span>"+(t?'<span class="sq-token-traits">'+t+"</span>":"")+"</a>";
  }).join("")+"</div>").join("")+"</div>";
 }
 function bind(root){root.querySelectorAll("img").forEach(el=>el.addEventListener("error",()=>{if(el.dataset.trait){el.outerHTML='<i class="fg-trait-text">'+esc(el.dataset.trait)+"</i>";return}if(el.dataset.season){el.outerHTML='<i class="sq-season-text">'+esc(el.dataset.season)+"</i>";return}if(el.dataset.fallback){el.src=el.dataset.fallback;delete el.dataset.fallback}else el.style.visibility="hidden"}))}
@@ -72,7 +72,7 @@ async function open(name,scroll=true){
  try{
    const q=await squadOf(row,name);if(mine!==seq)return;
    const game=mode,can=mode==="manager"?window.FGLineup.formation(q.p):window.FGLineup.official(q.p),at=String(q.at||"").slice(0,10).replace(/-/g,".");
-   box.innerHTML=head+facts(q)+pitch(q)+'<div class="mg-actions">'+(can?'<button type="button" data-load>AI 스쿼드로 불러오기</button>':"")+diag+"</div>"+(at?'<p class="sq-note">'+at+" 경기의 선발이에요.</p>":"");bind(box);
+   box.innerHTML=head+facts(q)+pitch(q)+'<div class="mg-actions">'+(can?'<button type="button" data-load>AI 스쿼드로 불러오기</button>':"")+diag+"</div>"+(at?'<p class="sq-note">'+at+" 경기의 선발이에요. OVR은 강화만 더한 값이고, 선수를 누르면 상세 능력치가 나와요.</p>":"");bind(box);
    box.querySelector("[data-load]")?.addEventListener("click",()=>{try{sessionStorage.setItem("fg-lineup",JSON.stringify({name,team,game,p:q.p}))}catch(e){}location.assign("/squad/?"+(game==="manager"?"game=manager&":"")+"lineup=1")});
  }catch(e){if(mine===seq){box.innerHTML=head+(row?facts({total:null}):"")+'<p class="sq-empty-note">'+esc(e.name==="TimeoutError"?"응답이 늦어요. 잠시 뒤에 다시 눌러 주세요.":e.message)+'</p><div class="mg-actions">'+diag+"</div>";bind(box)}}
 }

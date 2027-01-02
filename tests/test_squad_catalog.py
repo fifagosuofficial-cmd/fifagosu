@@ -25,6 +25,8 @@ def test_squad_catalog_uses_exact_prices_and_confirmable_eligibility(tmp_path):
         "price": [123456789, None, 0, -5, 987654321], "at": "2026-11-24T10:00:00+09:00"},
         "1000201": {"name": "가격없음", "pay": 10, "pos": [["ST", 99]], "price": [0]}})
     put(data, "detail/1.json", {"1000001": {"nationId": 22, "clubs": [["2019", "클럽 A"]], "stats": {"finishing": 114}, "foot": {"l": 4, "r": 5}}})
+    put(data, "meta/seasonid.json", [{"seasonId": 1, "className": "AA (A)", "seasonImg": "https://ssl.nexon.com/a.png"},
+                                     {"seasonId": 2, "className": "BB (B)", "seasonImg": "https://ssl.nexon.com/b.png"}])
     build.squad_catalog(data, out)
     catalog = out / "assets/squad-data"
     rows = json.loads((catalog / "ST.json").read_text("utf-8"))
@@ -35,6 +37,7 @@ def test_squad_catalog_uses_exact_prices_and_confirmable_eligibility(tmp_path):
     assert manifest["positions"]["ST"] == 1 and manifest["dateTo"] == "2026-11-24"
     assert rows[0][7][manifest["stats"].index("finishing")] == 114
     assert {t["id"] for t in manifest["teams"]} == {11, 21}
+    assert manifest["seasons"] == {"1": "https://ssl.nexon.com/a.png"}  # 목록에 있는 시즌만
 
 
 def test_squad_page_and_manifest_build_without_data(tmp_path):

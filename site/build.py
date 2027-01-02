@@ -717,6 +717,8 @@ def squad_catalog(data_dir, out):
         seasons[str(s.get("seasonId"))] = set().union(*(clubs.get(norm(x), set()) for x in names))
     # 13비트: (강화 - 1)번째 비트가 켜지면 최근 한 달 가격이 거의 안 바뀐 단계예요.
     quiet = {row[0]: row[4] for row in (_load(data_dir / "market/pool.json") or {}).get("items") or [] if len(row) > 4}
+    # 13비트: 가격이 실제로 자주 움직이는 강화. AI 스쿼드는 이 강화만 추천해요. 파일이 없으면 None(거래 드묾만 거름).
+    moving = (_load(data_dir / "market/active.json") or {}).get("items")
     by_pos = {p: [] for p in positions}
     counts = {}
     dates = set()
@@ -762,7 +764,7 @@ def squad_catalog(data_dir, out):
                 seen.add(p[0])
                 traits = [str(t[0] if isinstance(t, list) and t else t) for t in (d.get("traits") or []) if t]
                 games = l.get("games")
-                by_pos[p[0]].append([spid, name, l.get("season") or str(spid // 1000000), pay, p[1], prices, weak, sv, sorted(ids), at, games if type(games) is int and games >= 0 else None, d.get("height"), traits, foot, quiet.get(spid, 0)])
+                by_pos[p[0]].append([spid, name, l.get("season") or str(spid // 1000000), pay, p[1], prices, weak, sv, sorted(ids), at, games if type(games) is int and games >= 0 else None, d.get("height"), traits, foot, quiet.get(spid, 0), None if moving is None else moving.get(key, 0)])
     target = out / "assets" / "squad-data"
     target.mkdir(parents=True, exist_ok=True)
     def write(name, value):

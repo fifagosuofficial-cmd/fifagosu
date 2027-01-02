@@ -102,3 +102,9 @@ def test_slot_ovr_uses_listed_position_then_the_shared_formula():
     card = {"pos": {"ST": 120}, "stats": {k: 100 for f in formulas.values() for k in f}}
     assert build.slot_base(card, 25, formulas) == 120 and build.slot_base(card, 18, formulas) in (99, 100)
     assert build.slot_base({"pos": {"ST": 120}, "stats": {}}, 18, formulas) is None
+
+
+def test_collection_stops_at_its_time_budget_and_keeps_what_it_has():
+    state = {"items": {"다라": {"p": [1]}}}
+    assert mr.collect_lineups(Fake([side("me"), side("you")]), ["가나"], state, 10, pause=0, minutes=-1) == 0
+    assert state["items"]["다라"] == {"p": [1]}

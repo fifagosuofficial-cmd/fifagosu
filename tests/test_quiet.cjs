@@ -9,17 +9,25 @@ const row=(id,base,price,mask)=>[id,"P"+id,"T",25,base,Array(13).fill(price),4,[
 const catalog=build=>Object.fromEntries([...new Set(E.FORMATIONS["4231"])].map((pos,p)=>[pos,Array.from({length:6},(_,i)=>build(100000000+p*100+i,i))]));
 const quietCount=r=>r.players.filter(p=>p.quiet).length;
 
-test("rarely traded cards drop in rank but stay available",()=>{
- // Even cards are quiet and one OVR better: a small edge no longer beats a tradable price.
- const mixed=catalog((id,i)=>row(id,110+(i%2?0:1),1e6,i%2?0:1<<4));
+test("rarely traded cards are never recommended, only kept when the user picks them",()=>{
+ const mixed=catalog((id,i)=>row(id,110+(i%2?0:11),1e6,i%2?0:1<<4));
  const r=E.solve(mixed,manifest,options);
  assert.ok(r.ok);assert.equal(quietCount(r),0);assert.ok(E.validate(r,options));
  // The mark belongs to one grade only.
  assert.ok(E.solve(catalog((id,i)=>row(id,110+(i%2?0:1),1e6,i%2?0:1<<7)),manifest,options).players.some(p=>p.ovr===117));
- // Nothing else to offer: the squad is still complete, and clearly better cards still win.
- const only=E.solve(catalog(id=>row(id,110,1e6,8191)),manifest,options);
- assert.ok(only.ok);assert.equal(quietCount(only),11);
- assert.equal(quietCount(E.solve(catalog((id,i)=>row(id,i%2?110:121,1e6,i%2?0:8191)),manifest,options)),11);
+ // Nothing else to offer: say so instead of filling the squad with them.
+ const only=catalog(id=>row(id,110,1e6,8191)),none=E.solve(only,manifest,options);
+ assert.equal(none.ok,false);assert.match(none.reason,/거래되는 카드가 없습니다/);
+ // A card the user locked stays, and a manual search still finds it. Suggestions never list it.
+ const id=mixed.GK[0][0],locked=E.solve(mixed,manifest,options,"balanced",{0:{id,grade:5,manual:true}});
+ assert.ok(locked.ok);assert.equal(locked.players[0].id,id);assert.equal(quietCount(locked),1);
+ assert.ok(E.alternatives(mixed.GK,manifest,options,"balanced",r.players,0,"",true).every(p=>!p.quiet));
+ assert.ok(E.manualSearch(only.GK,manifest,options,"balanced",r.players,0,"P").length>0);
+});
+test("a price that only moved a few times is not recommended either",()=>{
+ const withActive=(r,mask)=>{while(r.length<15)r.push(r.length===14?0:undefined);return [...r,mask]};
+ const r=E.solve(catalog((id,i)=>withActive(row(id,110+(i%2?0:11),1e6,0),i%2?8191:0)),manifest,options);
+ assert.ok(r.ok);assert.ok(r.players.every(p=>p.active&&p.base===110));
 });
 test("older catalogs without the mark behave as before",()=>{
  const r=E.solve(catalog((id,i)=>row(id,110+i,1e6)),manifest,options);

@@ -25,14 +25,15 @@ def test_ai_squad_keeps_help_accessible_and_caps_result_width():
     assert 'id="sqStyleHelp"' not in html and 'id="sqBudgetText"' in html
     assert 'id="sqLoading"' in html and 'id="sqLoadingProgress"' in html
     assert "#sqOutput{max-width:760px" in css
-    assert ".sq-pitch{max-width:760px;min-width:0}" in css
     assert "@media(max-width:600px)" in css
     assert ".sq-fields{grid-template-columns:minmax(0,1fr)" in css
     assert "width:clamp(54px,15vw,68px)" in css
     assert html.count("sq-mobile-details") >= 2
-    assert '<span class="sq-tool-icon" aria-hidden="true">↔</span>' in js
-    assert '<span class="sq-tool-icon" aria-hidden="true">×</span>' in js
-    assert ".sq-tool-icon{" in css
+    # 경기장은 한 화면에 들어오는 작은 선수 표시만, 조작은 선수를 눌러 여는 창에서
+    assert 'class="sq-field"' in html and '<dialog id="sqSheet"' in html
+    assert ".sq-field{max-width:680px" in css and 'class="sq-token" data-open=' in js
+    for tool in ("data-swap", "data-lock", "data-remove", "data-grade-slot"):
+        assert js.index("function fillSheet") < js.index(tool + '="') < js.index("function openSheet")
 
 
 def test_diagnosis_report_is_one_responsive_container():

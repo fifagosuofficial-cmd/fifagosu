@@ -1,0 +1,41 @@
+name: manager-rankers
+
+on:
+  schedule:
+    - cron: "7 11 * * *"        # 매일 20:07 (한국 시간). 21:50 소식 배포 때 사이트에 올라가요
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "이번에 선발 명단을 받을 구단주 수"
+        default: "500"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manager-rankers
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 이전 자료 가져오기
+        run: |
+          git fetch -q --depth=1 origin data:refs/remotes/origin/data
+          git checkout origin/data -- data/manager 2>/dev/null || mkdir -p data/manager
+      - name: 랭킹과 선발 명단 모으기
+        env:
+          LIMIT: ${{ github.event.inputs.limit || '500' }}
+        run: |
+          pip install -q -r crawler/requirements.txt
+          python crawler/manager_rankers.py --limit "$LIMIT"
+      - name: data 브랜치에 저장
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash tools/save_data_snapshot.sh managers
